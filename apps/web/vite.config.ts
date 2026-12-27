@@ -93,7 +93,12 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [
       ...workerCompatibilityPlugins,
-      cloudflare({ viteEnvironment: { name: "ssr" } }),
+      cloudflare({
+        viteEnvironment: { name: "ssr" },
+        // Local Playwright E2E has no CLOUDFLARE_API_TOKEN and mocks API routes.
+        // Disable remote proxy sessions (e.g. Workers AI) only in E2E mode.
+        ...(process.env.REBUZZLE_E2E === "true" ? { remoteBindings: false } : {}),
+      }),
       tailwindcss(),
       tanstackStart(),
       react(),
