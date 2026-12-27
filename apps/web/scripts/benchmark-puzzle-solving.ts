@@ -39,17 +39,11 @@ async function mapWithConcurrency<T, R>(
 }
 
 async function main(): Promise<void> {
-  if (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
-    throw new Error(
-      "Live solve benchmark requires AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN. Pull the linked Vercel environment first."
-    );
-  }
-
-  const { probeGatewayAuth } = await import("../src/ai/client");
-  const auth = await probeGatewayAuth();
+  const { probeWorkersAI } = await import("../src/ai/client");
+  const auth = probeWorkersAI();
   if (!auth.ok) {
     throw new Error(
-      `${auth.error} Pass --env-file=.vercel/.env.development.local after pulling the linked development environment.`
+      `${auth.error} Live benchmarks need the Cloudflare Worker runtime so env.AI is injected (pnpm --filter @rebuzzle/web dev).`
     );
   }
 

@@ -78,4 +78,5 @@ apps/ios/**/xcuserdata/
 .wrangler/
 .dev.vars*
 !.dev.vars.example
+apps/web/worker-configuration.d.ts
 .output/

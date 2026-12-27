@@ -30,9 +30,9 @@ const systemPieces = [
     why: "Tool-using agent that proposes boards, visuals, and explanations under a difficulty band.",
   },
   {
-    name: "Vercel AI Gateway",
-    path: "AI_PROVIDER / AI_GATEWAY_API_KEY",
-    why: "Model routing for generation, critique, embeddings, and quips without baking a single vendor into the app.",
+    name: "Cloudflare Workers AI",
+    path: "env.AI / wrangler.jsonc ai.binding",
+    why: "Native Workers AI for generation, critique, embeddings, and quips with no Vercel or vendor API keys.",
   },
 ] as const;
 

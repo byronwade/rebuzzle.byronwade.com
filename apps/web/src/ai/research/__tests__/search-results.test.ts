@@ -10,6 +10,28 @@ describe("hitsFromSearchOutput", () => {
     ).toEqual([{ url: "https://a.com", title: "T", snippet: "s", publishedAt: "2020-01-01" }]);
   });
 
+  it("reads Cloudflare Web Search items", () => {
+    expect(
+      hitsFromSearchOutput({
+        items: [
+          {
+            url: "https://www.merriam-webster.com/dictionary/x",
+            title: "X",
+            description: "a definition",
+            lastModifiedDate: "2024-01-01",
+          },
+        ],
+      })
+    ).toEqual([
+      {
+        url: "https://www.merriam-webster.com/dictionary/x",
+        title: "X",
+        snippet: "a definition",
+        publishedAt: "2024-01-01",
+      },
+    ]);
+  });
+
   it("reads Exa highlights and Parallel excerpts", () => {
     const exa = hitsFromSearchOutput({
       results: [{ url: "https://b.com", title: "B", highlights: ["one", "two"] }],

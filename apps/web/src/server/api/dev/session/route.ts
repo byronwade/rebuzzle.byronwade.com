@@ -2,7 +2,7 @@
  * Dev Mode APIs. Admin-only outside local development (see lib/dev-access).
  */
 
-import { getGatewayAuthDiagnostics, probeGatewayAuth } from "@/ai/client";
+import { getWorkersAIDiagnostics, probeWorkersAI } from "@/ai/client";
 import { db } from "@/db";
 import { authorizeDevMode } from "@/lib/dev-access";
 import { getUtcPuzzleDate } from "@/lib/game/daily-lock";
@@ -44,7 +44,8 @@ export async function GET(request: Request) {
           })
         : null,
       lock,
-      gateway: getGatewayAuthDiagnostics(),
+      ai: getWorkersAIDiagnostics(),
+      gateway: getWorkersAIDiagnostics(),
     },
     { headers: { "Cache-Control": buildCacheControl({ private: true }) } }
   );
@@ -143,12 +144,13 @@ export async function POST(request: Request) {
 
     if (action === "regenerate") {
       // Fail fast with an actionable message before deleting today's puzzle
-      const authProbe = await probeGatewayAuth();
+      const authProbe = probeWorkersAI();
       if (!authProbe.ok) {
         return HttpResponse.json(
           {
             success: false,
             error: authProbe.error,
+            ai: authProbe.diagnostics,
             gateway: authProbe.diagnostics,
           },
           {
@@ -164,7 +166,8 @@ export async function POST(request: Request) {
           {
             success: false,
             error: result.message,
-            gateway: getGatewayAuthDiagnostics(),
+            ai: getWorkersAIDiagnostics(),
+            gateway: getWorkersAIDiagnostics(),
           },
           {
             status: 500,

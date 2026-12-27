@@ -1,7 +1,7 @@
 import instructionsText from "../../../agent/instructions.md?raw";
 import skillText from "../../../agent/skills/generate-daily-puzzle.md?raw";
 /**
- * Puzzle generation via ToolLoopAgent + Vercel AI Gateway.
+ * Puzzle generation via ToolLoopAgent + Cloudflare Workers AI.
  *
  * Mirrors the Eve agent tools/instructions for reliable in-process use from
  * server actions and cron (no HTTP session required).
@@ -9,10 +9,9 @@ import skillText from "../../../agent/skills/generate-daily-puzzle.md?raw";
 
 import { Output, stepCountIs, ToolLoopAgent, type ToolSet } from "ai";
 import {
-  assertGatewayAuthConfigured,
-  ensureGatewayKey,
-  getAiGateway,
-  getGatewayModelChain,
+  assertWorkersAIConfigured,
+  getWorkersAIModelChain,
+  workersAiLanguageModel,
 } from "../client";
 import { AI_CONFIG } from "../config";
 import { isHardAIBudgetError, parseAIError } from "../errors";
@@ -404,8 +403,7 @@ export async function runPuzzleAgentGeneration(
     }
   }
 
-  ensureGatewayKey();
-  assertGatewayAuthConfigured();
+  assertWorkersAIConfigured();
   await enforceQuota();
 
   const start = Date.now();
@@ -424,7 +422,7 @@ export async function runPuzzleAgentGeneration(
     )
   );
   const modelChain = Array.from(
-    new Set([AI_CONFIG.puzzleAgent.model, ...getGatewayModelChain("creative")])
+    new Set([AI_CONFIG.puzzleAgent.model, ...getWorkersAIModelChain("creative")])
   ).slice(0, modelChainLimit);
 
   // Studio runs never receive tools that can read official answers; host-side
@@ -449,7 +447,7 @@ export async function runPuzzleAgentGeneration(
       let inventComposition: CapturedPuzzleComposition | null = null;
       try {
         const agent = new ToolLoopAgent({
-          model: getAiGateway()(modelId),
+          model: workersAiLanguageModel(modelId),
           instructions: loadInstructions(params.toolSurface),
           tools: agentTools,
           activeTools: activeToolsForSurface(params.toolSurface),
@@ -457,7 +455,7 @@ export async function runPuzzleAgentGeneration(
           maxOutputTokens: AI_CONFIG.generation.maxTokens.blog,
           maxRetries: 0,
           providerOptions: {
-            gateway: { tags: ["rebuzzle", "operation:puzzle-agent"] },
+            cloudflare: { metadata: { app: "rebuzzle", operation: "puzzle-agent" } },
           },
           stopWhen: stepCountIs(AI_CONFIG.puzzleAgent.maxSteps),
           output: Output.object({ schema: PuzzleAgentDraftSchema }),

@@ -14,10 +14,10 @@ jest.mock("ai", () => ({
   stepCountIs: jest.fn(() => () => false),
 }));
 jest.mock("../../client", () => ({
-  assertGatewayAuthConfigured: jest.fn(),
-  ensureGatewayKey: jest.fn(),
-  getAiGateway: jest.fn(() => jest.fn(() => "mock-model")),
-  getGatewayModelChain: jest.fn(() => []),
+  assertWorkersAIConfigured: jest.fn(),
+  getWorkersAI: jest.fn(() => jest.fn(() => "mock-model")),
+  getWorkersAIModelChain: jest.fn(() => []),
+  workersAiLanguageModel: jest.fn(() => "mock-model"),
 }));
 jest.mock("../../config", () => ({
   AI_CONFIG: {
@@ -25,6 +25,7 @@ jest.mock("../../config", () => ({
     generation: { temperature: { creative: 0.7 }, maxTokens: { blog: 1000 } },
     timeouts: { agent: 1000 },
   },
+  resolveWorkersAiModelId: (modelId: string) => modelId,
 }));
 jest.mock("../../errors", () => ({
   isHardAIBudgetError: jest.fn(() => false),

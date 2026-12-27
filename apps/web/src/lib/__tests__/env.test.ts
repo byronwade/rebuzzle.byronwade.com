@@ -111,8 +111,6 @@ describe("Environment Validation", () => {
     it("should pass with valid configuration", () => {
       process.env.MONGODB_URI = "mongodb://localhost:27017/test";
       process.env.NEXT_PUBLIC_APP_URL = "https://example.com";
-      process.env.AI_PROVIDER = "gateway";
-      process.env.AI_GATEWAY_API_KEY = "test-key";
       process.env.AUTH_SECRET = "test-auth-secret";
       process.env.NODE_ENV = "production";
       process.env.CRON_SECRET = "test-secret";
@@ -120,6 +118,22 @@ describe("Environment Validation", () => {
       const result = validateEnv();
       expect(result.valid).toBe(true);
       expect(result.errors).toHaveLength(0);
+    });
+
+    it("does not require Vercel AI Gateway keys even if AI_PROVIDER leftover is gateway", () => {
+      process.env.MONGODB_URI = "mongodb://localhost:27017/test";
+      process.env.NEXT_PUBLIC_APP_URL = "https://example.com";
+      process.env.AUTH_SECRET = "test-auth-secret";
+      process.env.NODE_ENV = "production";
+      process.env.CRON_SECRET = "test-secret";
+      process.env.AI_PROVIDER = "gateway";
+      process.env.AI_GATEWAY_API_KEY = undefined;
+      process.env.VERCEL_OIDC_TOKEN = undefined;
+
+      const result = validateEnv();
+      expect(result.valid).toBe(true);
+      expect(result.errors).toHaveLength(0);
+      expect(result.warnings.some((w) => w.includes("AI_PROVIDER=gateway is ignored"))).toBe(true);
     });
 
     it("should fail without database URL", () => {

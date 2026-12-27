@@ -92,17 +92,11 @@ async function fetchExternalImage(
 }
 
 async function main(): Promise<void> {
-  if (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
-    throw new Error(
-      "External solve benchmark requires AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN. Pull the linked Vercel environment first."
-    );
-  }
-
-  const { probeGatewayAuth } = await import("../src/ai/client");
-  const auth = await probeGatewayAuth();
+  const { probeWorkersAI } = await import("../src/ai/client");
+  const auth = probeWorkersAI();
   if (!auth.ok) {
     throw new Error(
-      `${auth.error} Pass --env-file=.vercel/.env.development.local after pulling the linked development environment.`
+      `${auth.error} Live benchmarks need the Cloudflare Worker runtime so env.AI is injected (pnpm --filter @rebuzzle/web dev).`
     );
   }
 
@@ -130,11 +124,6 @@ async function main(): Promise<void> {
   if (!eligible.length) {
     throw new Error(
       "External corpus has no eligible rows. Complete row-level source-rights and answer review first."
-    );
-  }
-  if (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
-    throw new Error(
-      "Live external benchmark requires AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN. Pull the linked Vercel environment first."
     );
   }
   const limit = Math.min(numberArg("limit", eligible.length), eligible.length);

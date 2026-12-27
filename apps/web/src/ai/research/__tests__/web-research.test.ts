@@ -1,25 +1,23 @@
 const generateText = jest.fn();
 const generateAIObject = jest.fn();
-const perplexitySearch = jest.fn(() => ({ type: "provider", id: "gateway.perplexity_search" }));
+const webSearchTool = jest.fn(() => ({ description: "web_search" }));
 
 jest.mock("ai", () => ({ generateText, stepCountIs: jest.fn(() => "stop") }), { virtual: true });
 jest.mock("../../quota-manager", () => ({ enforceQuota: jest.fn(async () => undefined) }));
+jest.mock("agents/websearch/ai-sdk", () => ({
+  webSearchTool: (...args: unknown[]) => webSearchTool(...args),
+}));
+jest.mock("../../binding", () => ({
+  getWorkersAiBinding: () => ({ run: jest.fn() }),
+  isWorkersAiAvailable: () => true,
+}));
 jest.mock("../../client", () => {
-  const gateway = Object.assign(
-    jest.fn((id: string) => ({ modelId: id })),
-    {
-      tools: {
-        perplexitySearch,
-        exaSearch: jest.fn(),
-        parallelSearch: jest.fn(),
-      },
-    }
-  );
+  const workersAi = Object.assign(jest.fn((id: string) => ({ modelId: id })), {});
   return {
-    getAiGateway: () => gateway,
-    getGatewayModelChain: () => ["google/gemini-2.5-flash", "google/gemini-2.5-pro"],
-    ensureGatewayKey: jest.fn(),
-    assertGatewayAuthConfigured: jest.fn(),
+    getWorkersAI: () => workersAi,
+    workersAiLanguageModel: (id: string) => workersAi(id),
+    getWorkersAIModelChain: () => ["@cf/zai-org/glm-4.7-flash", "@cf/openai/gpt-oss-120b"],
+    assertWorkersAIConfigured: jest.fn(),
     generateAIObject,
   };
 });
@@ -29,7 +27,7 @@ jest.mock("../../config", () => {
     ...actual,
     AI_CONFIG: {
       ...actual.AI_CONFIG,
-      research: { ...actual.AI_CONFIG.research, enabled: true, provider: "perplexity" },
+      research: { ...actual.AI_CONFIG.research, enabled: true, provider: "ceramic" },
     },
   };
 });
@@ -109,8 +107,10 @@ describe("runWebResearch", () => {
     expect(dossier.claims.map((c) => c.support)).toEqual(["verified", "unsupported"]);
     expect(dossier.droppedCitations).toBe(1);
     expect(dossier.queries).toEqual(["under the weather meaning"]);
-    expect(perplexitySearch).toHaveBeenCalledWith(
-      expect.objectContaining({ searchLanguageFilter: ["en"] })
+    expect(webSearchTool).toHaveBeenCalledWith(
+      expect.objectContaining({
+        provider: "ceramic",
+      })
     );
     const synthesisPrompt = generateAIObject.mock.calls[0]?.[0]?.prompt as string;
     expect(synthesisPrompt).toContain("[S1] (reference · merriam-webster.com)");

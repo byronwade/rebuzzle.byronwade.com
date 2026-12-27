@@ -1,66 +1,113 @@
 /**
- * AI Client — Vercel AI Gateway only
+ * AI Client — Cloudflare Workers AI
  *
- * All model calls route through AI Gateway (`provider/model` ids).
- * Auth: `AI_GATEWAY_API_KEY` (vck_…) locally, or Vercel OIDC on Vercel.
- * Never promote OIDC JWTs into AI_GATEWAY_API_KEY — that forces api-key
- * auth and causes "Unauthenticated" on production.
+ * All model calls use the Worker `AI` binding via `createAI`.
+ * No Vercel AI Gateway keys or OIDC tokens are required.
  */
 
-import { createGateway, type GatewayProviderOptions, gateway } from "@ai-sdk/gateway";
+import { createAI, type CloudflareLanguageModelId } from "agents/models/ai-sdk";
 import { generateText, type LanguageModel, Output, streamText } from "ai";
 import type { z } from "zod";
-import { AI_CONFIG, validateApiKeys } from "./config";
+import { getWorkersAiBinding } from "./binding";
+import { AI_CONFIG, resolveWorkersAiModelId, validateApiKeys } from "./config";
 import { AIProviderError, isHardAIBudgetError, parseAIError, QuotaExceededError } from "./errors";
-import { assertGatewayAuthConfigured, ensureGatewayKey, getGatewayApiKey } from "./gateway-auth";
 import { enforceQuota } from "./quota-manager";
+import {
+  assertWorkersAIConfigured,
+  formatWorkersAIError,
+  getWorkersAIDiagnostics,
+  isWorkersAIError,
+  probeWorkersAI,
+  WORKERS_AI_MISSING_MESSAGE,
+} from "./workers-ai";
 
 export type ModelTier = "fast" | "smart" | "creative";
 
 export {
-  assertGatewayAuthConfigured,
-  ensureGatewayKey,
-  formatGatewayAuthError,
-  getGatewayApiKey,
-  getGatewayAuthDiagnostics,
-  isGatewayAuthError,
-  probeGatewayAuth,
-} from "./gateway-auth";
+  assertWorkersAIConfigured,
+  formatWorkersAIError,
+  getWorkersAIDiagnostics,
+  isWorkersAIError,
+  probeWorkersAI,
+  WORKERS_AI_MISSING_MESSAGE,
+};
 
-/** Shared gateway provider — API key when present, else OIDC on Vercel. */
-export function getAiGateway() {
-  const apiKey = getGatewayApiKey();
-  return apiKey ? createGateway({ apiKey }) : gateway;
+/** @deprecated Use assertWorkersAIConfigured. */
+export const ensureGatewayKey = assertWorkersAIConfigured;
+/** @deprecated Use assertWorkersAIConfigured. */
+export const assertGatewayAuthConfigured = assertWorkersAIConfigured;
+/** @deprecated Use probeWorkersAI. */
+export const probeGatewayAuth = probeWorkersAI;
+/** @deprecated Use getWorkersAIDiagnostics. */
+export const getGatewayAuthDiagnostics = getWorkersAIDiagnostics;
+/** @deprecated Use formatWorkersAIError. */
+export const formatGatewayAuthError = formatWorkersAIError;
+/** @deprecated Use isWorkersAIError. */
+export const isGatewayAuthError = isWorkersAIError;
+
+export type WorkersAIProvider = ReturnType<typeof createAI>;
+
+/** Shared Workers AI provider over `env.AI`. */
+export function getWorkersAI(): WorkersAIProvider {
+  const binding = getWorkersAiBinding();
+  if (!binding) {
+    throw new Error(WORKERS_AI_MISSING_MESSAGE);
+  }
+  return createAI({ binding: binding as never });
 }
 
-/** Resolve a gateway language model for a tier (primary only). */
-export function getGatewayModel(tier: ModelTier = "smart"): LanguageModel {
-  ensureGatewayKey();
-  assertGatewayAuthConfigured();
+/** @deprecated Use getWorkersAI. */
+export const getAiGateway = getWorkersAI;
+
+function asLanguageModelId(modelId: string): CloudflareLanguageModelId {
+  return resolveWorkersAiModelId(modelId) as CloudflareLanguageModelId;
+}
+
+function languageModel(modelId: string): LanguageModel {
+  return getWorkersAI()(asLanguageModelId(modelId));
+}
+
+/** Workers AI language model for an explicit catalog or leftover gateway id. */
+export function workersAiLanguageModel(modelId: string): LanguageModel {
+  return languageModel(modelId);
+}
+
+/** Resolve a Workers AI language model for a tier (primary only). */
+export function getWorkersAIModel(tier: ModelTier = "smart"): LanguageModel {
+  assertWorkersAIConfigured();
   const validation = validateApiKeys();
   if (!validation.valid) {
     throw new Error(`Missing API keys: ${validation.missing.join(", ")}`);
   }
-  return getAiGateway()(AI_CONFIG.models.gateway[tier]);
+  return languageModel(AI_CONFIG.models.workersAi[tier]);
 }
 
-/** Primary + fallback gateway model ids for a tier. */
-export function getGatewayModelChain(tier: ModelTier = "smart"): string[] {
-  const primary = AI_CONFIG.models.gateway[tier];
-  const fallbacks = AI_CONFIG.models.fallbacks.gateway[tier] ?? [];
+/** @deprecated Use getWorkersAIModel. */
+export const getGatewayModel = getWorkersAIModel;
+
+/** Primary + fallback Workers AI model ids for a tier. */
+export function getWorkersAIModelChain(tier: ModelTier = "smart"): string[] {
+  const primary = AI_CONFIG.models.workersAi[tier];
+  const fallbacks = AI_CONFIG.models.fallbacks.workersAi[tier] ?? [];
   return Array.from(new Set([primary, ...fallbacks]));
 }
 
-function gatewayProviderOptions(operation: string) {
+/** @deprecated Use getWorkersAIModelChain. */
+export const getGatewayModelChain = getWorkersAIModelChain;
+
+function workersAiProviderOptions(operation: string) {
   const safeOperation = operation
     .toLowerCase()
     .replace(/[^a-z0-9:_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 64);
   return {
-    gateway: {
-      tags: ["rebuzzle", `operation:${safeOperation || "unknown"}`],
-    } satisfies GatewayProviderOptions,
+    cloudflare: {
+      metadata: {
+        app: "rebuzzle",
+        operation: safeOperation || "unknown",
+      },
+    },
   };
 }
 
@@ -90,12 +137,12 @@ function isRetryableModelError(error: unknown): boolean {
   return (
     msg.includes("not found") ||
     msg.includes("not supported") ||
-    (msg.includes("gateway") && msg.includes("failed"))
+    (msg.includes("workers ai") && msg.includes("failed"))
   );
 }
 
 /**
- * Generate text via AI Gateway with tier fallbacks.
+ * Generate text via Workers AI with tier fallbacks.
  */
 export async function generateAIText(params: {
   prompt: string;
@@ -115,11 +162,10 @@ export async function generateAIText(params: {
   modelUsed?: string;
 }> {
   await enforceQuota();
-  ensureGatewayKey();
-  assertGatewayAuthConfigured();
+  assertWorkersAIConfigured();
 
   const tier = params.modelType ?? "smart";
-  const modelsToTry = getGatewayModelChain(tier);
+  const modelsToTry = getWorkersAIModelChain(tier);
   let lastError: Error | null = null;
 
   for (let i = 0; i < modelsToTry.length; i++) {
@@ -128,13 +174,13 @@ export async function generateAIText(params: {
 
     try {
       const result = await generateText({
-        model: getAiGateway()(modelId),
+        model: languageModel(modelId),
         prompt: params.prompt,
         system: params.system,
         temperature: params.temperature ?? AI_CONFIG.generation.temperature.balanced,
         maxOutputTokens: params.maxTokens,
         maxRetries: 0,
-        providerOptions: gatewayProviderOptions(params.operation ?? "text"),
+        providerOptions: workersAiProviderOptions(params.operation ?? "text"),
         abortSignal: AbortSignal.timeout(AI_CONFIG.timeouts.default),
       });
 
@@ -142,7 +188,7 @@ export async function generateAIText(params: {
         text: result.text,
         usage: usageFromResult(result.usage ?? {}),
         finishReason: result.finishReason,
-        modelUsed: modelId,
+        modelUsed: resolveWorkersAiModelId(modelId),
       };
     } catch (error) {
       lastError = error instanceof Error ? error : new Error(String(error));
@@ -153,11 +199,11 @@ export async function generateAIText(params: {
     }
   }
 
-  throw lastError ?? new Error("All gateway models failed");
+  throw lastError ?? new Error("All Workers AI models failed");
 }
 
 /**
- * Generate a structured object via AI Gateway (`Output.object`).
+ * Generate a structured object via Workers AI (`Output.object`).
  */
 export async function generateAIObject<T>(params: {
   prompt: string;
@@ -170,11 +216,10 @@ export async function generateAIObject<T>(params: {
   operation?: string;
 }): Promise<T> {
   await enforceQuota();
-  ensureGatewayKey();
-  assertGatewayAuthConfigured();
+  assertWorkersAIConfigured();
 
   const tier = params.modelType ?? "smart";
-  const modelsToTry = params.modelId ? [params.modelId] : getGatewayModelChain(tier);
+  const modelsToTry = params.modelId ? [params.modelId] : getWorkersAIModelChain(tier);
   let lastError: Error | null = null;
 
   for (let i = 0; i < modelsToTry.length; i++) {
@@ -183,13 +228,13 @@ export async function generateAIObject<T>(params: {
 
     try {
       const result = await generateText({
-        model: getAiGateway()(modelId),
+        model: languageModel(modelId),
         prompt: params.prompt,
         system: params.system,
         temperature: params.temperature ?? AI_CONFIG.generation.temperature.balanced,
         output: Output.object({ schema: params.schema }),
         maxRetries: 0,
-        providerOptions: gatewayProviderOptions(params.operation ?? "structured"),
+        providerOptions: workersAiProviderOptions(params.operation ?? "structured"),
         abortSignal: AbortSignal.timeout(AI_CONFIG.timeouts.default),
       });
 
@@ -206,7 +251,7 @@ export async function generateAIObject<T>(params: {
     }
   }
 
-  throw lastError ?? new Error("All gateway models failed");
+  throw lastError ?? new Error("All Workers AI models failed");
 }
 
 /**
@@ -226,11 +271,10 @@ export async function generateAIObjectFromImage<T>(params: {
   operation?: string;
 }): Promise<T> {
   await enforceQuota();
-  ensureGatewayKey();
-  assertGatewayAuthConfigured();
+  assertWorkersAIConfigured();
 
   const result = await generateText({
-    model: getAiGateway()(params.modelId),
+    model: languageModel(params.modelId),
     system: params.system,
     messages: [
       {
@@ -244,7 +288,7 @@ export async function generateAIObjectFromImage<T>(params: {
     temperature: params.temperature ?? AI_CONFIG.generation.temperature.factual,
     output: Output.object({ schema: params.schema }),
     maxRetries: 0,
-    providerOptions: gatewayProviderOptions(params.operation ?? "vision"),
+    providerOptions: workersAiProviderOptions(params.operation ?? "vision"),
     abortSignal: AbortSignal.timeout(AI_CONFIG.timeouts.default),
   });
 
@@ -256,7 +300,7 @@ export async function generateAIObjectFromImage<T>(params: {
 }
 
 /**
- * Stream text via AI Gateway.
+ * Stream text via Workers AI.
  */
 export async function streamAIText(params: {
   prompt: string;
@@ -267,17 +311,17 @@ export async function streamAIText(params: {
   operation?: string;
 }): Promise<ReturnType<typeof streamText>> {
   await enforceQuota();
-  ensureGatewayKey();
+  assertWorkersAIConfigured();
 
   try {
     return streamText({
-      model: getGatewayModel(params.modelType ?? "smart"),
+      model: getWorkersAIModel(params.modelType ?? "smart"),
       prompt: params.prompt,
       system: params.system,
       temperature: params.temperature ?? AI_CONFIG.generation.temperature.balanced,
       maxOutputTokens: params.maxTokens,
       maxRetries: 0,
-      providerOptions: gatewayProviderOptions(params.operation ?? "stream"),
+      providerOptions: workersAiProviderOptions(params.operation ?? "stream"),
       abortSignal: AbortSignal.timeout(AI_CONFIG.timeouts.streaming),
     });
   } catch (error) {
@@ -285,25 +329,25 @@ export async function streamAIText(params: {
   }
 }
 
-/** @deprecated Prefer getGatewayModel / gateway model ids. Kept for call-site compatibility. */
+/** @deprecated Prefer getWorkersAIModel / Workers AI model ids. Kept for call-site compatibility. */
 export function getAIProvider(): {
-  getName: () => "gateway";
-  getProvider: () => ReturnType<typeof createGateway>;
+  getName: () => "workers-ai";
+  getProvider: () => WorkersAIProvider;
   getModel: (tier?: ModelTier) => string;
   getFallbackModels: (tier?: ModelTier) => readonly string[];
   getAllModels: (tier?: ModelTier) => string[];
   getModelInstance: (tier?: ModelTier) => LanguageModel;
 } {
-  const apiKey = getGatewayApiKey();
-  const gw = apiKey ? createGateway({ apiKey }) : createGateway();
+  const provider = getWorkersAI();
   return {
-    getName: () => "gateway" as const,
-    getProvider: () => gw,
-    getModel: (tier: ModelTier = "smart") => AI_CONFIG.models.gateway[tier],
+    getName: () => "workers-ai" as const,
+    getProvider: () => provider,
+    getModel: (tier: ModelTier = "smart") => AI_CONFIG.models.workersAi[tier],
     getFallbackModels: (tier: ModelTier = "smart") =>
-      AI_CONFIG.models.fallbacks.gateway[tier] ?? [],
-    getAllModels: (tier: ModelTier = "smart") => getGatewayModelChain(tier),
-    getModelInstance: (tier: ModelTier = "smart") => gw(AI_CONFIG.models.gateway[tier]),
+      AI_CONFIG.models.fallbacks.workersAi[tier] ?? [],
+    getAllModels: (tier: ModelTier = "smart") => getWorkersAIModelChain(tier),
+    getModelInstance: (tier: ModelTier = "smart") =>
+      languageModel(AI_CONFIG.models.workersAi[tier]),
   };
 }
 

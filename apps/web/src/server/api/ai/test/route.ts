@@ -1,9 +1,10 @@
 /**
- * AI API Test Endpoint — Vercel AI Gateway
+ * AI API Test Endpoint — Cloudflare Workers AI
  *
  * REQUIRES ADMIN AUTHENTICATION.
  */
 
+import { isWorkersAiAvailable } from "@/ai/binding";
 import { generateAIText } from "@/ai/client";
 import { AI_CONFIG, validateApiKeys } from "@/ai/config";
 import { userOps } from "@/db/operations";
@@ -47,9 +48,7 @@ export async function GET(request: HttpRequest) {
 
   try {
     const keyValidation = validateApiKeys();
-    const gatewayKeyPresent = Boolean(
-      process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN
-    );
+    const bindingAvailable = isWorkersAiAvailable();
     const startTime = Date.now();
 
     let result: {
@@ -74,11 +73,11 @@ export async function GET(request: HttpRequest) {
       return HttpResponse.json(
         {
           success: false,
-          error: "Gateway model test failed",
-          gateway: {
-            keyPresent: gatewayKeyPresent,
+          error: "Workers AI model test failed",
+          workersAi: {
+            bindingAvailable,
             provider: keyValidation.provider,
-            model: AI_CONFIG.models.gateway.fast,
+            model: AI_CONFIG.models.workersAi.fast,
           },
           lastError: lastError ? { name: lastError.name, message: lastError.message } : null,
         },
@@ -88,18 +87,18 @@ export async function GET(request: HttpRequest) {
 
     return HttpResponse.json({
       success: true,
-      message: "AI Gateway is working!",
+      message: "Workers AI is working!",
       test: {
         response: result.text,
         duration: `${Date.now() - startTime}ms`,
         tokens: result.usage,
         finishReason: result.finishReason,
-        modelUsed: result.modelUsed ?? AI_CONFIG.models.gateway.fast,
+        modelUsed: result.modelUsed ?? AI_CONFIG.models.workersAi.fast,
       },
       config: {
-        provider: "gateway",
+        provider: "workers-ai",
         puzzleAgentModel: AI_CONFIG.puzzleAgent.model,
-        gatewayKeyPresent,
+        bindingAvailable,
       },
     });
   } catch (error) {

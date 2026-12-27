@@ -1,11 +1,12 @@
 /**
  * Optional AI image tile for hybrid rebus boards.
- * Uses Vercel AI Gateway image models with a locked Rebuzzle illustration style.
+ * Uses Cloudflare Workers AI image models with a locked Rebuzzle illustration style.
  */
 
-import type { GatewayProviderOptions } from "@ai-sdk/gateway";
+import type { CloudflareImageModelId } from "agents/models/ai-sdk";
 import { generateImage } from "ai";
-import { ensureGatewayKey, getAiGateway } from "@/ai/client";
+import { assertWorkersAIConfigured, getWorkersAI } from "@/ai/client";
+import { AI_CONFIG, resolveWorkersAiModelId } from "@/ai/config";
 import { IMAGE_TILE_STYLE_GUIDE } from "./style";
 
 export type GenerateImageTileInput = {
@@ -24,9 +25,8 @@ export type GenerateImageTileResult = {
 
 const IMAGE_MODEL_CHAIN = [
   process.env.REBUZZLE_IMAGE_MODEL,
-  "google/imagen-4.0-fast-generate-001",
-  "openai/gpt-image-1",
-  "black-forest-labs/flux-1.1-pro",
+  AI_CONFIG.image.workersAi,
+  "@cf/black-forest-labs/flux-2-klein-4b",
 ].filter((m): m is string => Boolean(m));
 
 export async function generateImageTile(
@@ -46,20 +46,21 @@ export async function generateImageTile(
     "Avoid abstract blobs, busy backgrounds, collages, and tiny unreadable details.",
   ].join("\n");
 
-  ensureGatewayKey();
+  assertWorkersAIConfigured();
 
   let lastError = "no_model";
   for (const modelId of IMAGE_MODEL_CHAIN) {
     try {
+      const resolvedId = resolveWorkersAiModelId(modelId) as CloudflareImageModelId;
       const result = await generateImage({
-        model: getAiGateway().image(modelId),
+        model: getWorkersAI().image(resolvedId),
         prompt,
         aspectRatio: "1:1",
         maxRetries: 0,
         providerOptions: {
-          gateway: {
-            tags: ["rebuzzle", "operation:puzzle-image"],
-          } satisfies GatewayProviderOptions,
+          cloudflare: {
+            metadata: { app: "rebuzzle", operation: "puzzle-image" },
+          },
         },
       });
 

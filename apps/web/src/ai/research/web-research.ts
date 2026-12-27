@@ -1,8 +1,8 @@
 /**
  * Web research engine — search, rank, synthesize, corroborate.
  *
- *  1. Search: a small tool loop drives AI Gateway's provider-executed web
- *     search, batching queries and following up on gaps or conflicts.
+ *  1. Search: a small tool loop drives Cloudflare Web Search via the AI
+ *     binding, then follows up on gaps or conflicts.
  *  2. Rank: the host dedupes and trust-ranks every page that was really
  *     retrieved (dictionaries/encyclopedias first, forums and answer farms last).
  *  3. Synthesize: a structured pass may only make claims that cite those
@@ -13,7 +13,7 @@
  * Research is advisory: any failure returns a `failed` dossier so callers can
  * continue without it. Only hard budget errors propagate.
  *
- * The AI SDK and gateway client load lazily so deterministic callers (and
+ * The AI SDK and Workers AI client load lazily so deterministic callers (and
  * their Jest suites) never pull the ESM `ai` package graph.
  */
 
@@ -79,32 +79,24 @@ function emptyDossier<T>(
   };
 }
 
-type GatewayClient = typeof import("../client");
+type WorkersAIClient = typeof import("../client");
 
-function searchTool(client: GatewayClient) {
-  const tools = client.getAiGateway().tools;
-  const { provider, maxResultsPerSearch } = AI_CONFIG.research;
-  if (provider === "exa") {
-    return tools.exaSearch({
-      numResults: maxResultsPerSearch,
-      contents: { highlights: { maxCharacters: 900 } },
-    });
+async function searchTool() {
+  const { webSearchTool } = await import("agents/websearch/ai-sdk");
+  const { getWorkersAiBinding } = await import("../binding");
+  const binding = getWorkersAiBinding();
+  if (!binding) {
+    throw new Error("Cloudflare Workers AI binding is not available for web search");
   }
-  if (provider === "parallel") {
-    return tools.parallelSearch({
-      maxResults: maxResultsPerSearch,
-      excerpts: { maxCharsPerResult: 900 },
-    });
-  }
-  return tools.perplexitySearch({
-    maxResults: maxResultsPerSearch,
-    maxTokensPerPage: 512,
-    searchLanguageFilter: ["en"],
+  return webSearchTool({
+    binding,
+    provider: AI_CONFIG.research.provider,
+    limit: Math.min(10, AI_CONFIG.research.maxResultsPerSearch),
   });
 }
 
 const RESEARCHER_SYSTEM = `You are Rebuzzle's research librarian. You gather evidence; you do not write copy.
-- Use the web_search tool. Batch several precise queries into one call (up to 5) instead of many single calls.
+- Use the web_search tool. One precise query per call.
 - Prefer authoritative references: major dictionaries, etymology references, encyclopedias, phrase-origin references, established publishers.
 - Ignore puzzle-answer sites, forums, and social posts as evidence.
 - After the first search, run one follow-up search only to resolve a conflict or fill a gap that matters for the questions.
@@ -112,18 +104,19 @@ const RESEARCHER_SYSTEM = `You are Rebuzzle's research librarian. You gather evi
 
 async function gatherSources<T>(
   request: WebResearchRequest<T>,
-  client: GatewayClient
+  client: WorkersAIClient
 ): Promise<{ sources: ResearchSource[]; queries: string[]; errors: string[]; modelUsed?: string }> {
   const { generateText, stepCountIs } = await import("ai");
   const { enforceQuota } = await import("../quota-manager");
-  const models = client.getGatewayModelChain("smart").slice(0, 2);
+  const models = client.getWorkersAIModelChain("smart").slice(0, 2);
   let lastError: unknown;
+  const webSearch = await searchTool();
 
   for (const modelId of models) {
     try {
       await enforceQuota();
       const result = await generateText({
-        model: client.getAiGateway()(modelId),
+        model: client.workersAiLanguageModel(modelId),
         system: RESEARCHER_SYSTEM,
         prompt: [
           `Research subject: "${request.subject}"`,
@@ -133,14 +126,14 @@ async function gatherSources<T>(
           "",
           `Suggested first queries: ${request.seedQueries.map((q) => `"${q}"`).join(", ")}`,
         ].join("\n"),
-        tools: { web_search: searchTool(client) },
+        tools: { web_search: webSearch },
         stopWhen: stepCountIs(AI_CONFIG.research.maxSearchSteps),
         // Always search at least once; later steps may stop when evidence is enough.
         prepareStep: ({ stepNumber }) => (stepNumber === 0 ? { toolChoice: "required" } : {}),
         temperature: AI_CONFIG.generation.temperature.factual,
         maxRetries: 0,
         providerOptions: {
-          gateway: { tags: ["rebuzzle", `operation:${request.operation}-search`] },
+          cloudflare: { metadata: { app: "rebuzzle", operation: `${request.operation}-search` } },
         },
         abortSignal: AbortSignal.timeout(AI_CONFIG.research.timeoutMs),
       });
@@ -210,8 +203,7 @@ async function executeResearch<TAssessment>(
 ): Promise<ResearchDossier<TAssessment>> {
   try {
     const client = await import("../client");
-    client.ensureGatewayKey();
-    client.assertGatewayAuthConfigured();
+    client.assertWorkersAIConfigured();
 
     const gathered = await gatherSources(request, client);
     if (!gathered.sources.length) {

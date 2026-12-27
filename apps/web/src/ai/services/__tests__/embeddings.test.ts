@@ -5,10 +5,10 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 const mockEmbed = jest.fn();
-const mockEmbeddingModel = { id: "google/gemini-embedding-001" };
+const mockEmbeddingModel = { id: "@cf/baai/bge-m3" };
 const mockEmbeddingModelFactory = jest.fn(() => mockEmbeddingModel);
 const mockGetAIProvider = jest.fn(() => ({
-  getName: jest.fn(() => "gateway"),
+  getName: jest.fn(() => "workers-ai"),
 }));
 const mockWithRetry = jest.fn(async (fn: () => unknown) => fn());
 
@@ -18,14 +18,15 @@ jest.mock("ai", () => ({
 
 jest.mock("@/ai/client", () => ({
   getAIProvider: () => mockGetAIProvider(),
-  getAiGateway: () => ({ embeddingModel: mockEmbeddingModelFactory }),
+  getWorkersAI: () => ({ embedding: mockEmbeddingModelFactory }),
   withRetry: (fn: () => unknown) => mockWithRetry(fn),
 }));
 
 jest.mock("@/ai/config", () => ({
   AI_CONFIG: {
-    embeddings: { gateway: "google/gemini-embedding-001" },
+    embeddings: { workersAi: "@cf/baai/bge-m3" },
   },
+  resolveWorkersAiModelId: (modelId: string) => modelId,
 }));
 
 import {
@@ -39,7 +40,7 @@ describe("Embeddings Service", () => {
   beforeEach(() => {
     jest.clearAllMocks();
     mockGetAIProvider.mockReturnValue({
-      getName: jest.fn(() => "gateway"),
+      getName: jest.fn(() => "workers-ai"),
     });
   });
 
@@ -49,14 +50,14 @@ describe("Embeddings Service", () => {
       await expect(generateEmbedding("   ")).rejects.toThrow("Text cannot be empty");
     });
 
-    it("should generate an embedding through the configured gateway model", async () => {
+    it("should generate an embedding through the configured Workers AI model", async () => {
       const embedding = new Array(768).fill(0).map((_, index) => index / 768);
       mockEmbed.mockResolvedValue({ embedding });
 
       const result = await generateEmbedding("test puzzle");
 
       expect(result).toEqual(embedding);
-      expect(mockEmbeddingModelFactory).toHaveBeenCalledWith("google/gemini-embedding-001");
+      expect(mockEmbeddingModelFactory).toHaveBeenCalledWith("@cf/baai/bge-m3");
       expect(mockEmbed).toHaveBeenCalledWith({
         model: mockEmbeddingModel,
         value: "test puzzle",
@@ -72,10 +73,10 @@ describe("Embeddings Service", () => {
     });
 
     it("should preserve useful provider errors", async () => {
-      mockEmbed.mockRejectedValue(new Error("Gateway unavailable"));
+      mockEmbed.mockRejectedValue(new Error("Workers AI unavailable"));
 
       await expect(generateEmbedding("test")).rejects.toThrow(
-        "Embedding generation failed: Gateway unavailable"
+        "Embedding generation failed: Workers AI unavailable"
       );
     });
   });
@@ -123,11 +124,11 @@ describe("Embeddings Service", () => {
   });
 
   describe("isEmbeddingAvailable", () => {
-    it("should return true for the gateway provider", () => {
+    it("should return true for the Workers AI provider", () => {
       expect(isEmbeddingAvailable()).toBe(true);
     });
 
-    it("should return false for a non-gateway provider", () => {
+    it("should return false for a non-Workers-AI provider", () => {
       mockGetAIProvider.mockReturnValue({
         getName: jest.fn(() => "disabled"),
       });

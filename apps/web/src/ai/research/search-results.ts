@@ -1,5 +1,5 @@
 /**
- * Normalize provider-executed web search outputs (Perplexity, Exa, Parallel)
+ * Normalize web search outputs (Cloudflare Web Search, leftover gateway shapes)
  * into plain hits. Outputs are treated as untrusted JSON: anything that does
  * not look like `{ url, title?, snippet? }` is ignored.
  */
@@ -26,6 +26,7 @@ function toHit(value: unknown): RawSearchHit | null {
   if (!url) return null;
   const snippet =
     joinText(record.snippet) ??
+    joinText(record.description) ??
     joinText(record.excerpts) ??
     joinText(record.highlights) ??
     joinText(record.summary) ??
@@ -35,7 +36,10 @@ function toHit(value: unknown): RawSearchHit | null {
     url,
     title: asString(record.title),
     snippet,
-    publishedAt: asString(record.date) ?? asString(record.publishedDate),
+    publishedAt:
+      asString(record.date) ??
+      asString(record.publishedDate) ??
+      asString(record.lastModifiedDate),
   };
 }
 
@@ -43,7 +47,11 @@ function toHit(value: unknown): RawSearchHit | null {
 export function hitsFromSearchOutput(output: unknown): RawSearchHit[] {
   if (!output || typeof output !== "object") return [];
   const record = output as Record<string, unknown>;
-  const results = Array.isArray(record.results) ? record.results : [];
+  const results = Array.isArray(record.results)
+    ? record.results
+    : Array.isArray(record.items)
+      ? record.items
+      : [];
   return results.map(toHit).filter((hit): hit is RawSearchHit => hit !== null);
 }
 
@@ -51,7 +59,7 @@ export function hitsFromSearchOutput(output: unknown): RawSearchHit[] {
 export function searchOutputError(output: unknown): string | undefined {
   if (!output || typeof output !== "object") return undefined;
   const record = output as Record<string, unknown>;
-  if (Array.isArray(record.results)) return undefined;
+  if (Array.isArray(record.results) || Array.isArray(record.items)) return undefined;
   return asString(record.message) ?? asString(record.error);
 }
 

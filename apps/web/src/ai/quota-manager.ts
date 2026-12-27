@@ -168,13 +168,11 @@ export function getQuotaManager(): QuotaManager {
 }
 
 /**
- * Enforce quota limits before AI call
- * NOTE: Gateway provider has built-in rate limiting, so we skip local quota enforcement
+ * Enforce quota limits before AI call.
+ * Workers AI has platform rate limiting, so skip the local quota manager.
  */
 export async function enforceQuota(): Promise<void> {
-  // Skip quota enforcement for gateway - it has built-in rate limiting
-  if (AI_CONFIG.defaultProvider === "gateway") {
-    // Gateway handles rate limiting internally, no need for local quota manager
+  if (AI_CONFIG.defaultProvider === "workers-ai") {
     return;
   }
 

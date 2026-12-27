@@ -19,8 +19,9 @@ interface EnvConfig {
   DATABASE_URL?: string;
   MONGODB_DB?: string;
 
-  // AI
-  AI_PROVIDER: "google" | "groq" | "xai" | "openai" | "gateway";
+  // AI — Cloudflare Workers AI is the default. Leftover Vercel/provider keys
+  // are ignored; the `AI` binding is checked at runtime, not via process.env.
+  AI_PROVIDER: "workers-ai" | "cloudflare" | "google" | "groq" | "xai" | "openai" | "gateway";
   AI_GATEWAY_API_KEY?: string;
   GOOGLE_AI_API_KEY?: string;
   GROQ_API_KEY?: string;
@@ -146,24 +147,17 @@ export function validateEnv(): ValidationResult {
     }
   }
 
-  // AI Configuration
-  const aiProvider = process.env.AI_PROVIDER || "google";
+  // AI Configuration: Workers AI uses the `AI` binding, not API keys.
+  // Leftover AI_PROVIDER=gateway (or google/groq/xai/openai) must not fail boot.
+  const aiProvider = (process.env.AI_PROVIDER || "workers-ai").trim().toLowerCase();
   if (aiProvider === "gateway") {
-    if (!(process.env.AI_GATEWAY_API_KEY || process.env.VERCEL_OIDC_TOKEN)) {
-      issues.push(
-        "AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN is required when using gateway provider"
-      );
-    }
-  } else if (aiProvider === "google" && !process.env.GOOGLE_AI_API_KEY) {
-    if (!process.env.AI_GATEWAY_API_KEY) {
-      issues.push("GOOGLE_AI_API_KEY is required when using google provider");
-    }
-  } else if (aiProvider === "groq" && !process.env.GROQ_API_KEY) {
-    issues.push("GROQ_API_KEY is required when using groq provider");
-  } else if (aiProvider === "xai" && !process.env.XAI_API_KEY) {
-    issues.push("XAI_API_KEY is required when using xai provider");
-  } else if (aiProvider === "openai" && !process.env.OPENAI_API_KEY) {
-    issues.push("OPENAI_API_KEY is required when using openai provider");
+    warnings.push(
+      "AI_PROVIDER=gateway is ignored; Rebuzzle uses Cloudflare Workers AI via the AI binding"
+    );
+  } else if (aiProvider !== "workers-ai" && aiProvider !== "cloudflare" && aiProvider !== "") {
+    warnings.push(
+      `AI_PROVIDER=${aiProvider} is unused; Rebuzzle uses Cloudflare Workers AI via the AI binding`
+    );
   }
 
   // Email configuration (optional but recommended)
@@ -212,7 +206,7 @@ export function validateEnvOrThrow(): void {
   const result = validateEnv();
 
   if (result.warnings.length > 0) {
-    // Single line keeps Vercel log noise down (cold starts re-run this often).
+    // Single line keeps Worker log noise down (cold starts re-run this often).
     console.warn(
       `[Env Validation] Warnings (${result.warnings.length}): ${result.warnings.join("; ")}`
     );

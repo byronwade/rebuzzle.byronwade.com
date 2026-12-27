@@ -12,6 +12,7 @@ const config = {
   testPathIgnorePatterns: ["/node_modules/", "/src/routes/"],
   testMatch: ["**/__tests__/**/*.test.ts", "**/?(*.)+(spec|test).ts"],
   moduleNameMapper: {
+    "^cloudflare:workers$": "<rootDir>/src/test/cloudflare-workers-mock.ts",
     "^@/server/images$": "<rootDir>/src/server/images.worker.ts",
     "^@cf-wasm/resvg/workerd$": "@cf-wasm/resvg/node",
     "^@/lib/blog/bundled-posts$": "<rootDir>/src/test/bundled-posts.cjs",

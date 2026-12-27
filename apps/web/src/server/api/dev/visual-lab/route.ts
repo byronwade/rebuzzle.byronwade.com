@@ -4,10 +4,10 @@
  */
 
 import {
-  formatGatewayAuthError,
-  getGatewayAuthDiagnostics,
-  isGatewayAuthError,
-  probeGatewayAuth,
+  formatWorkersAIError,
+  getWorkersAIDiagnostics,
+  isWorkersAIError,
+  probeWorkersAI,
 } from "@/ai/client";
 import {
   isVisualLabMode,
@@ -32,7 +32,8 @@ export async function GET(request: Request) {
     success: true,
     allowed: true,
     modes: VISUAL_LAB_MODES.map((id) => VISUAL_LAB_MODE_META[id]),
-    gateway: getGatewayAuthDiagnostics(),
+    ai: getWorkersAIDiagnostics(),
+    gateway: getWorkersAIDiagnostics(),
   });
 }
 
@@ -63,12 +64,13 @@ export async function POST(request: Request) {
       );
     }
 
-    const authProbe = await probeGatewayAuth();
+    const authProbe = probeWorkersAI();
     if (!authProbe.ok) {
       return HttpResponse.json(
         {
           success: false,
           error: authProbe.error,
+          ai: authProbe.diagnostics,
           gateway: authProbe.diagnostics,
         },
         { status: 503 }
@@ -129,13 +131,14 @@ export async function POST(request: Request) {
       persisted: Boolean(puzzleId),
       puzzleId,
       result,
+      ai: authProbe.diagnostics,
       gateway: authProbe.diagnostics,
     });
   } catch (error) {
     console.error("[dev/visual-lab]", error);
-    const diagnostics = getGatewayAuthDiagnostics();
-    const message = isGatewayAuthError(error)
-      ? formatGatewayAuthError(diagnostics)
+    const diagnostics = getWorkersAIDiagnostics();
+    const message = isWorkersAIError(error)
+      ? formatWorkersAIError(diagnostics)
       : error instanceof Error
         ? error.message
         : "Visual lab generation failed";
@@ -143,9 +146,10 @@ export async function POST(request: Request) {
       {
         success: false,
         error: message,
+        ai: diagnostics,
         gateway: diagnostics,
       },
-      { status: isGatewayAuthError(error) ? 503 : 500 }
+      { status: isWorkersAIError(error) ? 503 : 500 }
     );
   }
 }
