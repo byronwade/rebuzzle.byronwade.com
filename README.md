@@ -1,90 +1,89 @@
 # Rebuzzle
 
-Daily rebus puzzle game — decode visual word puzzles with limited attempts, progressive hints, and streak tracking.
+A daily visual word puzzle, a shared puzzle engine, and a library of player-made boards. Players get one daily challenge, progressive hints, streaks, achievements, and an archive. Studio turns a creator’s idea into a reviewed community puzzle.
 
-**Live:** [rebuzzle.byronwade.com](https://rebuzzle.byronwade.com)
+**Web stack:** React 19 · TanStack Start · Vite 8 · Tailwind CSS 4 · Cloudflare Workers · MongoDB.
 
-## Monorepo
+The production domain is `rebuzzle.byronwade.com`. This branch prepares the Worker application. Publishing code does not cut over the live Vercel site or change DNS.
 
-| Path | Package | Description |
-|------|---------|-------------|
-| `apps/web` | `@rebuzzle/web` | Next.js web app (primary product) |
-| `apps/desktop` | `@rebuzzle/desktop` | Electron desktop client |
-| `apps/mobile` | `@rebuzzle/mobile` | Expo mobile client |
-| `packages/config` | `@rebuzzle/config` | Shared config, constants, theme |
-| `packages/game-logic` | `@rebuzzle/game-logic` | Scoring, fuzzy match, achievements |
-| `packages/ui` | `@rebuzzle/ui` | Shared React UI primitives |
+## Repository map
 
-Managed with [pnpm](https://pnpm.io) workspaces and [Turborepo](https://turbo.build).
+| Workspace | Responsibility |
+| --- | --- |
+| [`apps/web`](apps/web/README.md) | SSR web app, REST API, auth, AI orchestration, email and push |
+| `apps/ios` | Native Swift client and StoreKit integration |
+| `apps/mobile` | Mobile client workspace |
+| `apps/desktop` | Electron/Vite desktop client |
+| `packages/game-logic` | Shared answer matching, scoring, achievements and puzzle display |
+| `packages/config` | Shared types, constants, configuration and theme tokens |
+| `packages/ui` | Shared UI primitives |
+| `docs` | Product decisions, artwork and implementation notes |
 
-## Requirements
+## Request architecture
 
-- Node.js **24.x**
-- pnpm **9.15+** (see `packageManager` in root `package.json`)
-- MongoDB (for full local gameplay / admin flows)
+```text
+Browser / native client
+  ├─ TanStack Router → route loader → Start server function → MongoDB
+  ├─ REST /api/* → Start server route → existing application services
+  └─ /assets/* → Cloudflare static assets
 
-## Quick start
+Worker scheduled event → authenticated internal cron route
+AI services → AI Gateway → reviewed puzzle candidate → MongoDB
+Blog publication PR → content/blog-posts/**/*.json → Vite bundle → blog pages
+```
 
-```bash
-git clone https://github.com/byronwade/rebuzzle.byronwade.com.git
-cd rebuzzle.byronwade.com
-pnpm install
-cp .env.example .env.local
-# Fill in at least NEXT_PUBLIC_APP_URL and a MongoDB URI (see .env.example)
+`apps/web/src/routes` owns URLs, methods, loaders and page metadata. `src/pages` holds page views. `src/server` owns request-scoped database state, server entry points and API implementations. `src/lib`, `src/db` and `src/ai` retain the domain services. Server-only work crosses an explicit Start server-function or server-route boundary.
 
+The [migration inventory](apps/web/migration-routes.json) records **31 page URLs, 123 existing HTTP route modules and 171 method exports**, including the feed and Apple association endpoint. The REST subset is 121 modules and 169 methods. Robots, sitemap and two Open Graph endpoints are also explicit server routes.
+
+## Puzzle engine
+
+The shared engine normalizes answers, scores attempts and applies achievement rules across clients. The server enforces daily locks and revoked sessions. Active answers stay on the server until the player earns a solution response.
+
+The AI pipeline composes visual boards, checks uniqueness and answer readings, grades playability, and queues candidates for review. Publication retains its evidence gates. Worker image paths use resvg WebAssembly and a JavaScript PNG codec. Local benchmark and training scripts remain available. They can invoke paid providers and are separate from default verification.
+
+## Local development
+
+Use Node **24.x** and the pinned **pnpm 9.15.0**. Start from the repository root:
+
+```sh
+corepack enable
+pnpm install --frozen-lockfile
+cp apps/web/.dev.vars.example apps/web/.dev.vars
 pnpm dev:web
-# → http://localhost:3000
 ```
 
-Other apps:
+The Vite development server runs SSR in the local Workers runtime. Use the URL printed by Vite. A development MongoDB URI and a strong `AUTH_SECRET` enable account and game flows. Public informational pages and bundled blog content render without provider credentials. `/api/health` reports 503 until required services are configured.
 
-```bash
-pnpm dev:desktop
-pnpm dev:mobile
-```
+Keep local secrets in ignored `.dev.vars` files and production credentials in Worker secrets. Only the public application URL is compiled into browser code. See the [web environment table](apps/web/README.md#environment).
 
-## Scripts
+## Commands
 
-| Command | Description |
-|---------|-------------|
-| `pnpm dev` | Run all package `dev` tasks via Turbo |
-| `pnpm dev:web` | Next.js web app |
-| `pnpm build` | Build all packages |
-| `pnpm build:web` | Build web only |
-| `pnpm lint` | Lint (Biome via Turbo) |
-| `pnpm typecheck` | TypeScript check across the workspace |
-| `pnpm test` | Unit tests |
-| `pnpm format` | Format with Biome (`apps/web`) |
-| `pnpm check` | Lint + typecheck |
+| Root command | Purpose |
+| --- | --- |
+| `pnpm dev:web` | Start the web app in the local Workers runtime |
+| `pnpm build:web` | Build browser assets and the Worker bundle |
+| `pnpm lint:web` | Check web source with Biome |
+| `pnpm --filter @rebuzzle/web typecheck` | Check web, route and server types |
+| `pnpm --filter @rebuzzle/web test --runInBand` | Run the existing unit suite serially |
+| `pnpm --filter @rebuzzle/game-logic typecheck` | Check the shared puzzle engine |
+| `pnpm --filter @rebuzzle/config typecheck` | Check shared configuration |
+| `pnpm --filter @rebuzzle/ui typecheck` | Check shared UI types |
+| `pnpm --filter @rebuzzle/web preview` | Preview the built Worker locally |
+| `pnpm --filter @rebuzzle/web test:e2e` | Run browser tests locally or against `PLAYWRIGHT_BASE_URL` |
 
-Web-specific utilities (`pnpm --filter @rebuzzle/web <script>`): puzzle generation, DB setup, Playwright e2e, knip, doctor suites. See [`apps/web/README.md`](apps/web/README.md).
+Root `dev`, `build`, `lint`, `test` and `typecheck` use Turbo across workspaces that expose those scripts. Prefer a scoped command when changing one application.
 
-## Environment
+## Release contract
 
-Copy [`.env.example`](.env.example) to `.env.local` and configure:
+1. Preserve the route inventory and existing JSON content.
+2. Pass web and shared-package type checks, lint and unit tests.
+3. Build the Worker and smoke-test public pages, auth, JSON endpoints and assets locally.
+4. Verify database connectivity, secrets, scheduled jobs and providers in the intended staging environment.
+5. Let the lead approve publication and a separate DNS cutover. Keep the existing production site available until verification is complete.
 
-- **Required for production:** `NEXT_PUBLIC_APP_URL`, MongoDB URI (`REBUZZLE_MONGODB_URI` / `MONGODB_URI` / `DATABASE_URL`), `AUTH_SECRET`
-- **AI features:** provider keys (`AI_GATEWAY_API_KEY`, `GOOGLE_AI_API_KEY`, etc.) and `AI_PROVIDER`
-- **Email / cron / push:** Resend, cron secrets, VAPID keys as needed
-
-Validation lives in `apps/web/src/lib/env.ts`.
-
-## Architecture notes
-
-- Web app source: `apps/web/src` (App Router under `src/app`)
-- Shared game rules: `packages/game-logic`
-- Deploy target: Vercel (`vercel.json` builds `@rebuzzle/web`)
-
-Deeper product docs: [`apps/web/docs/`](apps/web/docs/).
+There is no automatic deploy step in `build`. The [web release guide](apps/web/README.md#cloudflare-workers-release) describes artifacts, secrets, schedules and rollback boundaries.
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Please follow the [Code of Conduct](CODE_OF_CONDUCT.md).
-
-Security reports: [SECURITY.md](SECURITY.md).
-
-## License
-
-[MIT](LICENSE) © Byron Wade
-
-Third-party pictogram licensing notes: [`apps/web/docs/THIRD_PARTY_PICTOGRAMS.md`](apps/web/docs/THIRD_PARTY_PICTOGRAMS.md).
+Use a dedicated branch and one writer per worktree. Preserve unrelated edits. Keep secrets out of page modules, logs and fixtures. Add regression coverage for changes to daily locks, auth, answer visibility, publication gates or external HTTP contracts. A passing local suite does not establish production database connectivity, notification delivery, or live AI output quality.

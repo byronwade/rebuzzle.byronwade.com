@@ -1,7 +1,7 @@
-import { cacheLife, cacheTag } from "next/cache";
 import { db } from "@/db";
 import type { Puzzle, PuzzleVisual } from "@/db/models";
 import { logger } from "@/lib/logger";
+import { cachedPublicData } from "@/server/cache";
 
 export type CachedDailyPuzzle = {
   id: string;
@@ -86,23 +86,17 @@ export function formatPuzzleFromDb(puzzle: Puzzle, dateString: string): CachedDa
  * Cross-request cached DB read for today's puzzle.
  * Generation stays outside this cache so failures aren't cached.
  */
-export async function getCachedDailyPuzzleFromDb(
+async function getCachedDailyPuzzleFromDbUncached(
   dateString: string
 ): Promise<CachedDailyPuzzle | null> {
-  "use cache";
-  cacheTag("daily-puzzle", `daily-puzzle-${dateString}`);
-
   logger.info("Cache lookup for daily puzzle", { dateString });
 
-  // Query by the passed dateString — never Date.now() inside "use cache"
+  // Query by the passed dateString — never Date.now() inside the public-data cache
   const existingPuzzle = await db.puzzleOps.findByDate(dateString);
   if (!existingPuzzle) {
     // Misses must not stick — generation may land moments later
-    cacheLife("seconds");
     return null;
   }
-
-  cacheLife("hours");
 
   logger.info("Cache hit: daily puzzle from database", {
     puzzleId: existingPuzzle.id,
@@ -110,4 +104,13 @@ export async function getCachedDailyPuzzleFromDb(
   });
 
   return formatPuzzleFromDb(existingPuzzle, dateString);
+}
+
+export async function getCachedDailyPuzzleFromDb(dateString: string) {
+  return cachedPublicData(
+    `daily:${dateString}`,
+    30,
+    ["daily-puzzle", `daily-puzzle-${dateString}`],
+    () => getCachedDailyPuzzleFromDbUncached(dateString)
+  );
 }

@@ -1,5 +1,5 @@
-import { cookies, headers } from "next/headers";
 import { FALLBACK_TIME_ZONE, normalizeTimeZone, TIMEZONE_COOKIE_NAME } from "@/lib/timezone-shared";
+import { cookies, headers } from "@/server/request";
 
 export {
   buildTimeZoneCookie,

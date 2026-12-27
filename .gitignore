@@ -73,3 +73,9 @@ apps/ios/Core/.build/
 apps/ios/**/xcuserdata/
 !apps/ios/Release/
 !apps/ios/Release/**
+
+# Local Cloudflare runtime and private bindings
+.wrangler/
+.dev.vars*
+!.dev.vars.example
+.output/

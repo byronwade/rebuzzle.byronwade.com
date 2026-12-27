@@ -2,7 +2,7 @@
  * Rate Limiting Middleware
  *
  * Provides rate limiting for API routes using in-memory storage.
- * For production, consider using Redis or Vercel Edge Config.
+ * For distributed enforcement, use a shared rate-limit store.
  */
 
 interface RateLimitStore {
@@ -13,7 +13,7 @@ interface RateLimitStore {
 }
 
 // In-memory store (clears on serverless function restart)
-// For production, use Redis or Vercel Edge Config
+// A shared store is needed for distributed enforcement.
 const store: RateLimitStore = {};
 
 // Clean up expired entries periodically
@@ -118,7 +118,7 @@ function getDefaultKey(request: Request): string {
   const realIp = request.headers.get("x-real-ip");
   const cfConnectingIp = request.headers.get("cf-connecting-ip");
 
-  const ip = forwardedFor?.split(",")[0]?.trim() || realIp || cfConnectingIp || "unknown";
+  const ip = cfConnectingIp || forwardedFor?.split(",")[0]?.trim() || realIp || "unknown";
 
   return `rate-limit:${ip}`;
 }

@@ -120,10 +120,10 @@ Concise rules for building accessible, fast, delightful UIs Use MUST/SHOULD/NEVE
 
 - File naming
   - MUST: Use `-client.tsx` suffix for client components (eg, `kpi-card-client.tsx`, `unified-inbox-page-client.tsx`)
-  - SHOULD: Extract minimal client parts; keep main component as server component
+  - SHOULD: Extract minimal client parts; load server data through route loaders
   - MUST: Co-locate related components (server + client variants in same directory)
 - Component structure
-  - MUST: Server components by default; add `"use client"` only when needed
+  - MUST: Keep database and secret access inside TanStack server functions and server routes
   - SHOULD: Extract interactive parts into separate `-client.tsx` files
   - MUST: Keep client component boundaries small and focused
 
@@ -169,13 +169,3 @@ Concise rules for building accessible, fast, delightful UIs Use MUST/SHOULD/NEVE
 - Visual hierarchy
   - MUST: Consistent use of muted colors for secondary content (`text-muted-foreground`)
   - SHOULD: Use semantic color tokens (primary, destructive, success, warning) instead of raw colors
-
-<!-- BEGIN:nextjs-agent-rules -->
-
-## This is NOT the Next.js you know
-
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
-
-This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
-
-<!-- END:nextjs-agent-rules -->

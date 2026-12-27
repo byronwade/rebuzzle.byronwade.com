@@ -1,11 +1,11 @@
 "use client";
 
 import { BookOpen, Ellipsis } from "lucide-react";
-import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { GAME_MENU, isMenuItemActive, MORE_LINKS } from "@/lib/game-menu";
+import { usePathname } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 // Four modes fit a thumb's reach; How to play moves into More with the small print.

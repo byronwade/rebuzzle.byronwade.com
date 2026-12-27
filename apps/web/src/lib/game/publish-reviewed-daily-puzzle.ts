@@ -164,7 +164,7 @@ export function createReviewedDailyPuzzlePublisher(input: {
         id: candidate.id,
         dateString,
       });
-      if (!claimed || claimed.status !== "assigned" || claimed.assignedDate !== dateString) {
+      if (claimed?.status !== "assigned" || claimed.assignedDate !== dateString) {
         continue;
       }
       const published = await publishAssignedCandidate(claimed, dateString);

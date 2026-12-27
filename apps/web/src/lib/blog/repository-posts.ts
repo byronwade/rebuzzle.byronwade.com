@@ -1,9 +1,6 @@
-import "server-only";
-
-import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { z } from "zod";
 import type { BlogPostPuzzleOrigin, BlogPostSEOMetadata, BlogPostSections } from "@/db/models";
+import { bundledPosts } from "@/lib/blog/bundled-posts";
 
 const faqSchema = z.object({
   question: z.string().min(1),
@@ -86,10 +83,6 @@ export interface RepositoryBlogPost {
   puzzleOrigin?: BlogPostPuzzleOrigin;
 }
 
-export function getRepositoryBlogDirectory(): string {
-  return join(process.cwd(), "content", "blog-posts");
-}
-
 function toBlogPost(file: RepositoryBlogPostFile): RepositoryBlogPost {
   const publishedAt = new Date(file.publishedAt);
   const seoMetadata = file.seoMetadata as BlogPostSEOMetadata | undefined;
@@ -125,33 +118,25 @@ function toBlogPost(file: RepositoryBlogPostFile): RepositoryBlogPost {
 }
 
 export function loadRepositoryBlogPosts(
-  directory = getRepositoryBlogDirectory()
+  files: Record<string, unknown> = bundledPosts
 ): RepositoryBlogPost[] {
-  if (!existsSync(directory)) return [];
-
-  return readdirSync(directory)
-    .flatMap((name) => {
+  return Object.entries(files)
+    .flatMap(([path, input]) => {
+      const name = path.split("/").pop()!;
       if (!name.endsWith(".json")) return [];
-      const path = join(directory, name);
-      let value: unknown;
-
-      try {
-        value = JSON.parse(readFileSync(path, "utf8"));
-      } catch (error) {
-        throw new Error(
-          `Invalid repository blog JSON in ${name}: ${
-            error instanceof Error ? error.message : String(error)
-          }`
-        );
+      let value = input;
+      if (typeof value === "string") {
+        try {
+          value = JSON.parse(value);
+        } catch {
+          throw new Error(`Invalid repository blog JSON in ${name}`);
+        }
       }
-
       const parsed = repositoryBlogPostFileSchema.safeParse(value);
-      if (!parsed.success) {
+      if (!parsed.success)
         throw new Error(`Invalid repository blog post ${name}: ${parsed.error.message}`);
-      }
-      if (`${parsed.data.slug}.json` !== name) {
+      if (`${parsed.data.slug}.json` !== name)
         throw new Error(`Repository blog filename must match its slug: ${parsed.data.slug}.json`);
-      }
       return [toBlogPost(parsed.data)];
     })
     .sort((a, b) => b.publishedAt.getTime() - a.publishedAt.getTime());

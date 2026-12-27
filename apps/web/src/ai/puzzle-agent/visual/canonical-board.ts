@@ -1,6 +1,5 @@
-import "server-only";
 import { createHash } from "node:crypto";
-import sharp from "sharp";
+import sharp from "@/server/images";
 import {
   CANONICAL_MAX_BYTES,
   type CanonicalBoard,

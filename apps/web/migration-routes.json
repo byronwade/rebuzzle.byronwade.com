@@ -1,0 +1,1040 @@
+{
+  "base": "c366c47229a69db0d05f5c68266d0e2838b36ff4",
+  "pages": [
+    {
+      "url": "/admin/benchmark-review",
+      "source": "apps/web/src/app/(admin)/admin/benchmark-review/page.tsx"
+    },
+    {
+      "url": "/admin/generated-assets",
+      "source": "apps/web/src/app/(admin)/admin/generated-assets/page.tsx"
+    },
+    {
+      "url": "/admin/icon-recognition",
+      "source": "apps/web/src/app/(admin)/admin/icon-recognition/page.tsx"
+    },
+    {
+      "url": "/admin",
+      "source": "apps/web/src/app/(admin)/admin/page.tsx"
+    },
+    {
+      "url": "/admin/puzzle-playtests",
+      "source": "apps/web/src/app/(admin)/admin/puzzle-playtests/page.tsx"
+    },
+    {
+      "url": "/achievements",
+      "source": "apps/web/src/app/achievements/page.tsx"
+    },
+    {
+      "url": "/ai-error",
+      "source": "apps/web/src/app/ai-error/page.tsx"
+    },
+    {
+      "url": "/ai-quota-exceeded",
+      "source": "apps/web/src/app/ai-quota-exceeded/page.tsx"
+    },
+    {
+      "url": "/blog/$slug",
+      "source": "apps/web/src/app/blog/[slug]/page.tsx"
+    },
+    {
+      "url": "/blog",
+      "source": "apps/web/src/app/blog/page.tsx"
+    },
+    {
+      "url": "/community",
+      "source": "apps/web/src/app/community/page.tsx"
+    },
+    {
+      "url": "/community/puzzles/$slug",
+      "source": "apps/web/src/app/community/puzzles/[slug]/page.tsx"
+    },
+    {
+      "url": "/dev/visual-lab",
+      "source": "apps/web/src/app/dev/visual-lab/page.tsx"
+    },
+    {
+      "url": "/forgot-password",
+      "source": "apps/web/src/app/forgot-password/page.tsx"
+    },
+    {
+      "url": "/game-over",
+      "source": "apps/web/src/app/game-over/page.tsx"
+    },
+    {
+      "url": "/how-it-works",
+      "source": "apps/web/src/app/how-it-works/page.tsx"
+    },
+    {
+      "url": "/leaderboard",
+      "source": "apps/web/src/app/leaderboard/page.tsx"
+    },
+    {
+      "url": "/login",
+      "source": "apps/web/src/app/login/page.tsx"
+    },
+    {
+      "url": "/",
+      "source": "apps/web/src/app/page.tsx"
+    },
+    {
+      "url": "/playtest",
+      "source": "apps/web/src/app/playtest/page.tsx"
+    },
+    {
+      "url": "/privacy",
+      "source": "apps/web/src/app/privacy/page.tsx"
+    },
+    {
+      "url": "/profile",
+      "source": "apps/web/src/app/profile/page.tsx"
+    },
+    {
+      "url": "/puzzles/$type",
+      "source": "apps/web/src/app/puzzles/[type]/page.tsx"
+    },
+    {
+      "url": "/rebuzzle-vs-wordle",
+      "source": "apps/web/src/app/rebuzzle-vs-wordle/page.tsx"
+    },
+    {
+      "url": "/reset-password",
+      "source": "apps/web/src/app/reset-password/page.tsx"
+    },
+    {
+      "url": "/settings",
+      "source": "apps/web/src/app/settings/page.tsx"
+    },
+    {
+      "url": "/signup",
+      "source": "apps/web/src/app/signup/page.tsx"
+    },
+    {
+      "url": "/studio",
+      "source": "apps/web/src/app/studio/page.tsx"
+    },
+    {
+      "url": "/terms",
+      "source": "apps/web/src/app/terms/page.tsx"
+    },
+    {
+      "url": "/u/$username",
+      "source": "apps/web/src/app/u/[username]/page.tsx"
+    },
+    {
+      "url": "/unsubscribe",
+      "source": "apps/web/src/app/unsubscribe/page.tsx"
+    }
+  ],
+  "api": [
+    {
+      "url": "/.well-known/apple-app-site-association",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/.well-known/apple-app-site-association/route.ts"
+    },
+    {
+      "url": "/api/achievements",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/achievements/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/analytics",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/analytics/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/benchmark-reviews/export",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/benchmark-reviews/export/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/benchmark-reviews/import",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/benchmark-reviews/import/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/benchmark-reviews",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/benchmark-reviews/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/config/$id",
+      "methods": [
+        "GET",
+        "PATCH",
+        "DELETE",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/config/[id]/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/config",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/config/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/decisions/$id",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/decisions/[id]/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/decisions",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/decisions/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/errors",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/errors/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/feedback",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/feedback/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/generated-pictograms",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/generated-pictograms/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/generation-health",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/generation-health/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/icon-recognition",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/icon-recognition/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/learning",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/learning/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/original-artwork",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/original-artwork/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/puzzle-playtests/audit",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/puzzle-playtests/audit/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/puzzle-playtests/backfill",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/puzzle-playtests/backfill/route.ts"
+    },
+    {
+      "url": "/api/admin/ai/puzzle-playtests",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/ai/puzzle-playtests/route.ts"
+    },
+    {
+      "url": "/api/admin/analytics/events",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/analytics/events/route.ts"
+    },
+    {
+      "url": "/api/admin/blogs/$id",
+      "methods": [
+        "GET",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "apps/web/src/app/api/admin/blogs/[id]/route.ts"
+    },
+    {
+      "url": "/api/admin/blogs/generate",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/blogs/generate/route.ts"
+    },
+    {
+      "url": "/api/admin/blogs/generate-bulk",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/blogs/generate-bulk/route.ts"
+    },
+    {
+      "url": "/api/admin/blogs/propose",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/blogs/propose/route.ts"
+    },
+    {
+      "url": "/api/admin/blogs",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/blogs/route.ts"
+    },
+    {
+      "url": "/api/admin/check",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/check/route.ts"
+    },
+    {
+      "url": "/api/admin/db/indexes",
+      "methods": [
+        "GET",
+        "POST",
+        "DELETE"
+      ],
+      "source": "apps/web/src/app/api/admin/db/indexes/route.ts"
+    },
+    {
+      "url": "/api/admin/native-funnel",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/native-funnel/route.ts"
+    },
+    {
+      "url": "/api/admin/puzzles/$id",
+      "methods": [
+        "GET",
+        "PATCH",
+        "DELETE"
+      ],
+      "source": "apps/web/src/app/api/admin/puzzles/[id]/route.ts"
+    },
+    {
+      "url": "/api/admin/puzzles/generate",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/puzzles/generate/route.ts"
+    },
+    {
+      "url": "/api/admin/puzzles/generate-bulk",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/puzzles/generate-bulk/route.ts"
+    },
+    {
+      "url": "/api/admin/puzzles/generate-date-range",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/puzzles/generate-date-range/route.ts"
+    },
+    {
+      "url": "/api/admin/puzzles",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/puzzles/route.ts"
+    },
+    {
+      "url": "/api/admin/stats",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/stats/route.ts"
+    },
+    {
+      "url": "/api/admin/users/$id",
+      "methods": [
+        "GET",
+        "DELETE",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/admin/users/[id]/route.ts"
+    },
+    {
+      "url": "/api/admin/users",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/admin/users/route.ts"
+    },
+    {
+      "url": "/api/ai/advanced/generate-master-puzzle",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/ai/advanced/generate-master-puzzle/route.ts"
+    },
+    {
+      "url": "/api/ai/generate-hints",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/ai/generate-hints/route.ts"
+    },
+    {
+      "url": "/api/ai/generate-puzzle",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/ai/generate-puzzle/route.ts"
+    },
+    {
+      "url": "/api/ai/generate-suggestions",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/ai/generate-suggestions/route.ts"
+    },
+    {
+      "url": "/api/ai/metrics",
+      "methods": [
+        "GET",
+        "DELETE"
+      ],
+      "source": "apps/web/src/app/api/ai/metrics/route.ts"
+    },
+    {
+      "url": "/api/ai/test",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/ai/test/route.ts"
+    },
+    {
+      "url": "/api/ai/validate-answer",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/ai/validate-answer/route.ts"
+    },
+    {
+      "url": "/api/analytics/completion",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/analytics/completion/route.ts"
+    },
+    {
+      "url": "/api/analytics/events",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/analytics/events/route.ts"
+    },
+    {
+      "url": "/api/analytics/metrics",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/analytics/metrics/route.ts"
+    },
+    {
+      "url": "/api/analytics/retention",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/analytics/retention/route.ts"
+    },
+    {
+      "url": "/api/auth/change-password",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/auth/change-password/route.ts"
+    },
+    {
+      "url": "/api/auth/forgot-password",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/auth/forgot-password/route.ts"
+    },
+    {
+      "url": "/api/auth/guest/lazy",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/auth/guest/lazy/route.ts"
+    },
+    {
+      "url": "/api/auth/guest/upgrade",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/auth/guest/upgrade/route.ts"
+    },
+    {
+      "url": "/api/auth/login",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/auth/login/route.ts"
+    },
+    {
+      "url": "/api/auth/logout",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/auth/logout/route.ts"
+    },
+    {
+      "url": "/api/auth/reset-password",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/auth/reset-password/route.ts"
+    },
+    {
+      "url": "/api/auth/session",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/auth/session/route.ts"
+    },
+    {
+      "url": "/api/auth/signup",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/auth/signup/route.ts"
+    },
+    {
+      "url": "/api/blog/send-notification",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/blog/send-notification/route.ts"
+    },
+    {
+      "url": "/api/completion",
+      "methods": [
+        "POST",
+        "OPTIONS"
+      ],
+      "source": "apps/web/src/app/api/completion/route.ts"
+    },
+    {
+      "url": "/api/creators/$username",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/creators/[username]/route.ts"
+    },
+    {
+      "url": "/api/cron/generate-blog",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/cron/generate-blog/route.ts"
+    },
+    {
+      "url": "/api/cron/generate-puzzles",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/cron/generate-puzzles/route.ts"
+    },
+    {
+      "url": "/api/cron/reconcile-journey-progress",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/cron/reconcile-journey-progress/route.ts"
+    },
+    {
+      "url": "/api/cron/send-blog-emails",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/cron/send-blog-emails/route.ts"
+    },
+    {
+      "url": "/api/cron/send-notifications",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/cron/send-notifications/route.ts"
+    },
+    {
+      "url": "/api/cron/streak-reminder",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/cron/streak-reminder/route.ts"
+    },
+    {
+      "url": "/api/dev/session",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/dev/session/route.ts"
+    },
+    {
+      "url": "/api/dev/visual-lab",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/dev/visual-lab/route.ts"
+    },
+    {
+      "url": "/api/feedback",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/feedback/route.ts"
+    },
+    {
+      "url": "/api/health",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/health/route.ts"
+    },
+    {
+      "url": "/api/leaderboard",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/leaderboard/route.ts"
+    },
+    {
+      "url": "/api/native/analytics",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/native/analytics/route.ts"
+    },
+    {
+      "url": "/api/notifications/email/status",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/notifications/email/status/route.ts"
+    },
+    {
+      "url": "/api/notifications/email/subscribe",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/notifications/email/subscribe/route.ts"
+    },
+    {
+      "url": "/api/notifications/email/unsubscribe",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/notifications/email/unsubscribe/route.ts"
+    },
+    {
+      "url": "/api/notifications/in-app",
+      "methods": [
+        "GET",
+        "PATCH",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/notifications/in-app/route.ts"
+    },
+    {
+      "url": "/api/notifications/send",
+      "methods": [
+        "POST",
+        "OPTIONS"
+      ],
+      "source": "apps/web/src/app/api/notifications/send/route.ts"
+    },
+    {
+      "url": "/api/notifications/subscribe",
+      "methods": [
+        "POST",
+        "OPTIONS"
+      ],
+      "source": "apps/web/src/app/api/notifications/subscribe/route.ts"
+    },
+    {
+      "url": "/api/notifications/test",
+      "methods": [
+        "POST",
+        "OPTIONS"
+      ],
+      "source": "apps/web/src/app/api/notifications/test/route.ts"
+    },
+    {
+      "url": "/api/notifications/unsubscribe",
+      "methods": [
+        "POST",
+        "OPTIONS"
+      ],
+      "source": "apps/web/src/app/api/notifications/unsubscribe/route.ts"
+    },
+    {
+      "url": "/api/notifications/vapid-public-key",
+      "methods": [
+        "GET",
+        "OPTIONS"
+      ],
+      "source": "apps/web/src/app/api/notifications/vapid-public-key/route.ts"
+    },
+    {
+      "url": "/api/notifications/verify",
+      "methods": [
+        "POST",
+        "OPTIONS"
+      ],
+      "source": "apps/web/src/app/api/notifications/verify/route.ts"
+    },
+    {
+      "url": "/api/puzzle/preview",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzle/preview/route.ts"
+    },
+    {
+      "url": "/api/puzzle/regenerate",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzle/regenerate/route.ts"
+    },
+    {
+      "url": "/api/puzzle/session",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzle/session/route.ts"
+    },
+    {
+      "url": "/api/puzzle/stats",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzle/stats/route.ts"
+    },
+    {
+      "url": "/api/puzzle/today",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzle/today/route.ts"
+    },
+    {
+      "url": "/api/puzzle/types",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzle/types/route.ts"
+    },
+    {
+      "url": "/api/puzzle-playtests",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/puzzle-playtests/route.ts"
+    },
+    {
+      "url": "/api/puzzles/archive",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzles/archive/route.ts"
+    },
+    {
+      "url": "/api/puzzles/attempt",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/puzzles/attempt/route.ts"
+    },
+    {
+      "url": "/api/puzzles/difficulty-feedback",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/puzzles/difficulty-feedback/route.ts"
+    },
+    {
+      "url": "/api/puzzles/guess",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/puzzles/guess/route.ts"
+    },
+    {
+      "url": "/api/puzzles/performance",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzles/performance/route.ts"
+    },
+    {
+      "url": "/api/puzzles/practice/guess",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/puzzles/practice/guess/route.ts"
+    },
+    {
+      "url": "/api/puzzles/practice/reveal",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/puzzles/practice/reveal/route.ts"
+    },
+    {
+      "url": "/api/puzzles/practice/sample",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzles/practice/sample/route.ts"
+    },
+    {
+      "url": "/api/puzzles/quip",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/puzzles/quip/route.ts"
+    },
+    {
+      "url": "/api/puzzles/rating",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/puzzles/rating/route.ts"
+    },
+    {
+      "url": "/api/puzzles/recommendations",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzles/recommendations/route.ts"
+    },
+    {
+      "url": "/api/puzzles/reveal",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/puzzles/reveal/route.ts"
+    },
+    {
+      "url": "/api/puzzles/semantic-search",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzles/semantic-search/route.ts"
+    },
+    {
+      "url": "/api/puzzles/solve-distribution",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzles/solve-distribution/route.ts"
+    },
+    {
+      "url": "/api/puzzles/stats",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/puzzles/stats/route.ts"
+    },
+    {
+      "url": "/api/revalidate",
+      "methods": [
+        "POST",
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/revalidate/route.ts"
+    },
+    {
+      "url": "/api/storekit/notifications",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/storekit/notifications/route.ts"
+    },
+    {
+      "url": "/api/studio/catalog",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/studio/catalog/route.ts"
+    },
+    {
+      "url": "/api/studio/generate",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/studio/generate/route.ts"
+    },
+    {
+      "url": "/api/studio/puzzles/generate",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/studio/puzzles/generate/route.ts"
+    },
+    {
+      "url": "/api/studio/review",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/studio/review/route.ts"
+    },
+    {
+      "url": "/api/studio/submissions",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/studio/submissions/route.ts"
+    },
+    {
+      "url": "/api/user/account",
+      "methods": [
+        "DELETE"
+      ],
+      "source": "apps/web/src/app/api/user/account/route.ts"
+    },
+    {
+      "url": "/api/user/achievements",
+      "methods": [
+        "GET",
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/user/achievements/route.ts"
+    },
+    {
+      "url": "/api/user/journal/note",
+      "methods": [
+        "PUT"
+      ],
+      "source": "apps/web/src/app/api/user/journal/note/route.ts"
+    },
+    {
+      "url": "/api/user/journal",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/user/journal/route.ts"
+    },
+    {
+      "url": "/api/user/profile",
+      "methods": [
+        "GET",
+        "PATCH"
+      ],
+      "source": "apps/web/src/app/api/user/profile/route.ts"
+    },
+    {
+      "url": "/api/user/progress",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/user/progress/route.ts"
+    },
+    {
+      "url": "/api/user/stats",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/user/stats/route.ts"
+    },
+    {
+      "url": "/api/user/track-record",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/user/track-record/route.ts"
+    },
+    {
+      "url": "/api/user/update-stats",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/user/update-stats/route.ts"
+    },
+    {
+      "url": "/api/users/profile",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/api/users/profile/route.ts"
+    },
+    {
+      "url": "/api/workflows/daily-content",
+      "methods": [
+        "POST"
+      ],
+      "source": "apps/web/src/app/api/workflows/daily-content/route.ts"
+    },
+    {
+      "url": "/feed.xml",
+      "methods": [
+        "GET"
+      ],
+      "source": "apps/web/src/app/feed.xml/route.ts"
+    }
+  ]
+}

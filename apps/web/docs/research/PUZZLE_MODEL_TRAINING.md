@@ -113,7 +113,7 @@ The optimizer tests use deliberately synthetic vectors solely to verify that the
 
 ## Train a bounded generator adapter
 
-Use a separate GPU worker, not the Next.js application environment. Install a worker-compatible PyTorch/CUDA build and `scripts/training/requirements-gpu.txt`. The optional GPU packages are pinned to versions verified on PyPI during research; their compatibility has not been GPU-tested here.
+Use a separate GPU worker, not the web application environment. Install a worker-compatible PyTorch/CUDA build and `scripts/training/requirements-gpu.txt`. The optional GPU packages are pinned to versions verified on PyPI during research; their compatibility has not been GPU-tested here.
 
 First run the dependency-free data preflight:
 

@@ -1,4 +1,4 @@
-import type { Config } from "tailwindcss";
+
 
 /**
  * Rebuzzle on the Thorbis design system (https://design.thorbis.com).
@@ -8,8 +8,8 @@ import type { Config } from "tailwindcss";
  * Inter (chrome 13, content 14, titles tracked tight) with Geist Mono for
  * scores, timers and ciphers. No gradients; weight never exceeds 600.
  */
-const config: Config = {
-  darkMode: ["class"],
+const config = {
+  darkMode: "class",
   // Thorbis: hover is colour only, gated to devices that can actually hover.
   future: { hoverOnlyWhenSupported: true },
   content: [

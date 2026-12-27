@@ -1,3 +1,5 @@
+import instructionsText from "../../../agent/instructions.md?raw";
+import skillText from "../../../agent/skills/generate-daily-puzzle.md?raw";
 /**
  * Puzzle generation via ToolLoopAgent + Vercel AI Gateway.
  *
@@ -5,8 +7,6 @@
  * server actions and cron (no HTTP session required).
  */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { Output, stepCountIs, ToolLoopAgent, type ToolSet } from "ai";
 import {
   assertGatewayAuthConfigured,
@@ -139,14 +139,14 @@ function loadInstructions(surface: PuzzleAgentToolSurface = "publication"): stri
 
   let instructions = fallback;
   try {
-    instructions = readFileSync(join(process.cwd(), "agent/instructions.md"), "utf8");
+    instructions = instructionsText;
   } catch {
     // keep fallback
   }
 
   let skill = "";
   try {
-    skill = readFileSync(join(process.cwd(), "agent/skills/generate-daily-puzzle.md"), "utf8");
+    skill = skillText;
   } catch {
     // optional
   }

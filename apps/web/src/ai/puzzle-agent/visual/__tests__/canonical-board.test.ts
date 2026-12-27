@@ -23,8 +23,10 @@ test("compiles independently of supplied artifacts and freezes all profile geome
   const profiles = await renderPuzzleVisualProfiles({ ...visual, canonicalBoard: board });
   for (const profile of profiles) {
     const bytes = await validateCanonicalBoard(canonicalBoardForProfile(board, profile.profileId));
-    const expected = await sharp(bytes).png().toBuffer();
-    expect(Buffer.from(profile.pixels)).toEqual(expected);
+    // Compare pixels independently of the PNG encoder's compression format.
+    const expected = await sharp(bytes).ensureAlpha().raw().toBuffer();
+    const actual = await sharp(profile.pixels).ensureAlpha().raw().toBuffer();
+    expect(actual).toEqual(expected);
   }
   expect(Object.keys(board.profileVariants ?? {})).toEqual([
     "compact-320",

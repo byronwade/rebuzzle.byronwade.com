@@ -14,10 +14,6 @@ function formatDate(input: string | number): string {
   });
 }
 
-function absoluteUrl(path: string) {
-  return `${process.env.NEXT_PUBLIC_APP_URL}${path}`;
-}
-
 /**
  * Safely parse JSON from a Response object
  * Handles empty responses, invalid JSON, and network errors

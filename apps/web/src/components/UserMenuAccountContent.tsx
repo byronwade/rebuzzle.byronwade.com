@@ -1,7 +1,6 @@
 "use client";
 
 import { Flame, HelpCircle, LogOut, PenLine, Settings, Trophy, User, Users } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenuContent,
@@ -11,6 +10,7 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { generateAvatarProps, getAvatarClassName } from "@/lib/avatar";
+import { useRouter } from "@/lib/navigation";
 import { profilePathForUsername } from "@/lib/ugc/slug";
 import { cn } from "@/lib/utils";
 import { VisualThemeMenuItems } from "./VisualThemeMenuItems";

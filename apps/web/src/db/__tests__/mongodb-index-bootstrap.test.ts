@@ -1,3 +1,4 @@
+import { requestScope } from "@/server/request-scope";
 import { shouldAutoInitializeIndexes } from "../mongodb";
 
 describe("MongoDB automatic index bootstrap boundary", () => {
@@ -16,8 +17,12 @@ describe("MongoDB automatic index bootstrap boundary", () => {
     expect(shouldAutoInitializeIndexes({ REBUZZLE_SKIP_AUTO_INDEXES: "1" })).toBe(false);
   });
 
-  it("is disabled in Next production builds", () => {
-    expect(shouldAutoInitializeIndexes({ NEXT_PHASE: "phase-production-build" })).toBe(false);
+  it("is disabled during builds and Worker requests", () => {
+    expect(
+      requestScope.run({ pending: [] }, () =>
+        shouldAutoInitializeIndexes({ NODE_ENV: "development" })
+      )
+    ).toBe(false);
     expect(shouldAutoInitializeIndexes({ npm_lifecycle_event: "build" })).toBe(false);
   });
 });

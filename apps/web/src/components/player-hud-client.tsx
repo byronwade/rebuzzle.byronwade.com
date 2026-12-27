@@ -1,10 +1,10 @@
 "use client";
 
 import { Clock, Flame } from "lucide-react";
-import { usePathname } from "next/navigation";
 import { AppLink as Link } from "@/components/AppLink";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { calculateLevel, gameSettings, getLevelProgress } from "@/lib/gameSettings";
+import { usePathname } from "@/lib/navigation";
 import { usePlayerHud } from "@/lib/player-hud";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";

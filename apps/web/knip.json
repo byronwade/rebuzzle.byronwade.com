@@ -1,18 +1,20 @@
 {
   "$schema": "https://unpkg.com/knip@latest/schema.json",
   "entry": [
-    "src/app/**/{page,layout,loading,error,not-found,global-error,route,default,template}.{js,jsx,ts,tsx}",
-    "next.config.mjs",
-    "postcss.config.mjs",
     "tailwind.config.ts",
     "scripts/**/*.{ts,js}",
     "agent/**/*.{ts,js}",
     "emails/**/*.{ts,tsx}",
-    "jest.config.js",
     "playwright.config.ts",
     "e2e/**/*.{ts,tsx}",
     "src/**/__tests__/**/*.{ts,tsx}",
-    "src/**/*.test.{ts,tsx}"
+    "src/**/*.test.{ts,tsx}",
+    "src/routes/**/*.{ts,tsx}",
+    "src/router.tsx",
+    "src/start.ts",
+    "vite.config.ts",
+    "jest.config.cjs",
+    "src/server.ts"
   ],
   "project": [
     "src/**/*.{ts,tsx,js,jsx}",
@@ -25,7 +27,6 @@
     "**/*.d.ts",
     "**/*.config.{js,ts,mjs}",
     "**/node_modules/**",
-    ".next/**",
     "dist/**",
     "build/**",
     "tsconfig.tsbuildinfo",
@@ -35,11 +36,10 @@
     "scripts/test-database.ts",
     "scripts/generatePuzzles.ts",
     "scripts/generate-migrations.ts",
-    "scripts/migrate-embeddings.ts"
+    "scripts/migrate-embeddings.ts",
+    "src/routeTree.gen.ts"
   ],
   "ignoreDependencies": [
-    "autoprefixer",
-    "postcss",
     "tailwindcss",
     "@types/node",
     "@types/react",
@@ -50,10 +50,5 @@
     "@types/uuid",
     "@rebuzzle/config",
     "@rebuzzle/game-logic"
-  ],
-  "next": {
-    "entry": [
-      "src/app/**/{page,layout,loading,error,not-found,global-error,route,default,template}.{js,jsx,ts,tsx}"
-    ]
-  }
+  ]
 }

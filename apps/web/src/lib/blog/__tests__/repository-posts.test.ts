@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
@@ -57,7 +57,11 @@ describe("loadRepositoryBlogPosts", () => {
     writeFileSync(join(directory, `${older.slug}.json`), JSON.stringify(older));
     writeFileSync(join(directory, `${newer.slug}.json`), JSON.stringify(newer));
 
-    const posts = loadRepositoryBlogPosts(directory);
+    const posts = loadRepositoryBlogPosts(
+      Object.fromEntries(
+        readdirSync(directory).map((name) => [name, readFileSync(join(directory, name), "utf8")])
+      )
+    );
 
     expect(posts.map((post) => post.slug)).toEqual([newer.slug, older.slug]);
     expect(posts[0]).toMatchObject({
@@ -72,15 +76,25 @@ describe("loadRepositoryBlogPosts", () => {
     const directory = createDirectory();
     writeFileSync(join(directory, "broken.json"), "{not-json");
 
-    expect(() => loadRepositoryBlogPosts(directory)).toThrow("Invalid repository blog JSON");
+    expect(() =>
+      loadRepositoryBlogPosts(
+        Object.fromEntries(
+          readdirSync(directory).map((name) => [name, readFileSync(join(directory, name), "utf8")])
+        )
+      )
+    ).toThrow("Invalid repository blog JSON");
   });
 
   it("requires the filename to match the post slug", () => {
     const directory = createDirectory();
     writeFileSync(join(directory, "wrong-name.json"), JSON.stringify(validPost()));
 
-    expect(() => loadRepositoryBlogPosts(directory)).toThrow(
-      "Repository blog filename must match its slug"
-    );
+    expect(() =>
+      loadRepositoryBlogPosts(
+        Object.fromEntries(
+          readdirSync(directory).map((name) => [name, readFileSync(join(directory, name), "utf8")])
+        )
+      )
+    ).toThrow("Repository blog filename must match its slug");
   });
 });

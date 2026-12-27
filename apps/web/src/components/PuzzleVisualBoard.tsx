@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import {
   type CanonicalBoard,
@@ -22,6 +21,7 @@ import {
 } from "@/ai/puzzle-agent/visual/presentation";
 import { sanitizePictogramSvg } from "@/ai/puzzle-agent/visual/sanitize-svg";
 import { INK_PICTOGRAM_PALETTE } from "@/ai/puzzle-agent/visual/style";
+import Image from "@/components/Image";
 import type { PuzzleVisual, PuzzleVisualLayer } from "@/lib/gameSettings";
 import { resolvePuzzleSurface } from "@/lib/puzzle-surface";
 import { cn } from "@/lib/utils";
@@ -106,7 +106,6 @@ function CanonicalBoardImage({
             key={profileId}
             style={{ width: "100%", maxWidth: profile.viewportWidth, marginInline: "auto" }}
           >
-            {/* biome-ignore lint/performance/noImgElement: Exact reviewed PNG bytes must bypass image optimization. */}
             <img
               src={selected.pngDataUrl}
               width={selected.width}

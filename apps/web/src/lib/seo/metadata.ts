@@ -1,10 +1,10 @@
 /**
  * SEO Metadata Helpers
  *
- * Functions to generate enhanced metadata for Next.js pages
+ * Functions to generate enhanced metadata for page documents
  */
 
-import type { Metadata } from "next";
+import type { Metadata } from "@/lib/seo/types";
 import { getBaseUrl, getCanonicalUrl, truncateDescription } from "./utils";
 
 interface PageMetadataOptions {

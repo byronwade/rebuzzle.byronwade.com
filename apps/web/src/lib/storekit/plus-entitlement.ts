@@ -40,9 +40,11 @@ function isValidJWS(value: unknown): value is string {
 
 function isAllowedEntitlementEnvironment(environment: string | undefined): boolean {
   if (environment === Environment.PRODUCTION) return true;
+  const deploymentEnvironment =
+    process.env.REBUZZLE_ENV || process.env.VERCEL_ENV || process.env.NODE_ENV;
   return (
     environment === Environment.SANDBOX &&
-    process.env.VERCEL_ENV !== "production" &&
+    deploymentEnvironment !== "production" &&
     process.env.STOREKIT_ALLOW_SANDBOX_TRANSACTIONS === "true"
   );
 }

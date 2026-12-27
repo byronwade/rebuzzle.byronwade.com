@@ -1,9 +1,9 @@
-jest.mock("next/headers", () => ({
+jest.mock("@/server/request", () => ({
   cookies: jest.fn(),
   headers: jest.fn(),
 }));
 
-import { cookies, headers } from "next/headers";
+import { cookies, headers } from "@/server/request";
 import { resolveRequestTimeZone } from "../timezone";
 
 beforeEach(() => jest.clearAllMocks());

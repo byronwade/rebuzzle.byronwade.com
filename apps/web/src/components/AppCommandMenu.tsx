@@ -1,7 +1,6 @@
 "use client";
 
 import { Award, Home, Newspaper, Play, Settings, Trophy, User } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import {
@@ -12,6 +11,7 @@ import {
   CommandItem,
   CommandList,
 } from "@/components/ui/command";
+import { useRouter } from "@/lib/navigation";
 
 const COMMAND_ITEMS = [
   { href: "/", label: "Home", icon: Home },

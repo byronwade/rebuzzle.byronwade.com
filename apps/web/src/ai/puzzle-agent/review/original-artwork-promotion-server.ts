@@ -1,4 +1,3 @@
-import "server-only";
 import { scoreIconRecognitionCalibration } from "./icon-recognition-service";
 import { createMongoIconRecognitionRepository } from "./mongo-icon-recognition-repository";
 import { createMongoOriginalArtworkPromotionRepository } from "./mongo-original-artwork-promotion-repository";

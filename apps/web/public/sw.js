@@ -3,7 +3,7 @@
 console.log("[ServiceWorker] Service Worker loaded");
 
 // Service Worker version for cache busting
-const SW_VERSION = "2.2.0";
+const SW_VERSION = "3.0.0";
 
 // Cache names
 const CACHE_NAME = `rebuzzle-cache-v${SW_VERSION}`;
@@ -17,7 +17,7 @@ self.addEventListener("install", (event) => {
       .then((cache) => {
         // Only cache essential files
         return cache
-          .addAll(["/", "/icon.svg", "/manifest.json"].filter(Boolean))
+          .addAll(["/icon.svg", "/manifest.json"])
           .catch((error) => {
             console.warn("[ServiceWorker] Cache addAll failed:", error);
             return Promise.resolve();
@@ -53,13 +53,13 @@ self.addEventListener("fetch", (event) => {
 
   // Skip Service Worker for:
   // - Development hot reload chunks
-  // - Next.js internal requests
+  // - TanStack Start internal requests
   // - Chrome extensions
   // - Non-HTTP(S) requests
   if (
-    url.pathname.includes("/_next/static/chunks/") || // Next.js chunks
-    url.pathname.includes("/_next/webpack-hmr") || // HMR
-    url.pathname.includes("[turbopack]") || // Turbopack dev
+    url.pathname.includes("/assets/") || // Hashed Vite assets
+    url.pathname.includes("/@vite/") || // HMR
+    url.pathname.includes("/@react-refresh") || // React refresh
     url.pathname.includes("hot-update") || // Hot updates
     (url.protocol !== "http:" && url.protocol !== "https:") ||
     url.origin !== location.origin
@@ -68,8 +68,12 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // For API routes, always go to network
-  if (url.pathname.startsWith("/api/")) {
+  // API/RPC responses and mutations must never enter the service-worker cache.
+  if (
+    url.pathname.startsWith("/api/") ||
+    url.pathname.startsWith("/_serverFn/") ||
+    !["GET", "HEAD"].includes(request.method)
+  ) {
     event.respondWith(
       fetch(request).catch((error) => {
         console.error("[ServiceWorker] API fetch failed:", error);
@@ -108,6 +112,10 @@ self.addEventListener("fetch", (event) => {
             if (!response || !response.ok || response.type === "error") {
               return response;
             }
+
+            // Respect the server's auth and document caching policy.
+            const policy = response.headers.get("Cache-Control") || "";
+            if (/private|no-store|no-cache/i.test(policy)) return response;
 
             // Clone response for caching
             const responseToCache = response.clone();

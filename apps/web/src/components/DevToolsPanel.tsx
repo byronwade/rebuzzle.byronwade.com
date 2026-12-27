@@ -16,7 +16,6 @@ import {
   Unlock,
   X,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +25,7 @@ import {
   setDevModeEnabled,
 } from "@/lib/dev-mode";
 import { fail } from "@/lib/fail";
+import { useRouter } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
 type DevAction = "clear-attempts" | "lock-win" | "lock-lose" | "regenerate";

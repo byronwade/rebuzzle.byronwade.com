@@ -1,7 +1,7 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
+import { useRouter } from "@/lib/navigation";
 import { buildTimeZoneCookie, TIMEZONE_COOKIE_NAME } from "@/lib/timezone-shared";
 
 function readCookie(name: string): string | null {

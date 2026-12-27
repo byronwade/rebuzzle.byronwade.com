@@ -1,5 +1,3 @@
-import "server-only";
-
 import { importPKCS8, SignJWT } from "jose";
 
 const GITHUB_API = "https://api.github.com";

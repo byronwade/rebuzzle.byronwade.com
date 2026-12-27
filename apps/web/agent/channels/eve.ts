@@ -1,10 +1,4 @@
-import { localDev, none, vercelOidc } from "eve/channels/auth";
+import { localDev } from "eve/channels/auth";
 import { eveChannel } from "eve/channels/eve";
-
-/**
- * Allow Vercel OIDC (deployed callers), local dev, and same-project
- * server-to-agent calls used by daily puzzle generation.
- */
-export default eveChannel({
-  auth: [vercelOidc(), localDev(), none()],
-});
+/** Optional local SDK tooling. Production puzzle generation runs in-process. */
+export default eveChannel({ auth: [localDev()] });

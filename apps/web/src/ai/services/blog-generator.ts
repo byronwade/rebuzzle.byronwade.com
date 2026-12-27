@@ -1,3 +1,4 @@
+import blogSkillText from "../../../agent/skills/generate-puzzle-blog.md?raw";
 /**
  * Blog Post Generator — Eve skill + structured JSON
  *
@@ -5,8 +6,6 @@
  * consistent with the Eve agent system while using the shared AI Gateway.
  */
 
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { z } from "zod";
 import { generateAIObject } from "@/ai/client";
 import { BLOG_CONFIG } from "@/ai/config/blog";
@@ -57,7 +56,7 @@ type AIBlogResponse = z.infer<typeof aiBlogResponseSchema>;
 
 function loadEveBlogSkill(): string {
   try {
-    return readFileSync(join(process.cwd(), "agent/skills/generate-puzzle-blog.md"), "utf8");
+    return blogSkillText;
   } catch {
     return "";
   }

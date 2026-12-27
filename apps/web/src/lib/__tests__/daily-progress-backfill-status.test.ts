@@ -1,5 +1,5 @@
-import * as progressRoute from "@/app/api/user/progress/route";
 import type { DailyProgressBackfillState } from "@/db/models";
+import * as progressRoute from "../daily-progress-backfill-status";
 
 jest.mock("@/lib/auth-middleware", () => ({ getAuthenticatedUser: jest.fn() }));
 

@@ -15,7 +15,7 @@ interface VisualViewportShellProps {
 
 function applyShellGeometry(el: HTMLElement) {
   const frame = getVisualViewportFrame();
-  const height = frame.height > 0 ? frame.height : 0;
+  const height = Math.max(frame.height, 0);
   const top = frame.top;
 
   // Prefer transform for the iOS pan offset (compositor-friendly). Height still

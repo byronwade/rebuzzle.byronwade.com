@@ -6,9 +6,9 @@ Rebuzzle is the ultimate Wordle alternative - a free daily puzzle game featuring
 ## Site Information
 - **Name**: Rebuzzle
 - **Description**: Daily rebus puzzle game with AI-generated challenges
-- **URL**: https://rebuzzle.com
+- **URL**: https://rebuzzle.byronwade.com
 - **Type**: Web Application / Puzzle Game
-- **Technology**: Next.js 16, React, TypeScript, MongoDB
+- **Technology**: TanStack Start, React, TypeScript, MongoDB, Cloudflare Workers
 
 ## Key Pages and Routes
 
@@ -154,7 +154,7 @@ User accounts include:
 
 ## Contact
 - Support: support@rebuzzle.com
-- Website: https://rebuzzle.com
+- Website: https://rebuzzle.byronwade.com
 
 ## Last Updated
 2025-01-18

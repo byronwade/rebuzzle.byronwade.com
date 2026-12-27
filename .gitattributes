@@ -1,0 +1,7 @@
+# Keep the web formatter consistent across Windows and CI checkouts.
+apps/web/src/**/*.ts text eol=lf
+apps/web/src/**/*.tsx text eol=lf
+apps/web/src/**/*.js text eol=lf
+apps/web/src/**/*.cjs text eol=lf
+apps/web/public/*.js text eol=lf
+apps/web/*.ts text eol=lf

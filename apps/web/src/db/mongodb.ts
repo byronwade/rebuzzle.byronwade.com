@@ -1,3 +1,4 @@
+import { requestScope } from "@/server/request-scope";
 /**
  * MongoDB Database Client
  *
@@ -8,15 +9,8 @@
  * - Graceful error handling
  */
 
-import { config } from "dotenv";
 import { type Collection, type Db, MongoClient, type MongoClientOptions } from "mongodb";
 import { getDatabaseUrl, getMongoDatabaseName } from "@/lib/env";
-
-// Load .env.local only in local development. On Vercel, env vars are injected
-// by the platform — calling dotenv there logs noisy "injecting env (0)" tips.
-if (process.env.NODE_ENV !== "production" && !process.env.VERCEL) {
-  config({ path: ".env.local", quiet: true });
-}
 
 /** Database connection status */
 export type ConnectionStatus = "disconnected" | "connecting" | "connected" | "error";
@@ -58,16 +52,22 @@ const getConnectionOptions = (): MongoClientOptions => ({
 /**
  * Global connection cache for hot-reloading in development
  */
-const globalForDb = globalThis as unknown as {
-  client: MongoClient | undefined;
-  db: Db | undefined;
-  connectionPromise: Promise<MongoClient> | undefined;
-  indexesInitialized: boolean;
+type DatabaseState = {
+  client?: MongoClient;
+  db?: Db;
+  connectionPromise?: Promise<MongoClient>;
+  indexesInitialized?: boolean;
 };
+const cliState: DatabaseState = {};
+// Workers sockets belong to the request that opened them. CLI scripts keep their local pool.
+const globalForDb = new Proxy(cliState, {
+  get: (target, key) => Reflect.get(requestScope.getStore() ?? target, key),
+  set: (target, key, value) => Reflect.set(requestScope.getStore() ?? target, key, value),
+});
 
 export function shouldAutoInitializeIndexes(environment: NodeJS.ProcessEnv = process.env): boolean {
   if (environment.REBUZZLE_SKIP_AUTO_INDEXES === "1") return false;
-  if (environment.NEXT_PHASE?.includes("production-build")) return false;
+  if (requestScope.getStore()) return false;
   if (environment.npm_lifecycle_event === "build") return false;
   // Production serverless cold starts must not list/create indexes on every instance —
   // that contends with real requests and makes the app feel sluggish. Opt in with
