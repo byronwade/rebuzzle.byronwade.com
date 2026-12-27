@@ -34,7 +34,7 @@ import {
 export type PageInput = { params: Record<string, string>; search: Record<string, string> };
 export async function homeData({ search }: PageInput) {
   if (
-    process.env.NODE_ENV === "development" &&
+    process.env.NODE_ENV !== "production" &&
     process.env.REBUZZLE_E2E === "true" &&
     search.test === "extended-daily"
   ) {

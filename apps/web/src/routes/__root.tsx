@@ -1,4 +1,4 @@
-import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
+import { createRootRoute, HeadContent, isNotFound, Outlet, Scripts } from "@tanstack/react-router";
 import { Suspense } from "react";
 import { AppCommandMenu } from "@/components/AppCommandMenu";
 import { AuthProvider } from "@/components/AuthProvider";
@@ -23,41 +23,45 @@ import "@fontsource/press-start-2p";
 
 export const Route = createRootRoute({
   loader: () => sessionLoader(),
-  head: () => ({
-    meta: [
-      { charSet: "utf-8" },
-      {
-        name: "viewport",
-        content:
-          "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
-      },
-      { title: "Rebuzzle | Daily rebus puzzle game" },
-      {
-        name: "description",
-        content: "Solve the daily rebus, build your streak, and explore community puzzles.",
-      },
-      { name: "theme-color", content: "#f7f4ee", media: "(prefers-color-scheme: light)" },
-      { name: "theme-color", content: "#0a0a0a", media: "(prefers-color-scheme: dark)" },
-      { name: "apple-mobile-web-app-capable", content: "yes" },
-      { name: "apple-mobile-web-app-status-bar-style", content: "default" },
-      { name: "apple-mobile-web-app-title", content: "Rebuzzle" },
-      { name: "mobile-web-app-capable", content: "yes" },
-      { name: "application-name", content: "Rebuzzle" },
-      { name: "format-detection", content: "telephone=no,email=no,address=no" },
-    ],
-    links: [
-      { rel: "stylesheet", href: stylesheet },
-      { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
-      { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
-      { rel: "manifest", href: "/manifest.json" },
-      {
-        rel: "alternate",
-        type: "application/rss+xml",
-        href: "/feed.xml",
-        title: "Rebuzzle Blog RSS Feed",
-      },
-    ],
-  }),
+  head: ({ matches }) => {
+    const missing = matches.some((match) => isNotFound(match.error));
+    return {
+      meta: [
+        { charSet: "utf-8" },
+        {
+          name: "viewport",
+          content:
+            "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
+        },
+        { title: missing ? "Page not found | Rebuzzle" : "Rebuzzle | Daily rebus puzzle game" },
+        ...(missing ? [{ name: "robots", content: "noindex, follow" }] : []),
+        {
+          name: "description",
+          content: "Solve the daily rebus, build your streak, and explore community puzzles.",
+        },
+        { name: "theme-color", content: "#f7f4ee", media: "(prefers-color-scheme: light)" },
+        { name: "theme-color", content: "#0a0a0a", media: "(prefers-color-scheme: dark)" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "default" },
+        { name: "apple-mobile-web-app-title", content: "Rebuzzle" },
+        { name: "mobile-web-app-capable", content: "yes" },
+        { name: "application-name", content: "Rebuzzle" },
+        { name: "format-detection", content: "telephone=no,email=no,address=no" },
+      ],
+      links: [
+        { rel: "stylesheet", href: stylesheet },
+        { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
+        { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
+        { rel: "manifest", href: "/manifest.json" },
+        {
+          rel: "alternate",
+          type: "application/rss+xml",
+          href: "/feed.xml",
+          title: "Rebuzzle Blog RSS Feed",
+        },
+      ],
+    };
+  },
   shellComponent: Document,
   component: App,
   notFoundComponent: NotFound,

@@ -7,6 +7,8 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // Cold Vite route compilation can outlast the default five-second assertion window.
+  expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 1 : undefined,
@@ -25,7 +27,7 @@ export default defineConfig({
     ? undefined
     : {
         command: "pnpm exec vite dev --host 127.0.0.1 --port 3000",
-        url: "http://127.0.0.1:3000",
+        url: "http://127.0.0.1:3000/login",
         reuseExistingServer: !process.env.CI,
         timeout: 180_000,
         env: {

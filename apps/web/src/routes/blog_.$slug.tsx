@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, isNotFound } from "@tanstack/react-router";
 import { lazy } from "react";
 import { blogPostLoader } from "@/lib/page-loaders";
 import { metadataHead } from "@/lib/seo/types";
@@ -11,10 +11,12 @@ export const Route = createFileRoute("/blog_/$slug")({
     blogPostLoader({
       data: { params, search: Object.fromEntries(new URLSearchParams(location.searchStr)) },
     }),
-  head: ({ loaderData }) =>
-    loaderData && "head" in loaderData
-      ? loaderData.head
-      : metadataHead({ title: "Blog $Slug | Rebuzzle" }),
+  head: ({ loaderData, matches }) =>
+    matches.some((match) => isNotFound(match.error))
+      ? metadataHead({ title: "Page not found | Rebuzzle", robots: { index: false, follow: true } })
+      : loaderData && "head" in loaderData
+        ? loaderData.head
+        : metadataHead({ title: "Blog $Slug | Rebuzzle" }),
   component: function RoutePage() {
     return <Page params={Promise.resolve(Route.useParams())} />;
   },
