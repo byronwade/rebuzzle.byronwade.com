@@ -1,10 +1,24 @@
-import { resolveWorkersAiModelId, validateApiKeys } from "../config";
+import { AI_CONFIG, resolveWorkersAiModelId, validateApiKeys } from "../config";
+import { BLIND_SOLVE_REQUIRED_VOTES } from "../puzzle-agent/quality-contract";
 
 describe("Workers AI config", () => {
   it("keeps native @cf/ model ids", () => {
     expect(resolveWorkersAiModelId("@cf/meta/llama-3.1-8b-instruct-fast")).toBe(
       "@cf/meta/llama-3.1-8b-instruct-fast"
     );
+  });
+
+  it("uses enough distinct vision models to satisfy the blind-solve quorum", () => {
+    const models = AI_CONFIG.visualRecognition.models;
+    expect(models.length).toBeGreaterThanOrEqual(BLIND_SOLVE_REQUIRED_VOTES);
+    expect(models).toEqual(
+      expect.arrayContaining([
+        "@cf/meta/llama-3.2-11b-vision-instruct",
+        "@cf/meta/llama-4-scout-17b-16e-instruct",
+      ])
+    );
+    expect(models).not.toEqual(expect.arrayContaining(["@cf/zai-org/glm-4.7-flash"]));
+    expect(models).not.toEqual(expect.arrayContaining(["@cf/meta/llama-3.1-8b-instruct-fast"]));
   });
 
   it("maps leftover Vercel AI Gateway ids onto Workers AI models", () => {

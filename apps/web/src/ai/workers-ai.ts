@@ -9,7 +9,7 @@ import { getWorkersAiBinding, isWorkersAiAvailable } from "./binding";
 
 export const WORKERS_AI_MISSING_MESSAGE =
   "Cloudflare Workers AI is not available. Deploy with an `AI` binding in wrangler.jsonc " +
-  "(ai.binding = \"AI\"), or run `pnpm --filter @rebuzzle/web dev` so Wrangler injects env.AI. " +
+  '(ai.binding = "AI"), or run `pnpm --filter @rebuzzle/web dev` so Wrangler injects env.AI. ' +
   "Node scripts outside the Worker runtime cannot call Workers AI.";
 
 export type WorkersAIAuthPath = "binding" | "missing";

@@ -146,15 +146,14 @@ export function parseAIError(error: unknown): AIError {
   const errorObj = error && typeof error === "object" ? (error as Record<string, unknown>) : null;
   const errorName = error instanceof Error ? error.name : "";
 
-  // Workers AI missing binding / auth
+  // Missing `AI` binding — not every CloudflareAIError (those include 429/503).
   if (
-    errorName === "CloudflareAIError" ||
     /workers ai is not available/i.test(providerText) ||
     /ai binding/i.test(providerText) ||
     /ai_gateway_api_key/i.test(providerText)
   ) {
     return new AIError(
-      "Cloudflare Workers AI is not available. Confirm the Worker has an `AI` binding (wrangler.jsonc ai.binding = \"AI\") and redeploy.",
+      'Cloudflare Workers AI is not available. Confirm the Worker has an `AI` binding (wrangler.jsonc ai.binding = "AI") and redeploy.',
       "AUTH_ERROR",
       401
     );
@@ -268,8 +267,20 @@ export function parseAIError(error: unknown): AIError {
       return new AIError(gatewayErr.data?.error?.message || providerText, "MODEL_NOT_FOUND", 404);
     }
 
+    const status = err.status ?? err.statusCode;
+    if (
+      errorName === "CloudflareAIError" &&
+      (status === 401 || status === 403 || err.code === "401" || err.code === "403")
+    ) {
+      return new AIError(
+        'Cloudflare Workers AI is not available. Confirm the Worker has an `AI` binding (wrangler.jsonc ai.binding = "AI") and redeploy.',
+        "AUTH_ERROR",
+        401
+      );
+    }
+
     // Quota exceeded (429) - check status codes
-    if (err.status === 429 || err.statusCode === 429 || err.code === "429") {
+    if (status === 429 || err.code === "429") {
       const resetTime = err.headers?.["x-ratelimit-reset"]
         ? new Date(Number.parseInt(err.headers["x-ratelimit-reset"], 10) * 1000)
         : undefined;

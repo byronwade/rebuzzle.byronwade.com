@@ -309,9 +309,9 @@ export function DeveloperDeepDive() {
           <p className="eyebrow">Beyond today</p>
           <h3 className="mt-3 font-semibold text-3xl tracking-[-0.04em]">Discovery AI</h3>
           <p className="mt-4 max-w-2xl text-sm text-muted-foreground leading-6">
-            Puzzle embeddings (Gateway / Gemini embedding model) power semantic search and
-            recommendations mixed with category affinity, difficulty fit, and novelty. Useful for
-            archive play and “more like this”—not for spoiling tomorrow.
+            Puzzle embeddings (Workers AI BGE-M3) power semantic search and recommendations mixed
+            with category affinity, difficulty fit, and novelty. Useful for archive play and “more
+            like this”—not for spoiling tomorrow.
           </p>
         </div>
       </section>

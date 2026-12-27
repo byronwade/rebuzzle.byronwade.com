@@ -5,7 +5,7 @@
  * No Vercel AI Gateway keys or OIDC tokens are required.
  */
 
-import { createAI, type CloudflareLanguageModelId } from "agents/models/ai-sdk";
+import { type CloudflareLanguageModelId, createAI } from "agents/models/ai-sdk";
 import { generateText, type LanguageModel, Output, streamText } from "ai";
 import type { z } from "zod";
 import { getWorkersAiBinding } from "./binding";

@@ -12,7 +12,10 @@ jest.mock("../../binding", () => ({
   isWorkersAiAvailable: () => true,
 }));
 jest.mock("../../client", () => {
-  const workersAi = Object.assign(jest.fn((id: string) => ({ modelId: id })), {});
+  const workersAi = Object.assign(
+    jest.fn((id: string) => ({ modelId: id })),
+    {}
+  );
   return {
     getWorkersAI: () => workersAi,
     workersAiLanguageModel: (id: string) => workersAi(id),

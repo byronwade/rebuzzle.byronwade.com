@@ -37,9 +37,7 @@ function toHit(value: unknown): RawSearchHit | null {
     title: asString(record.title),
     snippet,
     publishedAt:
-      asString(record.date) ??
-      asString(record.publishedDate) ??
-      asString(record.lastModifiedDate),
+      asString(record.date) ?? asString(record.publishedDate) ?? asString(record.lastModifiedDate),
   };
 }
 

@@ -13,12 +13,14 @@ const CREATIVE_MODEL = "@cf/openai/gpt-oss-120b";
 const EMBEDDING_MODEL = "@cf/baai/bge-m3";
 const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
 const VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+const VISION_MODEL_SECONDARY = "@cf/meta/llama-4-scout-17b-16e-instruct";
+const VISION_MODEL_TERTIARY = "@cf/mistralai/mistral-small-3.1-24b-instruct";
 
 const VISION_RECOGNITION_MODELS = Array.from(
   new Set([
     process.env.REBUZZLE_VISION_MODEL_PRIMARY || VISION_MODEL,
-    process.env.REBUZZLE_VISION_MODEL_SECONDARY || SMART_MODEL,
-    process.env.REBUZZLE_VISION_MODEL_TERTIARY || FAST_MODEL,
+    process.env.REBUZZLE_VISION_MODEL_SECONDARY || VISION_MODEL_SECONDARY,
+    process.env.REBUZZLE_VISION_MODEL_TERTIARY || VISION_MODEL_TERTIARY,
   ])
 );
 

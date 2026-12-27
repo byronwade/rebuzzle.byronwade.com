@@ -51,9 +51,7 @@ export async function GET() {
     const aiHealthy = workersAiBindingHealthy();
     checks.ai = {
       status: aiHealthy ? "healthy" : "unhealthy",
-      error: aiHealthy
-        ? undefined
-        : "Workers AI binding (env.AI) is not available on this runtime",
+      error: aiHealthy ? undefined : "Workers AI binding (env.AI) is not available on this runtime",
     };
   } catch (error) {
     checks.ai = {
