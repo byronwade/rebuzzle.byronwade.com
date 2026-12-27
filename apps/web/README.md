@@ -57,9 +57,8 @@ Existing secret names remain valid. The public application URL also accepts `VIT
 | `CRON_SECRET` | Bearer token for scheduled and operational endpoints |
 | `REBUZZLE_CRON_ENABLED` | Defaults to `false`; set `true` only when this Worker should run production schedules |
 | `VERCEL_CRON_SECRET` | Legacy incoming scheduler credential, still accepted |
-| `AI_GATEWAY_API_KEY` | Existing gateway credential; configure explicitly on Workers |
-| `VERCEL_OIDC_TOKEN` | Legacy gateway auth input; Workers do not mint or refresh it |
-| `AI_PROVIDER`, `GOOGLE_AI_API_KEY`, `GROQ_API_KEY`, `XAI_API_KEY`, `OPENAI_API_KEY` | Existing AI names; current model calls retain the gateway path |
+| Workers AI binding (`env.AI`) | Configured in `wrangler.jsonc` (`ai.binding = "AI"`). No Vercel or vendor API keys |
+| `AI_PROVIDER` | Optional leftover; ignored. Runtime always uses Workers AI |
 | `EVE_PUZZLE_MODEL`, `REBUZZLE_*`, `EVE_APEX_*`, `STUDIO_EVE_PLAYER_SIM`, `AI_*` flags | Model selection, budgets, generation and review policy |
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_EMAIL` | Existing push identity; email is a `mailto:` or HTTPS URL |
 | `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, `FROM_EMAIL` | Transactional and scheduled email |

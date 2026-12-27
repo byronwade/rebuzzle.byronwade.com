@@ -28,10 +28,7 @@ function answerKey(value: string): string {
 }
 
 function safeError(error: unknown): string {
-  return safeDiagnosticError(error, [
-    process.env.AI_GATEWAY_API_KEY ?? "",
-    process.env.VERCEL_OIDC_TOKEN ?? "",
-  ]);
+  return safeDiagnosticError(error, []);
 }
 
 type RejectedPuzzle = {
@@ -63,17 +60,11 @@ async function main(): Promise<void> {
   // Set after dotenv override and before loading generation code: Apex records
   // tournament candidates by default, while diagnostics must remain read-only.
   process.env.REBUZZLE_DIAGNOSTIC_READ_ONLY = "1";
-  if (!process.env.AI_GATEWAY_API_KEY && !process.env.VERCEL_OIDC_TOKEN) {
-    throw new Error(
-      "Live generator canary requires AI_GATEWAY_API_KEY or VERCEL_OIDC_TOKEN"
-    );
-  }
-
-  const { probeGatewayAuth } = await import("../src/ai/client");
-  const auth = await probeGatewayAuth();
+  const { probeWorkersAI } = await import("../src/ai/client");
+  const auth = probeWorkersAI();
   if (!auth.ok) {
     throw new Error(
-      `${auth.error} Pass --env-file=.vercel/.env.development.local after pulling the linked development environment.`
+      `${auth.error} Live generator canary needs the Cloudflare Worker runtime so env.AI is injected.`
     );
   }
 

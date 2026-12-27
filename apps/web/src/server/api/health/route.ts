@@ -1,3 +1,4 @@
+import { workersAiBindingHealthy } from "@/ai/workers-ai";
 import { checkDatabaseHealth } from "@/db/mongodb";
 import { validateEnv } from "@/lib/env";
 import { HttpResponse } from "@/lib/http/response";
@@ -40,6 +41,20 @@ export async function GET() {
     };
   } catch (error) {
     checks.database = {
+      status: "unhealthy",
+      error: error instanceof Error ? error.message : "Unknown error",
+    };
+  }
+
+  // Check Cloudflare Workers AI binding (`env.AI`)
+  try {
+    const aiHealthy = workersAiBindingHealthy();
+    checks.ai = {
+      status: aiHealthy ? "healthy" : "unhealthy",
+      error: aiHealthy ? undefined : "Workers AI binding (env.AI) is not available on this runtime",
+    };
+  } catch (error) {
+    checks.ai = {
       status: "unhealthy",
       error: error instanceof Error ? error.message : "Unknown error",
     };

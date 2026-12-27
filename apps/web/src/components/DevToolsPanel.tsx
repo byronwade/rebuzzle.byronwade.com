@@ -75,8 +75,10 @@ export function DevToolsPanel() {
         puzzleDate?: string;
         gateway?: {
           authPath?: string;
-          apiKeyPresent?: boolean;
-          onVercel?: boolean;
+          likelyConfigured?: boolean;
+        };
+        ai?: {
+          authPath?: string;
           likelyConfigured?: boolean;
         };
       };
@@ -97,14 +99,12 @@ export function DevToolsPanel() {
           data.puzzle?.id ? ` · ${data.puzzle.id.slice(0, 8)}…` : " · no puzzle"
         }`
       );
-      if (data.gateway) {
-        const g = data.gateway;
+      const aiInfo = data.ai ?? data.gateway;
+      if (aiInfo) {
         setGatewayInfo(
-          g.likelyConfigured
-            ? `AI Gateway · ${g.authPath ?? "?"}${g.apiKeyPresent ? " · key" : ""}${
-                g.onVercel ? " · vercel" : ""
-              }`
-            : "AI Gateway · NOT CONFIGURED — set AI_GATEWAY_API_KEY on Vercel"
+          aiInfo.likelyConfigured
+            ? `Workers AI · ${aiInfo.authPath ?? "binding"}`
+            : "Workers AI · NOT CONFIGURED — add an AI binding in wrangler.jsonc"
         );
       }
     } catch {

@@ -2,15 +2,11 @@
 
 ## Current Status
 
-The blog generator is implemented and ready to test, but there's a dependency issue with `@ai-sdk/gateway` that needs to be resolved first.
-
-## Issue
-
-The `@ai-sdk/gateway` package is trying to import `zod/v3` which doesn't exist in the current zod version (3.24.1). This causes a module resolution error when trying to use the blog generation API.
+The blog generator uses Cloudflare Workers AI via the Worker `AI` binding. No Vercel AI Gateway keys are required.
 
 ## Testing the Blog Generator
 
-Once the dependency issue is resolved, you can test the blog generator using the Workflow API:
+You can test the blog generator using the Workflow API:
 
 ### Using the Workflow API
 
@@ -43,51 +39,9 @@ The generated blog posts follow this structure:
 8. Research & Insights (150-200 words)
 9. Conclusion & Call to Action (100-150 words)
 
-## Fixing the Dependency Issue
-
-To fix the zod dependency issue, you have a few options:
-
-### Option 1: Update Dependencies
-
-```bash
-npm update @ai-sdk/gateway zod
-```
-
-### Option 2: Use Google Provider Directly
-
-Set `AI_PROVIDER=google` in your `.env.local` file to bypass the gateway:
-
-```env
-AI_PROVIDER=google
-GOOGLE_AI_API_KEY=your-key-here
-```
-
-### Option 3: Wait for Package Update
-
-The `@ai-sdk/gateway` package may need an update to support the current zod version. Check for updates:
-
-```bash
-npm outdated @ai-sdk/gateway
-```
-
 ## Verification Steps
-
-Once the dependency issue is resolved:
 
 1. **Generate a blog post**: Call the workflow API route to generate blog posts
 2. **Check the database**: Verify the post was saved
 3. **View the blog list**: Visit `/blog` to see the new post
 4. **View the full post**: Click on the post to see the full content
-5. **Verify formatting**: Check that markdown is rendered correctly
-
-## Files Involved
-
-- `src/ai/services/blog-generator.ts` - Blog generation service
-- `src/ai/config/blog.ts` - Blog generation configuration
-- `src/app/actions/blogActions.ts` - Blog post database operations
-- `src/app/blog/page.tsx` - Blog list page
-- `src/app/blog/[slug]/page.tsx` - Individual blog post page
-- `src/components/BlogPost.tsx` - Blog post card component
-- `src/components/BlogPostContent.tsx` - Full blog post component
-
-

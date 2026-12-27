@@ -411,9 +411,9 @@ async function getOrGenerateDailyPuzzle(
     return reserve;
   }
 
-  // STEP 2: No puzzle in database — Apex/Eve via AI Gateway (ONCE per day)
-  logger.info("Generating new puzzle with Apex/Eve via AI Gateway", {
-    provider: "ai-gateway",
+  // STEP 2: No puzzle in database — Apex/Eve via Workers AI (ONCE per day)
+  logger.info("Generating new puzzle with Apex/Eve via Workers AI", {
+    provider: "workers-ai",
     agent: "apex-eve",
     willCostTokens: true,
     frequency: "once-per-day",
@@ -824,8 +824,8 @@ export async function previewPuzzleGeneration() {
       success: true,
       puzzle: result.puzzle,
       metadata: result.metadata,
-      message: "Successfully generated puzzle via Eve ToolLoopAgent + AI Gateway",
-      provider: "ai-gateway",
+      message: "Successfully generated puzzle via Eve ToolLoopAgent + Workers AI",
+      provider: "workers-ai",
     };
   } catch (error) {
     logger.error(

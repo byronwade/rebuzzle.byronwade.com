@@ -10,6 +10,9 @@
   "vars": {
     "REBUZZLE_CRON_ENABLED": "false"
   },
+  "ai": {
+    "binding": "AI"
+  },
   "placement": {
     "mode": "smart"
   },

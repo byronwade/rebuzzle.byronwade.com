@@ -2,7 +2,7 @@ import { revalidateTag } from "@/server/cache";
 // Server-only helpers, not server actions: as actions, any visitor could call
 // them to read answers or regenerate today's puzzle. Gated routes wrap them.
 
-import { formatGatewayAuthError, isGatewayAuthError, probeGatewayAuth } from "@/ai/client";
+import { formatWorkersAIError, isWorkersAIError, probeWorkersAI } from "@/ai/client";
 import { resolveAdaptiveDifficultyForDate } from "@/ai/learning";
 import { assertDailyChallenge } from "@/ai/puzzle-agent/daily-challenge";
 import { puzzlePlaytestService } from "@/ai/puzzle-agent/review/puzzle-playtest-server";
@@ -94,7 +94,7 @@ export async function regenerateTodaysPuzzle(puzzleType?: string): Promise<{
   candidate?: { id: string; status: string };
 }> {
   try {
-    const authProbe = await probeGatewayAuth();
+    const authProbe = probeWorkersAI();
     if (!authProbe.ok) {
       return {
         success: false,
@@ -184,8 +184,8 @@ export async function regenerateTodaysPuzzle(puzzleType?: string): Promise<{
     console.error("Error regenerating today's puzzle:", error);
     return {
       success: false,
-      message: isGatewayAuthError(error)
-        ? formatGatewayAuthError()
+      message: isWorkersAIError(error)
+        ? formatWorkersAIError()
         : error instanceof Error
           ? error.message
           : "Unknown error",

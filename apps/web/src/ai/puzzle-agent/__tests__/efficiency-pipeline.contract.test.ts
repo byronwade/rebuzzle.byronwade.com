@@ -250,7 +250,7 @@ describe("efficiency pipeline contracts", () => {
       const body = RUN_GENERATION_SOURCE.slice(fnAt);
       const cueValidationAt = body.indexOf("answerSeedCuePlanIssues");
       const preflightAt = body.indexOf("preflightComposeAnswerSeedCuePlan");
-      const ensureKeyAt = body.indexOf("ensureGatewayKey()");
+      const ensureKeyAt = body.indexOf("assertWorkersAIConfigured()");
       const toolLoopAt = body.indexOf("new ToolLoopAgent");
       expect(cueValidationAt).toBeGreaterThan(-1);
       expect(preflightAt).toBeGreaterThan(cueValidationAt);

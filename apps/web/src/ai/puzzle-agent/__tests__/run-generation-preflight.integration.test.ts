@@ -14,8 +14,7 @@ jest.mock("../apex/mechanism-plan", () => ({
 }));
 const ToolLoopAgent = jest.fn();
 const preflightComposeAnswerSeedCuePlan = jest.fn();
-const ensureGatewayKey = jest.fn();
-const assertGatewayAuthConfigured = jest.fn();
+const assertWorkersAIConfigured = jest.fn();
 const enforceQuota = jest.fn(async () => undefined);
 
 jest.mock("ai", () => ({
@@ -32,10 +31,10 @@ jest.mock("ai", () => ({
   stepCountIs: jest.fn(() => () => false),
 }));
 jest.mock("../../client", () => ({
-  assertGatewayAuthConfigured: (...args: unknown[]) => assertGatewayAuthConfigured(...args),
-  ensureGatewayKey: (...args: unknown[]) => ensureGatewayKey(...args),
-  getAiGateway: jest.fn(() => jest.fn(() => "mock-model")),
-  getGatewayModelChain: jest.fn(() => []),
+  assertWorkersAIConfigured: (...args: unknown[]) => assertWorkersAIConfigured(...args),
+  getWorkersAI: jest.fn(() => jest.fn(() => "mock-model")),
+  getWorkersAIModelChain: jest.fn(() => []),
+  workersAiLanguageModel: jest.fn(() => "mock-model"),
 }));
 jest.mock("../../config", () => ({
   AI_CONFIG: {
@@ -49,6 +48,7 @@ jest.mock("../../config", () => ({
     generation: { temperature: { creative: 0.7 }, maxTokens: { blog: 1000 } },
     timeouts: { agent: 1000 },
   },
+  resolveWorkersAiModelId: (modelId: string) => modelId,
 }));
 jest.mock("../../errors", () => ({
   isHardAIBudgetError: jest.fn(() => false),
@@ -212,10 +212,10 @@ describe("runPuzzleAgentGeneration cue-plan preflight integration", () => {
 
     expect(preflightComposeAnswerSeedCuePlan).not.toHaveBeenCalled();
     expect(ToolLoopAgent).not.toHaveBeenCalled();
-    expect(ensureGatewayKey).not.toHaveBeenCalled();
+    expect(assertWorkersAIConfigured).not.toHaveBeenCalled();
   });
 
-  it("fails closed before gateway/ToolLoop when cue-plan preflight rejects", async () => {
+  it("fails closed before Workers AI/ToolLoop when cue-plan preflight rejects", async () => {
     // Cue plan must pass catalog validation first — then host preflight rejects composition.
     preflightComposeAnswerSeedCuePlan.mockResolvedValue({
       ok: false,
@@ -243,7 +243,7 @@ describe("runPuzzleAgentGeneration cue-plan preflight integration", () => {
 
     expect(preflightComposeAnswerSeedCuePlan).toHaveBeenCalled();
     expect(ToolLoopAgent).not.toHaveBeenCalled();
-    expect(ensureGatewayKey).not.toHaveBeenCalled();
+    expect(assertWorkersAIConfigured).not.toHaveBeenCalled();
     expect(enforceQuota).not.toHaveBeenCalled();
   });
 

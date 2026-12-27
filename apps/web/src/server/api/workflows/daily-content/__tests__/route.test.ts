@@ -195,13 +195,13 @@ describe("daily content workflow", () => {
     expect(data.nextCandidate).toEqual({
       success: false,
       date: "2026-08-03",
-      error: "AI Gateway budget exhausted. Increase the project Gateway budget before retrying.",
+      error: "Workers AI budget exhausted. Increase the Workers AI limit before retrying.",
       errorCode: "AI_BUDGET_EXCEEDED",
     });
     expect(data.blog).toEqual({
       success: false,
       skipped: "ai_budget_exceeded",
-      error: "AI Gateway budget exhausted",
+      error: "Workers AI budget exhausted",
     });
     expect(findOne).not.toHaveBeenCalled();
     expect(proposeBlogForPuzzle).not.toHaveBeenCalled();

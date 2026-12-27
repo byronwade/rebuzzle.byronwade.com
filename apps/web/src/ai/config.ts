@@ -1,67 +1,72 @@
 /**
- * AI Configuration — Vercel AI Gateway
+ * AI Configuration — Cloudflare Workers AI
  *
- * All traffic goes through the gateway. Provider API keys live in the
- * Vercel AI Gateway dashboard; locally use `AI_GATEWAY_API_KEY`.
+ * All model calls use the Worker `AI` binding (`env.AI`). No Vercel AI Gateway
+ * keys or third-party provider API keys are required.
  */
 
 import { BLIND_SOLVE_REQUIRED_VOTES } from "./puzzle-agent/quality-contract";
 
+const FAST_MODEL = "@cf/meta/llama-3.1-8b-instruct-fast";
+const SMART_MODEL = "@cf/zai-org/glm-4.7-flash";
+const CREATIVE_MODEL = "@cf/openai/gpt-oss-120b";
+const EMBEDDING_MODEL = "@cf/baai/bge-m3";
+const IMAGE_MODEL = "@cf/black-forest-labs/flux-1-schnell";
+const VISION_MODEL = "@cf/meta/llama-3.2-11b-vision-instruct";
+const VISION_MODEL_SECONDARY = "@cf/meta/llama-4-scout-17b-16e-instruct";
+const VISION_MODEL_TERTIARY = "@cf/mistralai/mistral-small-3.1-24b-instruct";
+
 const VISION_RECOGNITION_MODELS = Array.from(
   new Set([
-    process.env.REBUZZLE_VISION_MODEL_PRIMARY || "google/gemini-3-flash",
-    process.env.REBUZZLE_VISION_MODEL_SECONDARY || "openai/gpt-5.4",
-    process.env.REBUZZLE_VISION_MODEL_TERTIARY || "anthropic/claude-sonnet-4.6",
+    process.env.REBUZZLE_VISION_MODEL_PRIMARY || VISION_MODEL,
+    process.env.REBUZZLE_VISION_MODEL_SECONDARY || VISION_MODEL_SECONDARY,
+    process.env.REBUZZLE_VISION_MODEL_TERTIARY || VISION_MODEL_TERTIARY,
   ])
 );
 
 export const AI_CONFIG = {
-  defaultProvider: "gateway" as const,
-
-  gateway: {
-    /**
-     * API key only (`vck_…`). Do NOT put VERCEL_OIDC_TOKEN here —
-     * the gateway SDK must authenticate OIDC with authMethod "oidc",
-     * and stuffing a JWT into AI_GATEWAY_API_KEY breaks production auth.
-     */
-    apiKey: process.env.AI_GATEWAY_API_KEY,
-  },
+  defaultProvider: "workers-ai" as const,
 
   models: {
+    workersAi: {
+      fast: FAST_MODEL,
+      smart: SMART_MODEL,
+      creative: CREATIVE_MODEL,
+    },
+    /** @deprecated Use `models.workersAi`. Kept so leftover callers keep compiling. */
     gateway: {
-      // Prefer capable gateway models for puzzle assembly; flash for cheap ops
-      fast: "google/gemini-2.5-flash-lite",
-      smart: "google/gemini-2.5-flash",
-      creative: "openai/gpt-5.6-luna",
+      fast: FAST_MODEL,
+      smart: SMART_MODEL,
+      creative: CREATIVE_MODEL,
     },
     fallbacks: {
+      workersAi: {
+        fast: [FAST_MODEL, SMART_MODEL, CREATIVE_MODEL],
+        smart: [SMART_MODEL, CREATIVE_MODEL, FAST_MODEL],
+        creative: [CREATIVE_MODEL, SMART_MODEL, FAST_MODEL],
+      },
       gateway: {
-        fast: [
-          "google/gemini-2.5-flash-lite",
-          "google/gemini-2.5-flash",
-          "openai/gpt-5.6-luna",
-          "xai/grok-4.1-fast-non-reasoning",
-        ],
-        smart: [
-          "google/gemini-2.5-flash",
-          "google/gemini-2.5-pro",
-          "openai/gpt-5.6-luna",
-          "anthropic/claude-sonnet-4.6",
-        ],
-        creative: ["openai/gpt-5.6-luna", "google/gemini-2.5-flash", "anthropic/claude-sonnet-4.6"],
+        fast: [FAST_MODEL, SMART_MODEL, CREATIVE_MODEL],
+        smart: [SMART_MODEL, CREATIVE_MODEL, FAST_MODEL],
+        creative: [CREATIVE_MODEL, SMART_MODEL, FAST_MODEL],
       },
     },
   },
 
   embeddings: {
-    gateway: "google/gemini-embedding-001",
-    fallbackChain: ["google/gemini-embedding-001"],
+    workersAi: EMBEDDING_MODEL,
+    gateway: EMBEDDING_MODEL,
+    fallbackChain: [EMBEDDING_MODEL],
+  },
+
+  image: {
+    workersAi: IMAGE_MODEL,
   },
 
   /** Eve / ToolLoopAgent puzzle generation */
   puzzleAgent: {
     // Prefer creative-tier models for wordplay; override with EVE_PUZZLE_MODEL
-    model: process.env.EVE_PUZZLE_MODEL || "openai/gpt-5.6-luna",
+    model: process.env.EVE_PUZZLE_MODEL || CREATIVE_MODEL,
     // Research/compose/hints plus one repair pass; publication gates run host-side.
     maxSteps: 10,
     qualityThreshold: 74,
@@ -86,7 +91,7 @@ export const AI_CONFIG = {
   },
 
   /**
-   * Live web research (AI Gateway provider-executed search tools).
+   * Live web research (Cloudflare Web Search via the AI binding).
    * Disable with REBUZZLE_RESEARCH=0. Off under Jest unless explicitly set to 1.
    */
   research: {
@@ -95,11 +100,9 @@ export const AI_CONFIG = {
       (process.env.NODE_ENV !== "test" &&
         process.env.REBUZZLE_RESEARCH !== "0" &&
         process.env.REBUZZLE_RESEARCH !== "false"),
-    provider: (["perplexity", "exa", "parallel"].includes(
-      process.env.REBUZZLE_RESEARCH_PROVIDER ?? ""
-    )
+    provider: (["ceramic", "exa", "linkup"].includes(process.env.REBUZZLE_RESEARCH_PROVIDER ?? "")
       ? process.env.REBUZZLE_RESEARCH_PROVIDER
-      : "perplexity") as "perplexity" | "exa" | "parallel",
+      : "ceramic") as "ceramic" | "exa" | "linkup",
     // Plan → search → follow-up search → finish. Each step may batch queries.
     maxSearchSteps: Math.max(
       1,
@@ -171,17 +174,38 @@ export const AI_CONFIG = {
   },
 } as const;
 
+const LEGACY_GATEWAY_MODEL_MAP: Record<string, string> = {
+  "google/gemini-2.5-flash-lite": FAST_MODEL,
+  "google/gemini-3-flash": SMART_MODEL,
+  "google/gemini-2.5-flash": SMART_MODEL,
+  "google/gemini-2.5-pro": SMART_MODEL,
+  "openai/gpt-5.6-luna": CREATIVE_MODEL,
+  "openai/gpt-5.4": SMART_MODEL,
+  "anthropic/claude-sonnet-4.6": SMART_MODEL,
+  "xai/grok-4.1-fast-non-reasoning": FAST_MODEL,
+  "google/gemini-embedding-001": EMBEDDING_MODEL,
+  "google/imagen-4.0-fast-generate-001": IMAGE_MODEL,
+  "openai/gpt-image-1": IMAGE_MODEL,
+  "black-forest-labs/flux-1.1-pro": IMAGE_MODEL,
+};
+
+/** Map leftover Vercel AI Gateway ids onto Workers AI `@cf/` models. */
+export function resolveWorkersAiModelId(modelId: string): string {
+  const trimmed = modelId.trim();
+  if (trimmed.startsWith("@cf/")) return trimmed;
+  return LEGACY_GATEWAY_MODEL_MAP[trimmed] ?? SMART_MODEL;
+}
+
 export function validateApiKeys(): {
   valid: boolean;
   missing: string[];
   provider: string;
 } {
-  // Gateway is lenient: OIDC on Vercel, AI_GATEWAY_API_KEY locally.
-  // Missing keys surface as runtime gateway errors rather than boot failures.
+  // Workers AI authenticates via the `AI` binding, not API keys.
   return {
     valid: true,
     missing: [],
-    provider: "gateway",
+    provider: "workers-ai",
   };
 }
 

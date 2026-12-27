@@ -1,18 +1,21 @@
 /**
- * Embeddings Service — Vercel AI Gateway only
+ * Embeddings Service — Cloudflare Workers AI
  */
 
+import type { CloudflareEmbeddingModelId } from "agents/models/ai-sdk";
 import { embed } from "ai";
-import { getAIProvider, getAiGateway, withRetry } from "../client";
-import { AI_CONFIG } from "../config";
+import { getAIProvider, getWorkersAI, withRetry } from "../client";
+import { AI_CONFIG, resolveWorkersAiModelId } from "../config";
 
 function getEmbeddingModel() {
-  const embeddingModelId = AI_CONFIG.embeddings.gateway || "google/gemini-embedding-001";
-  return getAiGateway().embeddingModel(embeddingModelId);
+  const embeddingModelId = resolveWorkersAiModelId(
+    AI_CONFIG.embeddings.workersAi || "@cf/baai/bge-m3"
+  ) as CloudflareEmbeddingModelId;
+  return getWorkersAI().embedding(embeddingModelId);
 }
 
 /**
- * Generate embedding for a text string via AI Gateway
+ * Generate embedding for a text string via Workers AI
  */
 export async function generateEmbedding(text: string): Promise<number[]> {
   if (!text || text.trim().length === 0) {
@@ -75,11 +78,11 @@ export async function generatePuzzleEmbedding(puzzle: {
 }
 
 /**
- * Check if embedding generation is available through the gateway.
+ * Check if embedding generation is available through Workers AI.
  */
 export function isEmbeddingAvailable(): boolean {
   try {
-    return getAIProvider().getName() === "gateway";
+    return getAIProvider().getName() === "workers-ai";
   } catch (error) {
     console.error("[Embeddings] Error checking availability:", error);
     return false;

@@ -8,6 +8,8 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 jest.mock("@/lib/auth-middleware", () => ({ getAuthenticatedUser: jest.fn() }));
 jest.mock("@/lib/admin-auth", () => ({ isAdmin: jest.fn() }));
 jest.mock("@/ai/client", () => ({
+  getWorkersAIDiagnostics: jest.fn(() => ({})),
+  probeWorkersAI: jest.fn(),
   getGatewayAuthDiagnostics: jest.fn(() => ({})),
   probeGatewayAuth: jest.fn(),
 }));

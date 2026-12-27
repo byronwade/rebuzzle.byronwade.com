@@ -50,4 +50,28 @@ describe("AI budget errors", () => {
     expect(parsed).toBeInstanceOf(QuotaExceededError);
     expect(createErrorResponse(parsed).retryable).toBe(true);
   });
+
+  it("does not treat every CloudflareAIError as a missing-binding auth failure", () => {
+    const rateLimited = Object.assign(new Error("Workers AI rate limited"), {
+      name: "CloudflareAIError",
+      status: 429,
+    });
+    const parsedRateLimit = parseAIError(rateLimited);
+    expect(parsedRateLimit).toBeInstanceOf(QuotaExceededError);
+    expect(parsedRateLimit.code).not.toBe("AUTH_ERROR");
+
+    const unavailable = Object.assign(new Error("Workers AI overloaded"), {
+      name: "CloudflareAIError",
+      status: 503,
+    });
+    expect(parseAIError(unavailable).code).toBe("PROVIDER_ERROR");
+  });
+
+  it("classifies a missing AI binding as AUTH_ERROR", () => {
+    const parsed = parseAIError(
+      new Error("Cloudflare Workers AI is not available. Deploy with an `AI` binding.")
+    );
+    expect(parsed.code).toBe("AUTH_ERROR");
+    expect(parsed.statusCode).toBe(401);
+  });
 });

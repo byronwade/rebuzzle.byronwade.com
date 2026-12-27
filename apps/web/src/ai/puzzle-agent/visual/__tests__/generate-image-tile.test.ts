@@ -1,13 +1,13 @@
 const mockGenerateImage = jest.fn();
-const mockEnsureGatewayKey = jest.fn();
+const mockAssertWorkersAIConfigured = jest.fn();
 
 jest.mock("ai", () => ({
   generateImage: (...args: unknown[]) => mockGenerateImage(...args),
 }));
 
 jest.mock("@/ai/client", () => ({
-  ensureGatewayKey: () => mockEnsureGatewayKey(),
-  getAiGateway: () => ({ image: (modelId: string) => modelId }),
+  assertWorkersAIConfigured: () => mockAssertWorkersAIConfigured(),
+  getWorkersAI: () => ({ image: (modelId: string) => modelId }),
 }));
 
 import { generateImageTile } from "../generate-image-tile";
@@ -21,7 +21,7 @@ describe("generateImageTile", () => {
     await expect(
       generateImageTile({ concept: "  ", prompt: "a red car", alt: "red car" })
     ).resolves.toEqual({ ok: false, alt: "red car", error: "missing_recognition_concept" });
-    expect(mockEnsureGatewayKey).not.toHaveBeenCalled();
+    expect(mockAssertWorkersAIConfigured).not.toHaveBeenCalled();
     expect(mockGenerateImage).not.toHaveBeenCalled();
   });
 

@@ -104,7 +104,7 @@ export async function POST(request: Request) {
       nextCandidate = {
         success: false,
         date: nextDate,
-        error: "AI Gateway budget exhausted",
+        error: "Workers AI budget exhausted",
         errorCode: "AI_BUDGET_EXCEEDED",
         skipped: "ai_budget_exceeded",
       };
@@ -151,7 +151,7 @@ export async function POST(request: Request) {
       blogResult = {
         success: false,
         skipped: "ai_budget_exceeded",
-        error: "AI Gateway budget exhausted",
+        error: "Workers AI budget exhausted",
       };
     } else {
       logger.info("Generating Eve blog for yesterday's puzzle");
