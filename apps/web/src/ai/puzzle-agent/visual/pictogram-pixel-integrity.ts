@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp from "@/server/images";
 import { PLAYER_ICON_GATE_SIZES } from "./presentation";
 import { PICTOGRAM_CANVAS, rasterizePictogramAtPlayerSize } from "./rasterize-pictogram";
 

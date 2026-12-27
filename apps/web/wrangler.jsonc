@@ -1,0 +1,32 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "rebuzzle-byronwade-com",
+  "compatibility_date": "2026-12-26",
+  "compatibility_flags": [
+    "nodejs_compat",
+    "global_fetch_strictly_public"
+  ],
+  "main": "@tanstack/react-start/server-entry",
+  "vars": {
+    "REBUZZLE_CRON_ENABLED": "false"
+  },
+  "placement": {
+    "mode": "smart"
+  },
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "redact_query_string": true
+  },
+  "triggers": {
+    "crons": [
+      "0 0 * * *",
+      "0 2 * * *",
+      "0 8 * * *",
+      "0 16 * * *",
+      "0 20 * * *"
+    ]
+  }
+}

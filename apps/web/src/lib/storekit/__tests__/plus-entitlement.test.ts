@@ -74,6 +74,21 @@ it("rejects sandbox entitlements in production even when sandbox is enabled else
   expect(db.storeKitOps.isTransactionRevoked).not.toHaveBeenCalled();
 });
 
+it("keeps the production sandbox guard on Workers without Vercel environment metadata", async () => {
+  const previousNodeEnv = process.env.NODE_ENV;
+  const previousAppEnv = process.env.REBUZZLE_ENV;
+  delete process.env.REBUZZLE_ENV;
+  process.env.NODE_ENV = "production";
+  try {
+    await expect(verifyPlusTransaction(validJws)).resolves.toBeNull();
+    expect(db.storeKitOps.isTransactionRevoked).not.toHaveBeenCalled();
+  } finally {
+    process.env.NODE_ENV = previousNodeEnv;
+    if (previousAppEnv === undefined) delete process.env.REBUZZLE_ENV;
+    else process.env.REBUZZLE_ENV = previousAppEnv;
+  }
+});
+
 it("requires an explicit setting before accepting sandbox entitlements outside production", async () => {
   delete process.env.STOREKIT_ALLOW_SANDBOX_TRANSACTIONS;
 

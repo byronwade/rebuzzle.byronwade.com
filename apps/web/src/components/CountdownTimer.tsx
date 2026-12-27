@@ -1,8 +1,8 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getNextLocalMidnight } from "@/lib/game/daily-lock";
+import { useRouter } from "@/lib/navigation";
 
 function formatCountdown(diffMs: number): string {
   const totalSeconds = Math.max(0, Math.floor(diffMs / 1000));

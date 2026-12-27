@@ -1,4 +1,4 @@
-import type { NextResponse } from "next/server";
+import type { HttpResponse } from "@/lib/http/response";
 
 export type CacheHeaderOptions = {
   /** Public CDN-cacheable response (default true when not private). */
@@ -29,11 +29,11 @@ export function buildCacheControl(options: CacheHeaderOptions = {}): string {
 }
 
 /**
- * Attach an explicit Cache-Control policy to a NextResponse.
+ * Attach an explicit Cache-Control policy to a HttpResponse.
  * Prefer passing headers inline via `buildCacheControl` so static analyzers see
  * the `"Cache-Control"` key in the route module.
  */
-function withCacheHeaders<T extends NextResponse>(
+function withCacheHeaders<T extends HttpResponse>(
   response: T,
   options: CacheHeaderOptions = {}
 ): T {

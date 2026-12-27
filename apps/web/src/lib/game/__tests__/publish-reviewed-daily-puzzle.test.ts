@@ -8,8 +8,12 @@ import type { DailyPuzzleCandidate, DailyPuzzleCandidateHumanEvidence } from "@/
 import type { DailyPuzzleCandidateRepository } from "../daily-puzzle-candidate-repository";
 import {
   type DailyCandidatePublisherReviewService,
-  publishReviewedDailyPuzzle,
+  publishReviewedDailyPuzzle as publishWithClock,
 } from "../publish-reviewed-daily-puzzle";
+
+// Keep review-expiry scenarios independent of the machine's current date.
+const publishReviewedDailyPuzzle = (input: Parameters<typeof publishWithClock>[0]) =>
+  publishWithClock({ ...input, now: input.now ?? (() => new Date("2026-10-28T00:00:00Z")) });
 
 const PROFILE_IDS = ["compact-320", "mobile-375", "mobile-375-medium", "desktop-768"] as const;
 const payload: DailyPuzzleCandidate["payload"] = {

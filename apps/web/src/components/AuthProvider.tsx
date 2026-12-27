@@ -1,10 +1,10 @@
 "use client";
 
-import { usePathname } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { trackUserSession } from "@/lib/analytics";
 import type { ServerSession } from "@/lib/auth/get-server-session";
 import { resolveGuestStatus } from "@/lib/auth/guest-status";
+import { usePathname } from "@/lib/navigation";
 import { setupSessionTracking } from "@/lib/session-tracker";
 
 interface AuthUser {
@@ -33,17 +33,8 @@ const AuthContext = createContext<AuthState>({
   refreshAuth: async () => {},
 });
 
-type SeedFn = (session: ServerSession | null) => void;
-
-const AuthSeedContext = createContext<SeedFn>(() => {});
-
 export function useAuth() {
   return useContext(AuthContext);
-}
-
-/** Apply a streamed server session without remounting children. */
-export function useAuthSeed() {
-  return useContext(AuthSeedContext);
 }
 
 function sessionToState(
@@ -87,10 +78,8 @@ export function AuthProvider({
   const seeded = sessionToState(initialSession);
   const [authState, setAuthState] = useState<AuthState>({
     ...seeded,
-    // undefined = no seed planned (client will fetch).
-    // null = layout is streaming AuthSessionSeed — stay loading so guest warm-up
-    // and notification hooks don't race a false "logged out" window.
-    isLoading: initialSession === undefined || initialSession === null,
+    // A missing server seed falls back to the session endpoint.
+    isLoading: initialSession == null,
     refreshAuth: async () => {},
   });
 
@@ -174,7 +163,7 @@ export function AuthProvider({
     }
 
     // When server already seeded a session, skip the initial client fetch
-    if (initialSession !== undefined) {
+    if (initialSession != null) {
       if (initialSession?.authenticated && initialSession.user) {
         setupSessionTracking(initialSession.user.id);
       }
@@ -231,27 +220,10 @@ export function AuthProvider({
     await checkAuth();
   }, [checkAuth]);
 
-  const seedSession = useCallback((session: ServerSession | null) => {
-    const next = sessionToState(session);
-    setAuthState((prev) => ({
-      ...prev,
-      ...next,
-      isLoading: false,
-    }));
-    if (session?.authenticated && session.user) {
-      setupSessionTracking(session.user.id);
-    }
-    initialCheckComplete.current = true;
-  }, []);
-
   const authValue: AuthState = {
     ...authState,
     refreshAuth,
   };
 
-  return (
-    <AuthSeedContext.Provider value={seedSession}>
-      <AuthContext.Provider value={authValue}>{children}</AuthContext.Provider>
-    </AuthSeedContext.Provider>
-  );
+  return <AuthContext.Provider value={authValue}>{children}</AuthContext.Provider>;
 }

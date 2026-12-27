@@ -122,7 +122,8 @@ export function prepareTrainingDataset(input: {
       if (prior) {
         const a = find(record.id);
         const b = find(prior);
-        parent.set(a < b ? b : a, a < b ? a : b);
+        if (a < b) parent.set(b, a);
+        else parent.set(a, b);
       } else keys.set(token, record.id);
     }
   }

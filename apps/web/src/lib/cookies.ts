@@ -6,7 +6,7 @@
  * Legacy auth_token is still read during migration.
  */
 
-import type { NextResponse } from "next/server";
+import type { HttpResponse } from "@/lib/http/response";
 
 /** Canonical auth cookie — used by guests, signup, and server session seed */
 export const AUTH_COOKIE_NAME = "rebuzzle_auth";
@@ -35,7 +35,7 @@ function cookieOptions(maxAge: number) {
 /**
  * Set authentication cookie with secure settings
  */
-export function setAuthCookie(response: NextResponse, token: string): NextResponse {
+export function setAuthCookie(response: HttpResponse, token: string): HttpResponse {
   response.cookies.set(AUTH_COOKIE_NAME, token, cookieOptions(COOKIE_MAX_AGE));
   // Drop legacy cookie so only one session source remains
   response.cookies.set(LEGACY_AUTH_COOKIE_NAME, "", cookieOptions(0));
@@ -45,7 +45,7 @@ export function setAuthCookie(response: NextResponse, token: string): NextRespon
 /**
  * Clear authentication cookie(s)
  */
-export function clearAuthCookie(response: NextResponse): NextResponse {
+export function clearAuthCookie(response: HttpResponse): HttpResponse {
   response.cookies.set(AUTH_COOKIE_NAME, "", cookieOptions(0));
   response.cookies.set(LEGACY_AUTH_COOKIE_NAME, "", cookieOptions(0));
   return response;

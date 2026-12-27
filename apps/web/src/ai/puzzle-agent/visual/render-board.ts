@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp from "@/server/images";
 import { canonicalBoardForProfile, validateCanonicalBoard } from "./canonical-contract";
 import type { PuzzleVisual, VisualLayer } from "./composition";
 import { estimateTextFontScale, layoutLayersLocked, planLockedRowIndexes } from "./layout-plan";

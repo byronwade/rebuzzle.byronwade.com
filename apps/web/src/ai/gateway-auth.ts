@@ -51,14 +51,12 @@ export function ensureGatewayKey(): void {
       process.env.VERCEL_OIDC_TOKEN = key;
     }
     // delete — assigning undefined becomes the string "undefined" in Node
-    // biome-ignore lint/performance/noDelete: must remove env key entirely
     delete process.env.AI_GATEWAY_API_KEY;
     return;
   }
   if (!looksLikeGatewayApiKey(key)) {
     // Invalid placeholders must not force the SDK onto api-key auth when
     // Vercel OIDC is available.
-    // biome-ignore lint/performance/noDelete: must remove env key entirely
     delete process.env.AI_GATEWAY_API_KEY;
   }
 }

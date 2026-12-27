@@ -1,4 +1,4 @@
-import { NextResponse } from "next/server";
+import { HttpResponse } from "@/lib/http/response";
 
 /**
  * Shared Vercel cron auth — accept either:
@@ -9,7 +9,7 @@ import { NextResponse } from "next/server";
  */
 export function authorizeCron(
   request: Request
-): { ok: true } | { ok: false; response: NextResponse } {
+): { ok: true } | { ok: false; response: HttpResponse } {
   const authHeader = request.headers.get("authorization");
   const vercelCronSecret = request.headers.get("x-vercel-cron-secret");
 
@@ -24,7 +24,7 @@ export function authorizeCron(
     if (!(vercelCronSecretEnv || cronSecret)) {
       return {
         ok: false,
-        response: NextResponse.json(
+        response: HttpResponse.json(
           { success: false, error: "Cron authentication not configured" },
           { status: 500 }
         ),
@@ -33,7 +33,7 @@ export function authorizeCron(
     if (!(vercelOk || bearerOk)) {
       return {
         ok: false,
-        response: NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 }),
+        response: HttpResponse.json({ success: false, error: "Unauthorized" }, { status: 401 }),
       };
     }
     return { ok: true };
@@ -43,7 +43,7 @@ export function authorizeCron(
   if ((vercelCronSecretEnv || cronSecret) && !(vercelOk || bearerOk)) {
     return {
       ok: false,
-      response: NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 }),
+      response: HttpResponse.json({ success: false, error: "Unauthorized" }, { status: 401 }),
     };
   }
 

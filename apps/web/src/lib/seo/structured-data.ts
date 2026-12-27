@@ -385,11 +385,6 @@ export function generateVideoGameSchema(puzzle: {
       price: "0",
       priceCurrency: "USD",
     },
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.5",
-      ratingCount: "100",
-    },
   };
 }
 
@@ -411,13 +406,6 @@ export function generateSoftwareApplicationSchema() {
       "@type": "Offer",
       price: "0",
       priceCurrency: "USD",
-    },
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: "4.8",
-      ratingCount: "500",
-      bestRating: "5",
-      worstRating: "1",
     },
     description:
       "Daily rebus puzzle game - like Wordle but for visual word puzzles. Solve AI-generated puzzles every day!",

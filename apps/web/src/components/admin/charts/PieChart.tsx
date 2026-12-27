@@ -1,6 +1,6 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import dynamic from "@/components/LazyComponent";
 import type { PieChartProps } from "./PieChart.impl";
 
 export type { PieChartProps };

@@ -1,6 +1,6 @@
-import { cacheLife, cacheTag } from "next/cache";
 import { analyticsQueries } from "@/db/analytics-ops";
 import { getLeaderboard, getStreakLeaderboard } from "@/lib/auth";
+import { cachedPublicData } from "@/server/cache";
 
 export type LeaderboardTimeframe = "today" | "week" | "month" | "allTime";
 export type LeaderboardSortBy = "points" | "streak";
@@ -8,19 +8,11 @@ export type LeaderboardSortBy = "points" | "streak";
 /**
  * Cached leaderboard data shared by the page and API route.
  */
-export async function getCachedLeaderboardData(
+async function getCachedLeaderboardDataUncached(
   limit: number,
   timeframe: LeaderboardTimeframe,
   sortBy: LeaderboardSortBy
 ) {
-  "use cache";
-  cacheLife({
-    stale: 30,
-    revalidate: 30,
-    expire: 300,
-  });
-  cacheTag("leaderboard", `leaderboard-${timeframe}-${sortBy}`);
-
   if (sortBy === "streak") {
     return getStreakLeaderboard(limit);
   }
@@ -52,4 +44,14 @@ export async function getCachedLeaderboardData(
   }
 
   return leaderboard;
+}
+
+export async function getCachedLeaderboardData(
+  limit: number,
+  timeframe: LeaderboardTimeframe,
+  sortBy: LeaderboardSortBy
+) {
+  return cachedPublicData(`leaderboard:${limit}:${timeframe}:${sortBy}`, 30, ["leaderboard"], () =>
+    getCachedLeaderboardDataUncached(limit, timeframe, sortBy)
+  );
 }

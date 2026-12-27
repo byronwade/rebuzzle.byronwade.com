@@ -1,7 +1,6 @@
 "use client";
 
 import { ChevronDown, HelpCircle, Settings, Trophy, User, Zap } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -13,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { generateAvatarProps, getAvatarClassName } from "@/lib/avatar";
+import { useRouter } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
 import { UserMenuAccountContent } from "./UserMenuAccountContent";

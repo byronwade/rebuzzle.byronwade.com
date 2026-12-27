@@ -11,7 +11,6 @@ import {
   Settings,
   User,
 } from "lucide-react";
-import { useRouter } from "next/navigation";
 import { AppLink as Link } from "@/components/AppLink";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
@@ -25,6 +24,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { generateAvatarProps, getAvatarClassName } from "@/lib/avatar";
+import { useRouter } from "@/lib/navigation";
 import { useAuth } from "./AuthProvider";
 import { RebuzzleLogo } from "./brand/RebuzzleLogo";
 

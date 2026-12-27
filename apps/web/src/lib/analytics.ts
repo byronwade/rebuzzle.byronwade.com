@@ -2,7 +2,7 @@
  * Analytics Tracking Module
  *
  * Provides event tracking for user actions, puzzle interactions, and content views.
- * Events are sent to both Vercel Analytics and stored in MongoDB for detailed analysis.
+ * Events are sent to MongoDB for detailed analysis.
  *
  * @example
  * ```tsx
@@ -15,8 +15,6 @@
  * trackPuzzleCompletion({ puzzleId: "123", attempts: 2, score: 80 });
  * ```
  */
-
-import { track } from "@vercel/analytics";
 
 /** All available analytics event types */
 export const analyticsEvents = {
@@ -133,9 +131,9 @@ export function trackEvent(eventName: string, eventData?: Record<string, any>): 
     });
   }
 
-  // Always send to Vercel Analytics (client-side)
+  // Forward to an optional browser analytics hook when configured.
   try {
-    // Filter out undefined values for Vercel Analytics
+    // Filter out undefined values for the browser hook.
     const cleanEventData: Record<string, string | number | boolean> = eventData
       ? Object.fromEntries(
           Object.entries(eventData).filter(([_, value]) => value !== undefined) as [
@@ -144,7 +142,6 @@ export function trackEvent(eventName: string, eventData?: Record<string, any>): 
           ][]
         )
       : {};
-    track(eventName, { sessionId, userId: userId ?? "", ...cleanEventData });
 
     // Send to Google Analytics if available
     if (typeof window !== "undefined" && "gtag" in window) {
@@ -152,7 +149,7 @@ export function trackEvent(eventName: string, eventData?: Record<string, any>): 
       window.gtag("event", eventName, { sessionId, userId, ...cleanEventData });
     }
   } catch (error) {
-    console.error("Error tracking event to Vercel:", error);
+    console.error("Error sending optional browser analytics:", error);
   }
 
   // Store in MongoDB via API (non-blocking)

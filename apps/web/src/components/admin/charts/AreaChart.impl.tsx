@@ -1,5 +1,5 @@
 "use client";
-// react-doctor-disable-file react-doctor/prefer-dynamic-import -- loaded only via next/dynamic parent wrapper
+// react-doctor-disable-file react-doctor/prefer-dynamic-import -- loaded only via @/components/LazyComponent parent wrapper
 
 import { format } from "date-fns";
 import { Area, CartesianGrid, AreaChart as RechartsAreaChart, XAxis, YAxis } from "recharts";

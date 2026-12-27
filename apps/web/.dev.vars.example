@@ -1,0 +1,13 @@
+# Local Workers bindings. Copy to .dev.vars and set development values.
+# Keep credentials and production database connections out of verification fixtures.
+NEXT_PUBLIC_APP_URL=http://127.0.0.1:5173
+# MONGODB_URI=mongodb://127.0.0.1:27017/rebuzzle_dev
+# MONGODB_DB=rebuzzle_dev
+# AUTH_SECRET=
+# CRON_SECRET=
+# AI_GATEWAY_API_KEY=
+# VAPID_PUBLIC_KEY=
+# VAPID_PRIVATE_KEY=
+# VAPID_EMAIL=mailto:notifications@example.com
+# RESEND_API_KEY=
+# RESEND_FROM_EMAIL=

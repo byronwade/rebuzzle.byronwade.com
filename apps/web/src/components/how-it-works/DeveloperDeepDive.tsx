@@ -321,7 +321,7 @@ export function DeveloperDeepDive() {
         <h3 className="mt-3 font-semibold text-3xl tracking-[-0.04em]">Open source notes</h3>
         <ul className="mt-8 list-disc space-y-3 pl-5 text-sm text-muted-foreground leading-6">
           <li>
-            Monorepo: <code className="font-mono text-xs">apps/web</code> (Next.js), shared{" "}
+            Monorepo: <code className="font-mono text-xs">apps/web</code> (TanStack Start), shared{" "}
             <code className="font-mono text-xs">packages/game-logic</code> &amp;{" "}
             <code className="font-mono text-xs">packages/config</code>.
           </li>

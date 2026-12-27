@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Gamepad2, Moon, Palette, Sun } from "lucide-react";
-import { useTheme } from "next-themes";
+import { useTheme } from "@/components/ThemeProvider";
 import {
   DropdownMenuItem,
   DropdownMenuLabel,

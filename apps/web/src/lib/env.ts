@@ -96,15 +96,13 @@ export function getMongoDatabaseName(connectionString?: string): string {
  * Get application URL (required in production)
  */
 export function getAppUrl(): string {
-  const url = process.env.NEXT_PUBLIC_APP_URL;
+  const environment = typeof process === "undefined" ? {} : process.env;
+  const url =
+    environment.NEXT_PUBLIC_APP_URL ||
+    environment.VITE_APP_URL ||
+    (typeof __REBUZZLE_PUBLIC_APP_URL__ === "undefined" ? undefined : __REBUZZLE_PUBLIC_APP_URL__);
   if (!url) {
-    // During build time, allow fallback even in production
-    // This prevents build failures when env vars aren't set locally
-    const isBuildTime =
-      process.env.NEXT_PHASE === "phase-production-build" ||
-      process.env.NEXT_PHASE === "phase-development-build";
-
-    if (isProduction() && !isBuildTime) {
+    if (isProduction()) {
       throw new Error(
         "NEXT_PUBLIC_APP_URL is required in production. Please set it in your environment variables."
       );
@@ -137,12 +135,12 @@ export function validateEnv(): ValidationResult {
 
   // Required in production
   if (isProduction()) {
-    if (!process.env.NEXT_PUBLIC_APP_URL) {
+    if (!(process.env.NEXT_PUBLIC_APP_URL || process.env.VITE_APP_URL)) {
       issues.push("NEXT_PUBLIC_APP_URL is required in production");
     }
 
     // Validate URL format
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL;
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.VITE_APP_URL;
     if (appUrl && !appUrl.startsWith("https://")) {
       warnings.push("NEXT_PUBLIC_APP_URL should use HTTPS in production");
     }

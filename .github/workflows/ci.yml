@@ -46,10 +46,13 @@ jobs:
           typecheck
 
       - name: Unit tests (web)
-        run: pnpm --filter @rebuzzle/web exec jest --ci --passWithNoTests
+        run: pnpm --filter @rebuzzle/web exec jest --ci --runInBand
         env:
           NODE_ENV: test
           NEXT_PUBLIC_APP_URL: http://localhost:3000
+
+      - name: Production Worker build
+        run: pnpm --filter @rebuzzle/web build
 
   e2e:
     name: Playwright e2e

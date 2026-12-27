@@ -1,4 +1,4 @@
-jest.mock("next/cache", () => ({ revalidateTag: jest.fn() }));
+jest.mock("@/server/cache", () => ({ revalidateTag: jest.fn() }));
 jest.mock("@/ai/learning/answer-registry", () => ({
   isAnswerRegistered: jest.fn(),
   normalizeAnswerKey: (answer: string) => answer.toLowerCase().replace(/[^a-z0-9]/g, ""),

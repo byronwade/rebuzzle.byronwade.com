@@ -1,7 +1,7 @@
 "use client";
 
-import dynamic from "next/dynamic";
 import { type ReactNode, useEffect } from "react";
+import dynamic from "@/components/LazyComponent";
 import { clearDocumentScrollLock } from "@/lib/document-scroll-lock";
 import { cn } from "@/lib/utils";
 import { GameProvider, useGameContext } from "./GameContext";

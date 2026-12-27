@@ -1,7 +1,7 @@
-import { cookies } from "next/headers";
 import { resolveGuestStatus } from "@/lib/auth/guest-status";
 import { AUTH_COOKIE_NAME, LEGACY_AUTH_COOKIE_NAME } from "@/lib/cookies";
 import { verifyToken } from "@/lib/jwt";
+import { cookies } from "@/server/request";
 
 export type ServerSessionUser = {
   id: string;

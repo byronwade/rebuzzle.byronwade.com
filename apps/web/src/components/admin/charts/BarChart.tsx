@@ -1,6 +1,6 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import dynamic from "@/components/LazyComponent";
 import type { BarChartProps } from "./BarChart.impl";
 
 export type { BarChartProps };

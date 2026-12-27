@@ -1,2 +1,2 @@
-// Jest replacement for Next.js's compile-time-only server boundary marker.
+// Jest replacement for a compile-time server boundary marker.
 export {};

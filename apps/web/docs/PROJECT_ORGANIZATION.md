@@ -7,10 +7,9 @@ This document outlines the organizational structure and conventions for the Rebu
 ```
 rebuzzle/
 ├── src/
-│   ├── app/                    # Next.js App Router
-│   │   ├── actions/           # Server actions
-│   │   ├── api/               # API routes (organized by feature)
-│   │   └── [pages]/           # Route pages
+│   ├── routes/                 # TanStack Start file routes
+│   ├── pages/                  # Page views and local components
+│   ├── server/                 # Server data, actions and API implementations
 │   ├── components/            # React components
 │   │   ├── ui/               # Reusable UI components (shadcn/ui)
 │   │   └── [feature].tsx     # Feature-specific components
@@ -50,8 +49,8 @@ rebuzzle/
 
 ### 4. Code Organization
 
-- **Server Actions**: `src/app/actions/`
-- **API Routes**: `src/app/api/[feature]/`
+- **Server Actions**: `src/server/actions/`
+- **API Routes**: `src/server/api/[feature]/`
 - **Database**: `src/db/`
 - **AI Services**: `src/ai/services/`
 - **Utilities**: `src/lib/`

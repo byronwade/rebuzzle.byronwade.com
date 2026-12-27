@@ -2,11 +2,13 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * Browser e2e for achievements + notification flows.
- * Uses Next.js webServer when PLAYWRIGHT_BASE_URL is unset.
+ * Uses Vite webServer when PLAYWRIGHT_BASE_URL is unset.
  */
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
+  // Cold Vite route compilation can outlast the default five-second assertion window.
+  expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,
   workers: process.env.CI ? 1 : undefined,
@@ -24,8 +26,8 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {
-        command: "pnpm exec next dev --turbopack -p 3000",
-        url: "http://127.0.0.1:3000",
+        command: "pnpm exec vite dev --host 127.0.0.1 --port 3000",
+        url: "http://127.0.0.1:3000/login",
         reuseExistingServer: !process.env.CI,
         timeout: 180_000,
         env: {
@@ -41,6 +43,7 @@ export default defineConfig({
           // Satisfy startup env validation; specs never call real AI providers
           GOOGLE_AI_API_KEY: process.env.GOOGLE_AI_API_KEY || "playwright-test-google-key",
           REBUZZLE_E2E: "true",
+          CLOUDFLARE_INCLUDE_PROCESS_ENV: "true",
         },
       },
 });

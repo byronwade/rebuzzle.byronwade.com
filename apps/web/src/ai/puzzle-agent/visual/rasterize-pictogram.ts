@@ -1,4 +1,4 @@
-import sharp from "sharp";
+import sharp from "@/server/images";
 
 const REVIEW_SCALE = 4;
 export const PICTOGRAM_CANVAS = "#f4f6f3";

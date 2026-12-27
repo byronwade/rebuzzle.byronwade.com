@@ -4,22 +4,12 @@ export default defineConfig({
   ignore: {
     overrides: [
       {
-        // These modules are only loaded via next/dynamic wrappers (AreaChart.tsx etc.)
+        // These modules are only loaded via React.lazy wrappers (AreaChart.tsx etc.)
         files: [
           "src/components/admin/charts/*.impl.tsx",
           "src/components/ui/chart.tsx",
         ],
         rules: ["react-doctor/prefer-dynamic-import"],
-      },
-      {
-        // data: AI Gateway URLs cannot use next/image
-        files: ["src/components/PuzzleVisualBoard.tsx"],
-        rules: ["react-doctor/nextjs-no-img-element"],
-      },
-      {
-        // Pinned external benchmark reference images must not be transformed by next/image
-        files: ["**/benchmark-review/page.tsx"],
-        rules: ["react-doctor/nextjs-no-img-element"],
       },
       {
         // Service worker returns Response objects; body is not consumed as JSON/text for success paths

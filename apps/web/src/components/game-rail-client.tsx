@@ -1,12 +1,12 @@
 "use client";
 
 import { Heart } from "lucide-react";
-import { usePathname } from "next/navigation";
 import { AppLink as Link } from "@/components/AppLink";
 import { SignedOutOnly } from "@/components/signed-out-only-client";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { GAME_MENU, isMenuItemActive, MORE_LINKS } from "@/lib/game-menu";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
+import { usePathname } from "@/lib/navigation";
 import { useAuth } from "./AuthProvider";
 import { RebuzzleLogo } from "./brand/RebuzzleLogo";
 import { NotificationBadge } from "./NotificationBadge";

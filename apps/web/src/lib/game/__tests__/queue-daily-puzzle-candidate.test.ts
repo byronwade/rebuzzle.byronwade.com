@@ -64,14 +64,14 @@ function memoryRepository() {
     },
     async markPlaytestSubmitted({ id, submittedAt }) {
       const row = rows.find((item) => item.id === id);
-      if (!row || row.status !== "reviewing") return null;
+      if (row?.status !== "reviewing") return null;
       row.playtestSubmittedAt = submittedAt;
       row.playtestSubmissionError = undefined;
       return row;
     },
     async markPlaytestSubmissionFailed({ id, message, updatedAt }) {
       const row = rows.find((item) => item.id === id);
-      if (!row || row.status !== "reviewing") return null;
+      if (row?.status !== "reviewing") return null;
       row.playtestSubmissionError = message;
       row.updatedAt = updatedAt;
       return row;
