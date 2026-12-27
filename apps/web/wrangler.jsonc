@@ -7,14 +7,18 @@
     "global_fetch_strictly_public"
   ],
   "main": "@tanstack/react-start/server-entry",
-  "vars": { "REBUZZLE_CRON_ENABLED": "false" },
+  "vars": {
+    "REBUZZLE_CRON_ENABLED": "false"
+  },
   "placement": {
     "mode": "smart"
   },
   "observability": {
     "logs": {
-      "enabled": true
-    }
+      "enabled": true,
+      "invocation_logs": false
+    },
+    "redact_query_string": true
   },
   "triggers": {
     "crons": [

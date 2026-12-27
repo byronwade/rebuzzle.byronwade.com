@@ -7,5 +7,13 @@ export type AppLinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
 };
 /** Intentional navigation only. Avoid viewport prefetch storms. */
 export function AppLink({ href, scroll, ...props }: AppLinkProps) {
-  return <Link {...props} to={href} preload={false} resetScroll={scroll !== false} />;
+  const external = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href);
+  return (
+    <Link
+      {...props}
+      {...(external ? { to: href } : { href })}
+      preload={false}
+      resetScroll={scroll !== false}
+    />
+  );
 }

@@ -84,7 +84,7 @@ Populate the ignored local file with development credentials. Keep verification 
 
 **MongoDB.** AsyncLocalStorage gives each request its own client and pool. Related queries reuse that client. The lifecycle waits for registered deferred work and closes the client afterward. CLI scripts retain process-local connections. Production requests do not bootstrap indexes; use the existing maintenance scripts separately after review.
 
-Use a Mongo deployment reachable from Workers over TLS. The app negotiates zlib. The Vite build excludes unused native Zstandard, Snappy, Kerberos and client-encryption modules. Standard username/password Mongo auth and TLS remain unchanged. Verify network access and the intended URI in staging before cutover.
+Use a Mongo deployment reachable from Workers over TLS. The app negotiates zlib. Development dependency optimization and production builds share the same compatibility transforms. Mongo imports use the Worker process global, and the npm IDNA dependency is resolved before builtin exclusions. Vite excludes unused native Zstandard, Snappy, Kerberos and client-encryption modules. Standard username/password Mongo auth and TLS remain unchanged. Verify network access and the intended URI in staging before cutover.
 
 **Images.** Sharp remains a development tool for local scripts and test assertions. Vite aliases the shared image entry to the Worker renderer; CLI scripts keep the native implementation. The scripts directory retains CommonJS compatibility. Worker paths use resvg WASM, a bundled licensed Inter font, and a JavaScript PNG codec. Decode dimensions are bounded. Generated assets must still satisfy the publication contracts.
 
@@ -104,7 +104,7 @@ Use a Mongo deployment reachable from Workers over TLS. The app negotiates zlib.
 - The service-worker cache version changes at migration. API calls, Start RPCs and private responses bypass its cache.
 - Public informational, category and blog documents allow a 60-second shared cache with a 300-second stale window. Personalized responses remain private.
 - The bounded data cache stores settled values, never request-owned network promises. Daily/leaderboard reads live for 30 seconds and blog lists for 60 seconds.
-- Tag invalidation clears the current isolate’s cache. It does not perform a global CDN purge. Public documents can remain stale for the documented window.
+- Missing records are never cached, so publication after a miss is immediately visible to a fresh read. Tag invalidation clears the current isolate’s cache. It does not perform a global CDN purge. Public documents can remain stale for the documented window.
 
 ## Verification
 
@@ -125,7 +125,7 @@ Tests exercise domain behavior without paid model calls or real notification del
 
 ## Cloudflare Workers release
 
-`wrangler.jsonc` names `rebuzzle-byronwade-com`, targets `2026-12-26`, enables Node compatibility, uses smart placement, and enables logs. It contains no custom-domain routes or DNS mutations.
+`wrangler.jsonc` names `rebuzzle-byronwade-com`, targets `2026-12-26`, enables Node compatibility, uses smart placement, and enables warning/error logs. Production builds suppress log/info/debug calls, automatic invocation logs are disabled, and observability redacts query strings. It contains no custom-domain routes or DNS mutations.
 
 1. Build and review `dist/client` and `dist/server`. The Cloudflare plugin writes deployment configuration and `.wrangler/deploy/config.json`.
 2. Provision secrets in the intended account/environment with their existing names. A short-lived Vercel OIDC token is unsuitable as a permanent Worker credential.
