@@ -103,6 +103,7 @@ describe("curriculum ← technique calibration integration", () => {
   });
 
   it("skips technique calibration load when learning feedback is disabled", async () => {
+    loadAllAnswerKeys.mockResolvedValueOnce(["retiredanswer"]);
     const brief = await buildGenerationBrief({
       targetDifficulty: 5,
       useLearningFeedback: false,
@@ -112,5 +113,12 @@ describe("curriculum ← technique calibration integration", () => {
     expect(loadLearningDigest).not.toHaveBeenCalled();
     expect(brief.learning.enabled).toBe(false);
     expect(brief.answerEloByKey.size).toBe(0);
+    expect(brief.diversity.bannedAnswerKeys).toContain("retiredanswer");
+    expect(samplePhraseBank).toHaveBeenCalledWith(
+      expect.objectContaining({
+        bannedAnswerKeys: new Set(["retiredanswer"]),
+        recentCategories: [],
+      })
+    );
   });
 });

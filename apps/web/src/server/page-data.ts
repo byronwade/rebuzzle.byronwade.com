@@ -24,12 +24,7 @@ import {
   fetchBlogPostsPaginated,
   fetchBlogPostWithStats,
 } from "./actions/blogActions";
-import {
-  canUsePuzzlePreview,
-  fetchGameData,
-  fetchGameOverSolution,
-  isPuzzleCompletedForToday,
-} from "./actions/gameActions";
+import { fetchGameOverSolution, loadDailyBoard, type PublicGameData } from "./actions/gameActions";
 
 export type PageInput = { params: Record<string, string>; search: Record<string, string> };
 export async function homeData({ search }: PageInput) {
@@ -50,7 +45,7 @@ export async function homeData({ search }: PageInput) {
         hints: [],
         isCompleted: false,
         blogPost: null,
-      } as Awaited<ReturnType<typeof fetchGameData>>,
+      } as PublicGameData,
       previewAllowed: false,
       failed: false,
       e2e: true,
@@ -58,11 +53,9 @@ export async function homeData({ search }: PageInput) {
     };
   }
   try {
-    const [attemptStatus, gameData, previewAllowed] = await Promise.all([
-      isPuzzleCompletedForToday(),
-      fetchGameData(false),
-      search.preview === "true" ? canUsePuzzlePreview() : Promise.resolve(false),
-    ]);
+    const { attemptStatus, gameData, previewAllowed } = await loadDailyBoard(
+      search.preview === "true"
+    );
     return {
       attemptStatus,
       gameData,

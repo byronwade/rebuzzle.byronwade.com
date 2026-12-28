@@ -68,17 +68,14 @@ export type AttemptStatus = {
  * Check if user has already finalized today's puzzle (success or failure).
  * Fail closed on errors so a DB blip can't reopen the board.
  */
-export async function isPuzzleCompletedForToday(): Promise<AttemptStatus> {
+async function readAttemptStatus(
+  userId: string | null,
+  localDateKey: string
+): Promise<AttemptStatus> {
   try {
-    const userId = await getCurrentUserId();
-
     if (!userId) {
       return { hasAttempt: false, wasSuccessful: false };
     }
-
-    const requestTimeZone = await resolveRequestTimeZone();
-    const timeZone = await resolveStableJourneyTimeZone(userId, requestTimeZone);
-    const localDateKey = getLocalPuzzleDate(new Date(), timeZone);
     const result = await db.puzzleAttemptOps.hasTodayAttempt(userId, localDateKey);
     return {
       hasAttempt: result.hasAttempt,
@@ -91,14 +88,29 @@ export async function isPuzzleCompletedForToday(): Promise<AttemptStatus> {
 }
 
 /** Whether the signed-in user can use ?preview=true to bypass the daily lock UI. */
-export async function canUsePuzzlePreview(): Promise<boolean> {
+async function canUsePuzzlePreview(userId: string | null): Promise<boolean> {
   try {
-    const userId = await getCurrentUserId();
     if (!userId) return false;
     return await isAdmin(userId);
   } catch {
     return false;
   }
+}
+
+/** Resolve identity and local day once per request. Never share a result between players. */
+export async function loadDailyBoard(requestPreview: boolean) {
+  const [userId, requestTimeZone] = await Promise.all([
+    getCurrentUserId(),
+    resolveRequestTimeZone(),
+  ]);
+  const timeZone = await resolveStableJourneyTimeZone(userId, requestTimeZone);
+  const localDateKey = getLocalPuzzleDate(new Date(), timeZone);
+  const [attemptStatus, gameData, previewAllowed] = await Promise.all([
+    readAttemptStatus(userId, localDateKey),
+    fetchGameData(localDateKey),
+    requestPreview ? canUsePuzzlePreview(userId) : false,
+  ]);
+  return { attemptStatus, gameData, previewAllowed };
 }
 
 export type PublicGameData = Omit<GameData, "answer"> & {
@@ -179,15 +191,11 @@ export async function fetchGameOverSolution(): Promise<{
  * Fetch today's puzzle payload for the game board.
  * The answer is intentionally omitted — guesses go through /api/puzzles/guess.
  */
-export async function fetchGameData(_isPreview = false): Promise<PublicGameData> {
+async function fetchGameData(localDateKey: string): Promise<PublicGameData> {
   try {
     // Never run Eve/AI on the interactive board path — cron owns generation.
     // Serve the puzzle for the player's *local* calendar day (generated once
     // under that YYYY-MM-DD publication key, unlocked after local midnight).
-    const userId = await getCurrentUserId();
-    const requestTimeZone = await resolveRequestTimeZone();
-    const timeZone = await resolveStableJourneyTimeZone(userId, requestTimeZone);
-    const localDateKey = getLocalPuzzleDate(new Date(), timeZone);
     const result = await getTodaysPuzzle(undefined, localDateKey, { allowAiGenerate: false });
     const puzzle = (result.success ? result.puzzle : null) as TodaysPuzzle | null;
 

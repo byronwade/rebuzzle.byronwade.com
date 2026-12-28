@@ -644,7 +644,7 @@ export const PHRASE_BANK: readonly PhraseBankEntry[] = [
     category: "math",
     difficultyHint: 8,
     techniqueAffinity: ["math_symbol_wordplay", "rare_but_fair_idiom"],
-    visualCues: [textCue("6"), textCue("="), textCue("½ DOZEN")],
+    visualCues: [textCue("6"), operatorCue("="), textCue("HALF DOZEN")],
   },
   {
     answer: "zero hour",
@@ -894,6 +894,459 @@ export const PHRASE_BANK: readonly PhraseBankEntry[] = [
       catalogCue("eye", "phonetic-anchor"),
     ],
   },
+  // Layered daily inspirations. Eve must still design a legible board and
+  // pass independent blind solving, critique and publication checks.
+  {
+    answer: "back to back",
+    category: "position",
+    difficultyHint: 8,
+    techniqueAffinity: ["recursive_visual_pun", "triple_layer_composition"],
+    visualCues: [
+      textCue("KCAB", "structural-anchor"),
+      textCue("2", "structural-anchor"),
+      textCue("BACK", "structural-anchor"),
+    ],
+    notes:
+      "Read the reversed word first, then use the central numeral as a sound joining the two directions.",
+  },
+  {
+    answer: "turn back time",
+    category: "time",
+    difficultyHint: 8,
+    techniqueAffinity: ["triple_layer_composition", "recursive_visual_pun"],
+    visualCues: [
+      textCue("EMIT", "structural-anchor"),
+      catalogCue("clock", "semantic-anchor"),
+      textCue("12", "structural-anchor"),
+      textCue("11", "structural-anchor"),
+      textCue("10", "structural-anchor"),
+    ],
+    notes:
+      "Make the falling hour sequence tell the player which way to read the letters. Neither cue should work alone.",
+  },
+  {
+    answer: "a step in the right direction",
+    category: "movement",
+    difficultyHint: 8,
+    techniqueAffinity: ["rare_but_fair_idiom", "triple_layer_composition"],
+    visualCues: [
+      textCue("L", "structural-anchor"),
+      textCue("R", "structural-anchor"),
+      textCue("STEP", "structural-anchor"),
+      textCue("L", "structural-anchor"),
+      textCue("R", "structural-anchor"),
+    ],
+    notes:
+      "Replace one right footprint in a left-right sequence with the word STEP. Its position must explain the direction.",
+  },
+  {
+    answer: "the last straw",
+    category: "idiom",
+    difficultyHint: 8,
+    techniqueAffinity: ["rare_but_fair_idiom", "cultural_common_knowledge_plus_twist"],
+    visualCues: [
+      textCue("1", "structural-anchor"),
+      textCue("2", "structural-anchor"),
+      textCue("3", "structural-anchor"),
+      textCue("STRAW", "structural-anchor"),
+      textCue("4", "structural-anchor"),
+    ],
+    notes:
+      "Use one broken final member of a counted set to distinguish a breaking point from an ordinary drinking straw.",
+  },
+  {
+    answer: "a stitch in time saves nine",
+    category: "sayings",
+    difficultyHint: 9,
+    techniqueAffinity: ["cultural_common_knowledge_plus_twist", "triple_layer_composition"],
+    visualCues: [
+      textCue("TI", "structural-anchor"),
+      textCue("X", "structural-anchor"),
+      textCue("ME", "structural-anchor"),
+      textCue("8", "structural-anchor"),
+      textCue("9", "structural-anchor"),
+      textCue("10", "structural-anchor"),
+    ],
+    notes:
+      "Use a cross-stitch to repair a split word, then link that repair to the intact middle numeral in a sequence.",
+  },
+  {
+    answer: "the writing is on the wall",
+    category: "sayings",
+    difficultyHint: 8,
+    techniqueAffinity: ["cultural_common_knowledge_plus_twist", "rare_but_fair_idiom"],
+    visualCues: [
+      textCue("BRICK", "structural-anchor"),
+      textCue("BRICK", "structural-anchor"),
+      textCue("INK", "structural-anchor"),
+      textCue("BRICK", "structural-anchor"),
+      textCue("BRICK", "structural-anchor"),
+    ],
+    notes:
+      "Build a readable masonry pattern from words. One inked inscription displaces a brick rather than naming the surface.",
+  },
+  {
+    answer: "one step forward two steps back",
+    category: "movement",
+    difficultyHint: 9,
+    techniqueAffinity: ["triple_layer_composition", "recursive_visual_pun"],
+    visualCues: [
+      textCue("STEP", "structural-anchor"),
+      textCue("PETS", "structural-anchor"),
+      textCue("PETS", "structural-anchor"),
+      textCue("1", "structural-anchor"),
+      textCue("2", "structural-anchor"),
+    ],
+    notes:
+      "The animal decoy becomes a movement only after reversal. Contrast one forward word with the two reversed copies.",
+  },
+  {
+    answer: "two sides of the same coin",
+    category: "perspective",
+    difficultyHint: 8,
+    techniqueAffinity: ["rare_but_fair_idiom", "triple_layer_composition"],
+    visualCues: [
+      textCue("HEADS", "structural-anchor"),
+      textCue("1", "structural-anchor"),
+      textCue("TAILS", "structural-anchor"),
+      textCue("1", "structural-anchor"),
+      textCue("2", "structural-anchor"),
+    ],
+    notes:
+      "Make a matching denomination link two apparently different outcomes; their positions supply the sides.",
+  },
+  {
+    answer: "what goes around comes around",
+    category: "sayings",
+    difficultyHint: 9,
+    techniqueAffinity: ["recursive_visual_pun", "cultural_common_knowledge_plus_twist"],
+    visualCues: [
+      textCue("WHAT", "structural-anchor"),
+      textCue("GOES", "structural-anchor"),
+      textCue("WHAT", "structural-anchor"),
+      textCue("COMES", "structural-anchor"),
+      textCue("WHAT", "structural-anchor"),
+    ],
+    notes:
+      "Use a repeated point of departure and a returning word path. Reading straight across must miss the return.",
+  },
+  {
+    answer: "read between the lines",
+    category: "position",
+    difficultyHint: 8,
+    techniqueAffinity: ["triple_layer_composition", "rare_but_fair_idiom"],
+    visualCues: [
+      textCue("LINE", "structural-anchor"),
+      textCue("R", "structural-anchor"),
+      textCue("E", "structural-anchor"),
+      textCue("A", "structural-anchor"),
+      textCue("D", "structural-anchor"),
+      textCue("LINE", "structural-anchor"),
+    ],
+    notes:
+      "Split the middle verb across the space bounded by two identical labels. The outer labels define where to read.",
+  },
+  {
+    answer: "as easy as one two three",
+    category: "numbers",
+    difficultyHint: 8,
+    techniqueAffinity: ["cultural_common_knowledge_plus_twist", "recursive_visual_pun"],
+    visualCues: [
+      textCue("AS", "structural-anchor"),
+      textCue("EZ", "structural-anchor"),
+      textCue("AS", "structural-anchor"),
+      textCue("1", "structural-anchor"),
+      textCue("2", "structural-anchor"),
+      textCue("3", "structural-anchor"),
+    ],
+    notes:
+      "The letters in the comparison must be sounded out, then the count completes a familiar saying.",
+  },
+  {
+    answer: "a picture is worth a thousand words",
+    category: "sayings",
+    difficultyHint: 9,
+    techniqueAffinity: ["cultural_common_knowledge_plus_twist", "triple_layer_composition"],
+    visualCues: [
+      catalogCue("sun", "semantic-anchor"),
+      textCue("1", "structural-anchor"),
+      textCue("0", "structural-anchor"),
+      textCue("0", "structural-anchor"),
+      textCue("0", "structural-anchor"),
+      textCue("WORDS", "structural-anchor"),
+    ],
+    notes:
+      "Make a single picture stand for a quantity on the other side of a visible equality. Group the digits as a number.",
+  },
+  {
+    answer: "the beginning of the end",
+    category: "sequence",
+    difficultyHint: 8,
+    techniqueAffinity: ["recursive_visual_pun", "rare_but_fair_idiom"],
+    visualCues: [
+      textCue("START", "structural-anchor"),
+      textCue("E", "structural-anchor"),
+      textCue("N", "structural-anchor"),
+      textCue("D", "structural-anchor"),
+      textCue("FINISH", "structural-anchor"),
+    ],
+    notes:
+      "Mark only the first character of a final word in a sequence. Make its location, not a synonym, do the work.",
+  },
+  {
+    answer: "every second counts",
+    category: "time",
+    difficultyHint: 8,
+    techniqueAffinity: ["recursive_visual_pun", "triple_layer_composition"],
+    visualCues: [
+      textCue("TICK", "structural-anchor"),
+      textCue("1", "structural-anchor"),
+      textCue("TICK", "structural-anchor"),
+      textCue("2", "structural-anchor"),
+      textCue("TICK", "structural-anchor"),
+      textCue("3", "structural-anchor"),
+    ],
+    notes:
+      "A clock rhythm singles out every second position. Only those positions should form the count.",
+  },
+  {
+    answer: "third time lucky",
+    category: "time",
+    difficultyHint: 8,
+    techniqueAffinity: ["cultural_common_knowledge_plus_twist", "rare_but_fair_idiom"],
+    visualCues: [
+      catalogCue("clock", "semantic-anchor"),
+      catalogCue("clock", "semantic-anchor"),
+      catalogCue("clock", "semantic-anchor"),
+      textCue("NO", "structural-anchor"),
+      textCue("NO", "structural-anchor"),
+      textCue("YES", "structural-anchor"),
+    ],
+    notes:
+      "Align each timepiece with one outcome so only the third changes. Use the repeated icons to disambiguate time.",
+  },
+  {
+    answer: "one thing after another",
+    category: "sequence",
+    difficultyHint: 8,
+    techniqueAffinity: ["recursive_visual_pun", "rare_but_fair_idiom"],
+    visualCues: [
+      textCue("ANOTHER", "structural-anchor"),
+      textCue("THING", "structural-anchor"),
+      textCue("ANOTHER", "structural-anchor"),
+      textCue("THING", "structural-anchor"),
+      textCue("1", "structural-anchor"),
+    ],
+    notes:
+      "Repeat a pair, then isolate the single word that consistently follows the other. Avoid a plain row of the answer.",
+  },
+  {
+    answer: "a race against time",
+    category: "movement",
+    difficultyHint: 8,
+    techniqueAffinity: ["triple_layer_composition", "cultural_common_knowledge_plus_twist"],
+    visualCues: [
+      textCue("START", "structural-anchor"),
+      textCue("RACE", "structural-anchor"),
+      catalogCue("clock", "semantic-anchor"),
+      textCue("ECAR", "structural-anchor"),
+      textCue("FINISH", "structural-anchor"),
+    ],
+    notes:
+      "Use opposing reading directions and the clock as the opposing runner. Remove any decoration unrelated to the race.",
+  },
+  {
+    answer: "six feet under",
+    category: "numbers",
+    difficultyHint: 8,
+    techniqueAffinity: ["rare_but_fair_idiom", "triple_layer_composition"],
+    visualCues: [
+      textCue("GROUND", "structural-anchor"),
+      textCue("FT", "structural-anchor"),
+      textCue("FT", "structural-anchor"),
+      textCue("FT", "structural-anchor"),
+      textCue("FT", "structural-anchor"),
+      textCue("FT", "structural-anchor"),
+      textCue("FT", "structural-anchor"),
+    ],
+    notes:
+      "Arrange six identical units below a ground reference; counting the units and locating them both matter.",
+  },
+  {
+    answer: "a change of heart",
+    category: "transformation",
+    difficultyHint: 7,
+    techniqueAffinity: ["false_lead_visual", "idiom_as_picture"],
+    visualCues: [
+      textCue("H", "structural-anchor"),
+      textCue("EAR", "structural-anchor"),
+      textCue("T", "structural-anchor"),
+      catalogCue("heart", "semantic-anchor"),
+    ],
+    notes:
+      "Contrast a word with its changed center. The picture confirms which word, while the center explains the action.",
+  },
+  {
+    answer: "in two minds",
+    category: "position",
+    difficultyHint: 7,
+    techniqueAffinity: ["spatial_preposition_play", "multi_layer_phonetic"],
+    visualCues: [
+      textCue("M", "structural-anchor"),
+      textCue("IN", "structural-anchor"),
+      textCue("D", "structural-anchor"),
+      textCue("MIND", "structural-anchor"),
+    ],
+    notes:
+      "Use the letters IN inside one of two minds. Location and number must both be necessary.",
+  },
+  {
+    answer: "keep an eye on it",
+    category: "position",
+    difficultyHint: 7,
+    techniqueAffinity: ["spatial_preposition_play", "multi_layer_phonetic"],
+    visualCues: [
+      catalogCue("eye", "semantic-anchor"),
+      textCue("IT", "structural-anchor"),
+      textCue("KEEP", "structural-anchor"),
+      textCue("1", "structural-anchor"),
+    ],
+    notes:
+      "Put a single eye above its short object. Use an explicit retention cue, not an invisible instruction.",
+  },
+  {
+    answer: "big fish in a small pond",
+    category: "scale",
+    difficultyHint: 7,
+    techniqueAffinity: ["size_or_case_semantics", "idiom_as_picture"],
+    visualCues: [
+      catalogCue("fish", "semantic-anchor"),
+      textCue("P", "structural-anchor"),
+      textCue("O", "structural-anchor"),
+      textCue("ND", "structural-anchor"),
+    ],
+    notes:
+      "Make the fish disproportionately large within tiny separated pond fragments, with no text overprint.",
+  },
+  {
+    answer: "the small hours",
+    category: "time",
+    difficultyHint: 7,
+    techniqueAffinity: ["size_or_case_semantics", "false_lead_visual"],
+    visualCues: [
+      textCue("1 AM", "structural-anchor"),
+      textCue("2 AM", "structural-anchor"),
+      textCue("3 AM", "structural-anchor"),
+      textCue("NOON", "structural-anchor"),
+    ],
+    notes:
+      "Contrast the tiny early morning times with a normal-sized daytime reference. Avoid a generic clock puzzle.",
+  },
+  {
+    answer: "a tall order",
+    category: "scale",
+    difficultyHint: 7,
+    techniqueAffinity: ["size_or_case_semantics", "idiom_as_picture"],
+    visualCues: [
+      textCue("O", "structural-anchor"),
+      textCue("R", "structural-anchor"),
+      textCue("D", "structural-anchor"),
+      textCue("E", "structural-anchor"),
+      textCue("R", "structural-anchor"),
+    ],
+    notes:
+      "Build an unusually tall vertical reading. Use the contrast with a neighboring ordinary order as a visible check.",
+  },
+  {
+    answer: "under your nose",
+    category: "position",
+    difficultyHint: 7,
+    techniqueAffinity: ["spatial_preposition_play", "false_lead_visual"],
+    visualCues: [
+      textCue("YOUR", "structural-anchor"),
+      textCue("NOSE", "structural-anchor"),
+      textCue("H", "structural-anchor"),
+      textCue("ERE", "structural-anchor"),
+    ],
+    notes:
+      "A short deictic word is split just beneath the second word. The player should find what was in plain sight.",
+  },
+  {
+    answer: "a penny for your thoughts",
+    category: "phonetic",
+    difficultyHint: 7,
+    techniqueAffinity: ["multi_layer_phonetic", "idiom_as_picture"],
+    visualCues: [
+      textCue("1p", "phonetic-anchor"),
+      textCue("4", "phonetic-anchor"),
+      textCue("UR", "phonetic-anchor"),
+      textCue("IDEA", "semantic-anchor"),
+      textCue("IDEA", "semantic-anchor"),
+    ],
+    notes:
+      "The amount is a coin, the next digit is a sound and the repeated ideas describe what is being bought.",
+  },
+  {
+    answer: "too good to be true",
+    category: "phonetic",
+    difficultyHint: 7,
+    techniqueAffinity: ["multi_layer_phonetic", "false_lead_visual"],
+    visualCues: [
+      textCue("2", "phonetic-anchor"),
+      textCue("GOOD", "phonetic-anchor"),
+      textCue("2", "phonetic-anchor"),
+      textCue("B", "phonetic-anchor"),
+      textCue("TRUE", "phonetic-anchor"),
+    ],
+    notes:
+      "Have the repeated digit serve two different grammatical roles. A letter name supplies the missing verb.",
+  },
+  {
+    answer: "a drop in the ocean",
+    category: "scale",
+    difficultyHint: 7,
+    techniqueAffinity: ["size_or_case_semantics", "spatial_preposition_play"],
+    visualCues: [
+      textCue("SEA", "structural-anchor"),
+      textCue("SEA", "structural-anchor"),
+      textCue("DROP", "structural-anchor"),
+      textCue("SEA", "structural-anchor"),
+      textCue("SEA", "structural-anchor"),
+    ],
+    notes:
+      "Use one tiny outlier inside the repeated sea field. Avoid drawing text on top of other text.",
+  },
+  {
+    answer: "a cut above the rest",
+    category: "position",
+    difficultyHint: 7,
+    techniqueAffinity: ["spatial_preposition_play", "idiom_as_picture"],
+    visualCues: [
+      textCue("C", "structural-anchor"),
+      textCue("UT", "structural-anchor"),
+      textCue("REST", "structural-anchor"),
+      textCue("REST", "structural-anchor"),
+    ],
+    notes:
+      "The separable upper word is itself cut. Its location relative to the remaining group completes the reading.",
+  },
+  {
+    answer: "a light at the end of the tunnel",
+    category: "perspective",
+    difficultyHint: 8,
+    techniqueAffinity: ["rare_but_fair_idiom", "cultural_common_knowledge_plus_twist"],
+    visualCues: [
+      textCue("T", "structural-anchor"),
+      textCue("U", "structural-anchor"),
+      textCue("N", "structural-anchor"),
+      textCue("N", "structural-anchor"),
+      textCue("E", "structural-anchor"),
+      textCue("L", "structural-anchor"),
+      catalogCue("lightbulb", "semantic-anchor"),
+    ],
+    notes:
+      "Use diminishing letters to suggest depth. The one light must occupy the far end, not just sit next to the word.",
+  },
 ] as const;
 
 const phraseBankCuePlanIssues = PHRASE_BANK.flatMap((entry) =>
@@ -920,6 +1373,7 @@ export function samplePhraseBank(input: {
   targetDifficulty: number;
   preferredTechniques: string[];
   bannedAnswerKeys: Set<string>;
+  recentCategories?: readonly { id: string; count: number }[];
   theme?: string;
   category?: string;
   limit?: number;
@@ -929,11 +1383,13 @@ export function samplePhraseBank(input: {
   requireVisualCuePlan?: boolean;
 }): PhraseBankEntry[] {
   const limit = input.limit ?? 8;
+  if (!Number.isSafeInteger(limit) || limit <= 0) return [];
   const bandMin = Math.max(3, input.targetDifficulty - 2);
   const bandMax = Math.min(10, input.targetDifficulty + 2);
   const tech = new Set(input.preferredTechniques);
   const theme = input.theme?.toLowerCase();
   const category = input.category?.toLowerCase();
+  const recent = new Map(input.recentCategories?.map(({ id, count }) => [id.toLowerCase(), count]));
 
   const scored = PHRASE_BANK.flatMap((entry) => {
     if (input.bannedAnswerKeys.has(normalize(entry.answer))) {
@@ -950,10 +1406,13 @@ export function samplePhraseBank(input: {
     else score -= Math.abs(entry.difficultyHint - input.targetDifficulty);
 
     const affinityHits = entry.techniqueAffinity.filter((t) => tech.has(t)).length;
+    if (tech.size && !affinityHits) return [];
     score += affinityHits * 3;
-
-    if (category && entry.category === category) score += 2;
-    if (theme && (entry.answer.includes(theme) || entry.notes?.includes(theme))) score += 2;
+    score -= Math.abs(entry.difficultyHint - input.targetDifficulty) * 2;
+    if (category && entry.category === category) score += 6;
+    else score -= Math.min(4, recent.get(entry.category) ?? 0);
+    if (theme && (entry.answer.includes(theme) || entry.notes?.toLowerCase().includes(theme)))
+      score += 6;
 
     // Prefer fresher answers — overused tropes are anti-inspiration
     if (entry.overused) score -= 5;
@@ -968,26 +1427,47 @@ export function samplePhraseBank(input: {
   // prompt budget on the highest-scoring nearby answers.
   const selected: PhraseBankEntry[] = [];
   const selectedKeys = new Set<string>();
-  for (const technique of input.preferredTechniques) {
-    const match = scored.find(
-      (candidate) =>
-        candidate.entry.techniqueAffinity.includes(technique as TechniqueId) &&
-        !selectedKeys.has(normalize(candidate.entry.answer))
-    );
-    if (!match) continue;
-    selected.push(match.entry);
-    selectedKeys.add(normalize(match.entry.answer));
+  const categories = new Map<string, number>();
+  const seenClues = new Set<string>();
+  const pool = scored.map(({ entry, score }) => ({
+    entry,
+    score,
+    key: normalize(entry.answer),
+    clues: (entry.visualCues ?? []).flatMap((cue) =>
+      cue.kind === "operator" ? [] : [cue.kind === "catalog" ? cue.concept : normalize(cue.content)]
+    ),
+  }));
+  function pick(technique?: string): boolean {
+    let best: (typeof pool)[number] | undefined;
+    let highest = -Infinity;
+    for (const candidate of pool) {
+      const { entry, key, clues } = candidate;
+      if (
+        selectedKeys.has(key) ||
+        (technique && !entry.techniqueAffinity.includes(technique as TechniqueId))
+      )
+        continue;
+      const repeated = clues.filter((clue) => seenClues.has(clue)).length;
+      const value =
+        candidate.score - repeated * 3 - (category ? 0 : (categories.get(entry.category) ?? 0) * 3);
+      if (value > highest) {
+        highest = value;
+        best = candidate;
+      }
+    }
+    if (!best) return false;
+    selected.push(best.entry);
+    selectedKeys.add(best.key);
+    categories.set(best.entry.category, (categories.get(best.entry.category) ?? 0) + 1);
+    for (const clue of best.clues) seenClues.add(clue);
+    return true;
+  }
+  for (const technique of tech) {
+    pick(technique);
     if (selected.length >= limit) break;
   }
-
-  if (selected.length < limit) {
-    for (const candidate of scored) {
-      const key = normalize(candidate.entry.answer);
-      if (selectedKeys.has(key)) continue;
-      selected.push(candidate.entry);
-      selectedKeys.add(key);
-      if (selected.length >= limit) break;
-    }
+  while (selected.length < limit && pick()) {
+    // A repeated motif costs more on each pass, without banning scarce seeds.
   }
 
   return selected;

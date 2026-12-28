@@ -114,6 +114,7 @@ export type MechanismPlanContext = {
   revisionInstructions?: string[];
   previousVisual?: PuzzleVisual;
   answerResearch?: string;
+  seedDesignNote?: string;
 };
 
 /** Structural approval is deterministic; independent solvers still judge fairness/difficulty. */
@@ -211,6 +212,7 @@ export async function generateMechanismPlan(context: MechanismPlanContext): Prom
       fixedAnswer: context.answer,
       target: getDifficultyLevelForScore(context.targetDifficulty),
       seedCueInspiration: context.cues,
+      optionalDesignIdea: context.seedDesignNote,
       preferredTechniques: context.preferredTechniques,
       reviewedCatalogConcepts: listCuratedPictogramIds(),
       answerResearch: context.answerResearch,
