@@ -126,6 +126,10 @@ Tests exercise domain behavior without paid model calls or real notification del
 
 `wrangler.jsonc` names `rebuzzle-byronwade-com`, targets `2026-12-26`, enables Node compatibility, uses smart placement, and enables warning/error logs. Production builds suppress log/info/debug calls, automatic invocation logs are disabled, and observability redacts query strings. It contains no custom-domain routes or DNS mutations.
 
+Cloudflare builds every push in the repository root with `npm run build`. It then runs `npx wrangler deploy` for `main` and `npx wrangler preview` for other branches. The tracked `.wrangler/deploy/config.json` in that folder points Wrangler at the built Worker, `apps/web/dist/server/wrangler.json`. The result shows up on the commit as the check “Workers Builds”.
+
+To release by hand instead:
+
 1. Build and review `dist/client` and `dist/server`. The Cloudflare plugin writes deployment configuration and `.wrangler/deploy/config.json`.
 2. Provision secrets in the intended account/environment with their existing names. A short-lived Vercel OIDC token is unsuitable as a permanent Worker credential.
 3. Preview locally. After lead approval, publish to an isolated staging origin and verify against its intended database.

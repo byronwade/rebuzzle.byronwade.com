@@ -9,7 +9,7 @@
   },
   "scripts": {
     "dev": "turbo dev",
-    "build": "turbo build",
+    "build": "pnpm --filter @rebuzzle/web build",
     "lint": "turbo lint",
     "test": "turbo test",
     "typecheck": "turbo typecheck",

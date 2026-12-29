@@ -75,8 +75,11 @@ apps/ios/**/xcuserdata/
 !apps/ios/Release/**
 
 # Local Cloudflare runtime and private bindings
-.wrangler/
+**/.wrangler/*
 .dev.vars*
 !.dev.vars.example
 apps/web/worker-configuration.d.ts
 .output/
+
+# Cloudflare builds pushes in this folder. This file points Wrangler at the built web Worker.
+!/.wrangler/deploy/

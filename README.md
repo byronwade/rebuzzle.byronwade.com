@@ -72,7 +72,7 @@ Keep local secrets in ignored `.dev.vars` files and production credentials in Wo
 | `pnpm --filter @rebuzzle/web preview` | Preview the built Worker locally |
 | `pnpm --filter @rebuzzle/web test:e2e` | Run browser tests locally or against `PLAYWRIGHT_BASE_URL` |
 
-Root `dev`, `build`, `lint`, `test` and `typecheck` use Turbo across workspaces that expose those scripts. Prefer a scoped command when changing one application.
+Root `dev`, `lint`, `test` and `typecheck` use Turbo across workspaces that expose those scripts. Root `build` builds the web app only, because Cloudflare runs it for every push. Prefer a scoped command when changing one application.
 
 ## Release contract
 
@@ -82,7 +82,7 @@ Root `dev`, `build`, `lint`, `test` and `typecheck` use Turbo across workspaces 
 4. Verify database connectivity, secrets, scheduled jobs and providers in the intended staging environment.
 5. Let the lead approve publication and a separate DNS cutover. Keep the existing production site available until verification is complete.
 
-There is no automatic deploy step in `build`. The [web release guide](apps/web/README.md#cloudflare-workers-release) describes artifacts, secrets, schedules and rollback boundaries.
+`build` never deploys. Cloudflare's Git connection does: a push to `main` uploads the Worker, and a push to another branch creates a preview. Neither changes DNS. The [web release guide](apps/web/README.md#cloudflare-workers-release) describes artifacts, secrets, schedules and rollback boundaries.
 
 ## Contributing
 
