@@ -1,39 +1,20 @@
 import { db } from "@/db";
-import type { DailyProgress } from "@/db/models";
 import { getAuthenticatedUser } from "@/lib/auth-middleware";
-import {
-  type DailyProgressBackfillStatus,
-  getDailyProgressBackfillStatus,
-} from "@/lib/daily-progress-backfill-status";
-import { addCalendarDays, getLocalPuzzleDate, isValidIanaTimeZone } from "@/lib/game/daily-lock";
+import { addCalendarDays } from "@/lib/game/daily-lock";
 import { buildCacheControl } from "@/lib/http/cache-headers";
 import { HttpResponse } from "@/lib/http/response";
-import { resolveStableJourneyTimeZone } from "@/lib/journey-timezone";
-import { resolveRequestTimeZone } from "@/lib/timezone";
-
-export { getDailyProgressBackfillStatus };
-
-type JourneyEntry = {
-  puzzleDate: string;
-  puzzleId: string;
-  outcome: "solved" | "failed";
-  attempts: number;
-  hintCount: number | null;
-  completedAt: Date;
-  timeZone: string | null;
-  playMode?: "extended";
-};
+import type { JourneyEntry } from "@/lib/journey-history";
+import { loadProgression } from "@/lib/progression/load";
+import type { ProgressionSnapshot } from "@/lib/progression/types";
 
 const WEEKLY_TRAIL_GOAL_DAYS = 3;
 const WEEKLY_TRAIL_BONUS_XP = 50;
 
-const privateHeaders = { "Cache-Control": buildCacheControl({ private: true }) };
-
-function isPuzzleDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const date = new Date(`${value}T00:00:00.000Z`);
-  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
-}
+const respond = (body: unknown, status = 200) =>
+  HttpResponse.json(body, {
+    status,
+    headers: { "Cache-Control": buildCacheControl({ private: true }) },
+  });
 
 function weekBounds(asOfPuzzleDate: string): { start: string; end: string } {
   const [year, month, day] = asOfPuzzleDate.split("-").map(Number);
@@ -43,76 +24,16 @@ function weekBounds(asOfPuzzleDate: string): { start: string; end: string } {
   return { start, end: addCalendarDays(start, 6) };
 }
 
-function normalizeEntry(row: unknown): JourneyEntry | null {
-  if (!row || typeof row !== "object") return null;
-  const value = row as Partial<DailyProgress>;
-  const outcome = value.outcome;
-  if (outcome !== "solved" && outcome !== "failed") return null;
-  const playMode = value.playMode;
-  if (playMode !== undefined && playMode !== "extended") return null;
-  const validAttempts =
-    playMode === "extended"
-      ? Number.isInteger(value.attempts) && value.attempts! >= 1
-      : outcome === "solved"
-        ? Number.isInteger(value.attempts) && value.attempts! >= 1 && value.attempts! <= 3
-        : value.attempts === 3;
-  if (
-    !isPuzzleDate(value.puzzleDate) ||
-    typeof value.puzzleId !== "string" ||
-    value.puzzleId.length === 0 ||
-    !validAttempts ||
-    !(value.completedAt instanceof Date) ||
-    !Number.isFinite(value.completedAt.getTime())
-  ) {
-    return null;
-  }
-
-  const hintCount =
-    Number.isInteger(value.hintCount) && value.hintCount! >= 0 ? value.hintCount! : null;
-  const timeZone = isValidIanaTimeZone(value.timeZone ?? "") ? value.timeZone! : null;
-  return {
-    puzzleDate: value.puzzleDate,
-    puzzleId: value.puzzleId,
-    outcome,
-    attempts: value.attempts!,
-    hintCount,
-    completedAt: value.completedAt,
-    timeZone,
-    ...(playMode === "extended" ? { playMode } : {}),
-  };
-}
-
-function summarize(entries: JourneyEntry[], weekStart: string, asOf: string) {
+/** Builds before the medal system show only this, so its shape can't change. */
+function summarize(
+  entries: readonly JourneyEntry[],
+  completedThisWeek: number,
+  { total, level, intoLevel }: ProgressionSnapshot["xp"]
+) {
   const finishes = entries.length;
   const solves = entries.filter((entry) => entry.outcome === "solved");
   const firstGuessSolves = solves.filter((entry) => entry.attempts === 1).length;
   const unassistedSolves = solves.filter((entry) => entry.hintCount === 0).length;
-  const earnedWeeklyTrailBonuses = new Set<string>();
-  const completedDatesByWeek = new Map<string, Set<string>>();
-  for (const entry of entries) {
-    const start = weekBounds(entry.puzzleDate).start;
-    const dates = completedDatesByWeek.get(start) ?? new Set<string>();
-    dates.add(entry.puzzleDate);
-    completedDatesByWeek.set(start, dates);
-  }
-  for (const [start, dates] of completedDatesByWeek) {
-    if (dates.size >= WEEKLY_TRAIL_GOAL_DAYS) earnedWeeklyTrailBonuses.add(start);
-  }
-  const totalXP =
-    entries.reduce((total, entry) => {
-      const solved = entry.outcome === "solved";
-      return (
-        total +
-        25 +
-        (solved ? 75 : 0) +
-        (solved && entry.attempts === 1 ? 25 : 0) +
-        (solved && entry.hintCount === 0 ? 25 : 0)
-      );
-    }, 0) +
-    earnedWeeklyTrailBonuses.size * WEEKLY_TRAIL_BONUS_XP;
-  const completedThisWeek = entries.filter(
-    (entry) => entry.puzzleDate >= weekStart && entry.puzzleDate <= asOf
-  ).length;
   const badges: string[] = [];
   if (finishes >= 1) badges.push("first-finish");
   if (firstGuessSolves >= 1) badges.push("first-guess-solve");
@@ -120,9 +41,9 @@ function summarize(entries: JourneyEntry[], weekStart: string, asOf: string) {
   if (finishes >= 7) badges.push("seven-finishes");
 
   return {
-    totalXP,
-    level: Math.floor(totalXP / 300) + 1,
-    xpIntoLevel: totalXP % 300,
+    totalXP: total,
+    level,
+    xpIntoLevel: intoLevel,
     finishes,
     solves: solves.length,
     firstGuessSolves,
@@ -132,138 +53,58 @@ function summarize(entries: JourneyEntry[], weekStart: string, asOf: string) {
   };
 }
 
-function toResponseEntry(entry: JourneyEntry) {
-  return { ...entry, completedAt: entry.completedAt.toISOString() };
-}
-
 export async function GET(request: Request) {
   try {
     const auth = await getAuthenticatedUser(request);
-    if (!auth)
-      return HttpResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401, headers: privateHeaders }
-      );
+    const user = auth && (await db.userOps.findById(auth.userId));
+    if (!user) return respond({ success: false, error: "Unauthorized" }, 401);
 
-    const user = await db.userOps.findById(auth.userId);
-    if (!user)
-      return HttpResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401, headers: privateHeaders }
-      );
-
-    const requestTimeZone = await resolveRequestTimeZone();
-    const timeZone = await resolveStableJourneyTimeZone(user.id, requestTimeZone);
-    const asOfPuzzleDate = getLocalPuzzleDate(new Date(), timeZone);
+    const { asOfPuzzleDate, entries, progression } = await loadProgression(user.id);
     const { start: currentWeekStart, end: currentWeekEnd } = weekBounds(asOfPuzzleDate);
+    const completedThisWeek = entries.filter(
+      ({ puzzleDate }) => puzzleDate >= currentWeekStart
+    ).length;
 
-    // Heal response-loss failures from the server-persisted final attempt, even
-    // when the player returns after the next local daily reset.
-    let reconciliationRequested = false;
-    let reconciliationFailed = false;
-    const requestReconciliation = async () => {
-      try {
-        await db.dailyProgressBackfillOps.requestReconciliation(user.id);
-        reconciliationRequested = true;
-      } catch (error) {
-        reconciliationFailed = true;
-        console.error("Failed to request Journey reconciliation:", error);
-      }
-    };
-
-    const recentFinalAttempts = await db.puzzleAttemptOps.findRecentFinalDailyAttempts(user.id, 42);
-    for (const attempt of recentFinalAttempts) {
-      try {
-        await db.dailyProgressOps.materializeFromAttempt(attempt);
-      } catch (error) {
-        console.error("Failed to repair a Journey progress row:", error);
-        await requestReconciliation();
-      }
-    }
-
-    const [backfillState, finalAttemptCount, rows] = await Promise.all([
-      db.dailyProgressBackfillOps.findState(user.id),
-      db.puzzleAttemptOps.countMaterializableFinalOfficialDailyAttempts(user.id),
-      db.dailyProgressOps.listForUser(user.id),
-    ]);
-    const progressCount = (rows as unknown[]).filter((row) => normalizeEntry(row) !== null).length;
-    const reconciliationPending = backfillState
-      ? backfillState.reconciliationGeneration !== undefined
-        ? backfillState.reconciliationGeneration >
-          (backfillState.reconciliationProcessedGeneration ?? 0)
-        : Boolean(
-            backfillState.reconciliationRequestedAt &&
-              (!backfillState.reconciliationProcessedAt ||
-                backfillState.reconciliationRequestedAt > backfillState.reconciliationProcessedAt)
-          )
-      : false;
-    if (
-      backfillState?.status === "complete" &&
-      finalAttemptCount > progressCount &&
-      !reconciliationPending
-    ) {
-      await requestReconciliation();
-    }
-    const backfillStatus: DailyProgressBackfillStatus = reconciliationRequested
-      ? "in_progress"
-      : reconciliationFailed
-        ? "failed"
-        : getDailyProgressBackfillStatus(backfillState, finalAttemptCount, progressCount);
-
-    if (backfillStatus !== "complete") {
-      return HttpResponse.json(
-        {
-          asOfPuzzleDate,
-          currentWeekStart,
-          currentWeekEnd,
-          summary: null,
-          weeklyTrailReward: null,
-          recentEntries: [],
-          backfill: { status: backfillStatus },
-        },
-        { headers: privateHeaders }
-      );
-    }
-
-    const byPuzzleDate = new Map<string, JourneyEntry>();
-    for (const row of rows as unknown[]) {
-      const entry = normalizeEntry(row);
-      if (entry && entry.puzzleDate <= asOfPuzzleDate && !byPuzzleDate.has(entry.puzzleDate)) {
-        byPuzzleDate.set(entry.puzzleDate, entry);
-      }
-    }
-    const allEntries = [...byPuzzleDate.values()].sort((a, b) =>
-      b.puzzleDate.localeCompare(a.puzzleDate)
-    );
-    const currentWeekEntries = allEntries.filter((entry) => entry.puzzleDate >= currentWeekStart);
-    const priorEntries = allEntries
-      .filter((entry) => entry.puzzleDate < currentWeekStart)
-      .slice(0, 35);
-    const recentEntries = [...currentWeekEntries, ...priorEntries].sort((a, b) =>
-      b.puzzleDate.localeCompare(a.puzzleDate)
-    );
-
-    return HttpResponse.json(
-      {
-        asOfPuzzleDate,
-        currentWeekStart,
-        currentWeekEnd,
-        summary: summarize(allEntries, currentWeekStart, asOfPuzzleDate),
-        weeklyTrailReward: {
-          weekStart: currentWeekStart,
-          bonusXP: WEEKLY_TRAIL_BONUS_XP,
-          earned: currentWeekEntries.length >= WEEKLY_TRAIL_GOAL_DAYS,
-        },
-        recentEntries: recentEntries.map(toResponseEntry),
-        backfill: { status: "complete" },
+    return respond({
+      asOfPuzzleDate,
+      currentWeekStart,
+      currentWeekEnd,
+      summary: summarize(entries, completedThisWeek, progression.xp),
+      weeklyTrailReward: {
+        weekStart: currentWeekStart,
+        bonusXP: WEEKLY_TRAIL_BONUS_XP,
+        earned: completedThisWeek >= WEEKLY_TRAIL_GOAL_DAYS,
       },
-      { headers: privateHeaders }
-    );
+      recentEntries: entries.slice(0, completedThisWeek + 35),
+      backfill: { status: "complete" },
+      progression,
+    });
   } catch (error) {
     console.error("Failed to fetch Journey progress:", error);
-    return HttpResponse.json(
-      { success: false, error: "Failed to fetch Journey progress" },
-      { status: 500, headers: privateHeaders }
+    return respond({ success: false, error: "Failed to fetch Journey progress" }, 500);
+  }
+}
+
+/** Records how far a player has been shown, so no reward is ever announced twice. */
+export async function PATCH(request: Request) {
+  try {
+    const auth = await getAuthenticatedUser(request);
+    if (!auth) return respond({ success: false, error: "Unauthorized" }, 401);
+
+    const body: { seenThrough?: unknown } | null = await request.json().catch(() => null);
+    const seenThrough =
+      typeof body?.seenThrough === "string" ? Date.parse(body.seenThrough) : Number.NaN;
+    if (Number.isNaN(seenThrough)) {
+      return respond({ success: false, error: "seenThrough must be a date" }, 400);
+    }
+
+    await db.userStatsOps.markProgressSeen(
+      auth.userId,
+      new Date(Math.min(seenThrough, Date.now()))
     );
+    return respond({ success: true });
+  } catch (error) {
+    console.error("Failed to record seen progress:", error);
+    return respond({ success: false, error: "Failed to record seen progress" }, 500);
   }
 }
