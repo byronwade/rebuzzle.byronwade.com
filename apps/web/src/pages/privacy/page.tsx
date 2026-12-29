@@ -2,7 +2,7 @@ import { AppLink as Link } from "@/components/AppLink";
 import { LegalLayout } from "@/components/legal/LegalLayout";
 
 /** Static legal copy — no request-time Date/connection (keeps the page prerenderable). */
-const LAST_UPDATED = "October 28, 2026";
+const LAST_UPDATED = "December 29, 2026";
 
 const SECTIONS = [
   { id: "introduction", title: "Introduction" },
@@ -58,7 +58,7 @@ export default function PrivacyPolicyPage() {
               <li>Leaderboard rankings</li>
               <li>Submitted guesses, puzzle identifiers, and answer-checking results</li>
               <li>Hint counts, attempt counts, play duration, and gameplay timestamps</li>
-              <li>Achievement progress, game session data, and Journey XP, levels, and badges</li>
+              <li>Game session data, and Journey XP, levels, and medals</li>
             </ul>
           </div>
           <div>
@@ -152,7 +152,6 @@ export default function PrivacyPolicyPage() {
             <li>Daily puzzle notifications</li>
             <li>Blog post updates</li>
             <li>Account-related communications, such as password resets</li>
-            <li>Achievement notifications for registered players</li>
           </ul>
           <p>
             <strong>Subscription controls:</strong> Creating an account on the website enables email
@@ -168,9 +167,15 @@ export default function PrivacyPolicyPage() {
             </li>
           </ul>
           <p>
-            These subscription controls are separate from account-related and achievement emails.
-            The iOS app’s daily reminder is a local device notification; you can manage it in the
-            app’s reminder settings or your device’s notification settings.
+            These subscription controls are separate from account-related emails. The iOS app’s
+            daily reminder is a local device notification; you can manage it in the app’s reminder
+            settings or your device’s notification settings.
+          </p>
+          <p>
+            <strong>Browser reminders:</strong> If you turn on a daily reminder in a web browser, we
+            store the delivery address and keys your browser creates, the hour you chose, and your
+            timezone with your account. Your browser’s push service delivers the reminder. Turning
+            the reminder off deletes this record.
           </p>
         </div>
       </section>
@@ -183,8 +188,7 @@ export default function PrivacyPolicyPage() {
             <h3>Resend</h3>
             <p>
               We use Resend to send transactional and notification emails. It processes recipient
-              email addresses and email content. Achievement emails can include your username,
-              achievement details, and progress.
+              email addresses and email content.
             </p>
           </div>
           <div>

@@ -1,147 +1,61 @@
-import type { User, UserStats } from "@/db/models";
+import type { UserStats } from "@/db/models";
 import { getCollection } from "@/db/mongodb";
 import { authorizeCron } from "@/lib/cron/auth";
 import { getAppUrl } from "@/lib/env";
 import { resolveCurrentStreak } from "@/lib/game/retention-stats";
 import { HttpResponse } from "@/lib/http/response";
+import { deliverEmails, logDeliveryFailure } from "@/lib/notifications/deliver";
 import { sendStreakAtRiskEmail } from "@/lib/notifications/email-service";
+import { getActiveEmailRecipients } from "@/lib/notifications/subscribers";
 
-const PRIVATE_NO_STORE = { "Cache-Control": "private, no-store" } as const;
-/**
- * Evening streak-at-risk emails (loss aversion).
- * Vercel cron uses GET — export both methods.
- */
-const MIN_STREAK_FOR_NOTIFICATION = 3;
+const headers = { "Cache-Control": "private, no-store" };
+const MIN_STREAK = 3;
+const DAY_MS = 86_400_000;
 
-async function handleStreakReminder() {
-  console.log("[Streak Reminder] Starting streak at risk notification check...");
-
-  const baseUrl = getAppUrl();
-  const puzzleUrl = baseUrl;
-
-  const now = new Date();
-  const todayStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
-
-  const userStatsCollection = getCollection<UserStats>("userStats");
-  const usersCollection = getCollection<User>("users");
-  const emailSubscriptionsCollection = getCollection("emailSubscriptions");
-
-  const lapsedBefore = new Date(todayStart.getTime() - 30 * 24 * 60 * 60 * 1000);
-  const candidates = await userStatsCollection
-    .find({
-      streak: { $gte: MIN_STREAK_FOR_NOTIFICATION },
-      lastPlayDate: { $lt: todayStart, $gte: lapsedBefore },
-    })
-    .toArray();
-  // Skip streaks that already broke on missed days: "at risk" means still alive.
-  const usersAtRisk = candidates.filter(
-    (stats) => resolveCurrentStreak(stats, now) >= MIN_STREAK_FOR_NOTIFICATION
-  );
-
-  console.log(`[Streak Reminder] Found ${usersAtRisk.length} users with streaks at risk`);
-
-  if (usersAtRisk.length === 0) {
-    return HttpResponse.json(
-      {
-        success: true,
-        message: "No users with at-risk streaks",
-        results: { sent: 0, skipped: 0, failed: 0 },
-      },
-      { headers: PRIVATE_NO_STORE }
-    );
-  }
-
-  const userIds = usersAtRisk.map((s) => s.userId);
-  const users = await usersCollection.find({ id: { $in: userIds } }).toArray();
-  const userMap = new Map(users.map((u) => [u.id, u]));
-
-  const subscriptions = await emailSubscriptionsCollection
-    .find({
-      userId: { $in: userIds },
-      enabled: true,
-      $or: [
-        { lastStreakReminderAt: { $lt: todayStart } },
-        { lastStreakReminderAt: { $exists: false } },
-      ],
-    })
-    .toArray();
-
-  const subscriptionMap = new Map(subscriptions.map((s) => [s.userId, s]));
-
-  const results = {
-    sent: 0,
-    skipped: 0,
-    failed: 0,
-    failures: [] as string[],
-  };
-
-  const BATCH_SIZE = 10;
-  const BATCH_DELAY_MS = 1000;
-
-  for (let i = 0; i < usersAtRisk.length; i += BATCH_SIZE) {
-    const batch = usersAtRisk.slice(i, i + BATCH_SIZE);
-
-    const batchPromises = batch.map(async (stats) => {
-      const user = userMap.get(stats.userId);
-      const subscription = subscriptionMap.get(stats.userId);
-
-      if (!user || !subscription) {
-        results.skipped++;
-        return;
-      }
-
-      if (user.isGuest) {
-        results.skipped++;
-        return;
-      }
-
-      try {
-        const unsubscribeUrl = `${baseUrl}/unsubscribe?email=${encodeURIComponent(user.email)}`;
-        const result = await sendStreakAtRiskEmail(user.email, {
-          username: user.username,
-          currentStreak: stats.streak,
-          puzzleUrl,
-          unsubscribeUrl,
-        });
-
-        if (result.success) {
-          results.sent++;
-          await emailSubscriptionsCollection.updateOne(
-            { id: subscription.id },
-            { $set: { lastStreakReminderAt: new Date() } }
-          );
-        } else {
-          results.failed++;
-          results.failures.push(`${user.email}: ${result.error}`);
-        }
-      } catch (error) {
-        results.failed++;
-        const failureText = error instanceof Error ? error.message : "Unknown error";
-        results.failures.push(`${user.email}: ${failureText}`);
-      }
-    });
-
-    await Promise.all(batchPromises);
-
-    if (i + BATCH_SIZE < usersAtRisk.length) {
-      await new Promise((resolve) => setTimeout(resolve, BATCH_DELAY_MS));
+/** Live streaks of at least three days with no play yet today, by player. */
+async function streaksWaiting(ids: string[], now: Date): Promise<Map<string, number>> {
+  const today = new Date(now.toISOString().slice(0, 10));
+  const lapsedBefore = new Date(today.getTime() - 30 * DAY_MS);
+  const waiting = new Map<string, number>();
+  for (let i = 0; i < ids.length; i += 500) {
+    const candidates = await getCollection<UserStats>("userStats")
+      .find({
+        userId: { $in: ids.slice(i, i + 500) },
+        streak: { $gte: MIN_STREAK },
+        lastPlayDate: { $lt: today, $gte: lapsedBefore },
+      })
+      .toArray();
+    for (const stats of candidates) {
+      // A streak that already ended on missed days is not waiting for anyone.
+      const streak = resolveCurrentStreak(stats, now);
+      if (streak >= MIN_STREAK) waiting.set(stats.userId, streak);
     }
   }
+  return waiting;
+}
 
-  console.log("[Streak Reminder] Notification send completed:", results);
+/** Evening email for players who chose the streak reminder. */
+async function sendStreakReminders(now: Date) {
+  const chosen = await getActiveEmailRecipients("streak");
+  const ids = Array.from(new Set(chosen.flatMap(({ userId }) => (userId ? [userId] : []))));
+  const waiting = await streaksWaiting(ids, now);
+  const recipients = chosen.filter(({ userId }) => userId && waiting.has(userId));
+
+  const puzzleUrl = new URL("/", getAppUrl()).href;
+  const results = await deliverEmails(recipients, {
+    choice: "streak",
+    now,
+    send: ({ email, username, userId }) =>
+      sendStreakAtRiskEmail(email, {
+        username,
+        currentStreak: waiting.get(userId ?? "") ?? MIN_STREAK,
+        puzzleUrl,
+      }),
+  });
 
   return HttpResponse.json(
-    {
-      success: true,
-      message: "Streak reminder notifications sent",
-      results: {
-        sent: results.sent,
-        skipped: results.skipped,
-        failed: results.failed,
-        usersAtRisk: usersAtRisk.length,
-      },
-    },
-    { headers: PRIVATE_NO_STORE }
+    { success: true, results: { ...results, usersAtRisk: recipients.length } },
+    { headers }
   );
 }
 
@@ -149,16 +63,12 @@ export async function GET(request: Request) {
   const auth = authorizeCron(request);
   if (!auth.ok) return auth.response;
   try {
-    return await handleStreakReminder();
+    return await sendStreakReminders(new Date());
   } catch (error) {
-    console.error("[Streak Reminder] Error in streak reminder cron:", error);
+    logDeliveryFailure("streak reminder", error);
     return HttpResponse.json(
-      {
-        success: false,
-        error: "Failed to send streak reminders",
-        details: error instanceof Error ? error.message : "Unknown error",
-      },
-      { status: 500, headers: PRIVATE_NO_STORE }
+      { success: false, error: "Streak reminder delivery unavailable." },
+      { status: 503, headers }
     );
   }
 }

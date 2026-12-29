@@ -16,29 +16,29 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { useEmailNotifications } from "@/hooks/useEmailNotifications";
+import { isEmailAddress, useEmailNotifications } from "@/hooks/useEmailNotifications";
 import { useInAppNotifications } from "@/hooks/useInAppNotifications";
-import {
-  dailyReminderDialogBlurb,
-  dailyReminderEnabledBlurb,
-  PUZZLE_EMAIL_REMINDER_SHORT,
-} from "@/lib/game/reminder-copy";
+import { dailyReminderDialogBlurb, newPuzzleBlurb } from "@/lib/game/reminder-copy";
 import { useIsClient } from "@/lib/hooks/use-is-client";
+import { emailChoices, emailSendTime } from "@/lib/notifications/email-preference";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
 
 export function NotificationBadge() {
-  const { isAuthenticated, user } = useAuth();
+  const { isAuthenticated } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const mounted = useIsClient();
   const [showEmailDialog, setShowEmailDialog] = useState(false);
   const [guestEmail, setGuestEmail] = useState("");
   const [emailError, setEmailError] = useState<string | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const {
     enabled: notificationsEnabled,
+    email: subscribedEmail,
+    preference,
+    accountEmail,
     isLoading: emailLoading,
+    error: saveError,
     subscribe,
     unsubscribe,
   } = useEmailNotifications();
@@ -55,64 +55,26 @@ export function NotificationBadge() {
     }
   }, [isOpen, isAuthenticated, refreshInbox]);
 
-  const validateEmail = (emailValue: string): boolean => {
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    return emailRegex.test(emailValue);
+  const handleEnableClick = () => {
+    if (emailLoading) return;
+    if (accountEmail) void subscribe(accountEmail);
+    else setShowEmailDialog(true);
   };
 
-  const handleEnableClick = async () => {
-    if (isSubmitting || emailLoading) return;
-
-    if (isAuthenticated && user?.email) {
-      setIsSubmitting(true);
-      try {
-        await subscribe(user.email);
-      } catch {
-        // Error handled in hook
-      }
-      setIsSubmitting(false);
-    } else {
-      setShowEmailDialog(true);
-    }
-  };
-
-  const handleDisableClick = async () => {
-    if (isSubmitting || emailLoading) return;
-
-    setIsSubmitting(true);
-    try {
-      await unsubscribe();
-    } catch (_err) {
-      // Error handled in hook
-    }
-    setIsSubmitting(false);
+  const closeEmailDialog = () => {
+    setShowEmailDialog(false);
+    setGuestEmail("");
+    setEmailError(null);
   };
 
   const handleEmailSubmit = async () => {
+    if (emailLoading) return;
+    if (!isEmailAddress(guestEmail)) {
+      setEmailError("Enter an email address, like you@example.com.");
+      return;
+    }
     setEmailError(null);
-
-    if (!guestEmail.trim()) {
-      setEmailError("Email address is required");
-      return;
-    }
-
-    if (!validateEmail(guestEmail.trim())) {
-      setEmailError("Please enter a valid email address");
-      return;
-    }
-
-    setIsSubmitting(true);
-    try {
-      await subscribe(guestEmail.trim());
-      setShowEmailDialog(false);
-      setGuestEmail("");
-      setEmailError(null);
-    } catch (err) {
-      if (err instanceof Error) {
-        setEmailError(err.message);
-      }
-    }
-    setIsSubmitting(false);
+    if (await subscribe(guestEmail.trim())) closeEmailDialog();
   };
 
   const getBellIcon = () => {
@@ -137,9 +99,9 @@ export function NotificationBadge() {
       return `${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`;
     }
     if (notificationsEnabled) {
-      return "Notifications · daily email on";
+      return "Notifications · email reminders on";
     }
-    return "Notifications · get daily email reminders";
+    return "Notifications · get email reminders";
   };
 
   if (!mounted) {
@@ -179,7 +141,7 @@ export function NotificationBadge() {
         <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1.5rem))] p-0">
           <div className="border-border border-b px-4 py-3">
             <h3 className="font-medium text-sm">Inbox</h3>
-            <p className="mt-0.5 text-muted-foreground text-xs">{dailyReminderEnabledBlurb()}</p>
+            <p className="mt-0.5 text-muted-foreground text-xs">{newPuzzleBlurb()}</p>
           </div>
 
           {isAuthenticated && (
@@ -220,31 +182,32 @@ export function NotificationBadge() {
                     <Check className="h-4 w-4 text-primary" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-sm">Email reminders on</p>
-                    <p className="text-muted-foreground text-xs">
-                      Around {PUZZLE_EMAIL_REMINDER_SHORT}
-                      {user?.email ? ` · ${user.email}` : ""}
+                    <p className="font-medium text-sm">
+                      Email on: {emailChoices[preference].title}
+                    </p>
+                    <p className="break-words text-muted-foreground text-xs">
+                      Around {emailSendTime(preference)}
+                      {subscribedEmail ? ` · ${subscribedEmail}` : ""}
                     </p>
                   </div>
                 </div>
                 <Button
                   className="w-full"
                   disabled={emailLoading}
-                  onClick={handleDisableClick}
+                  onClick={() => void unsubscribe()}
                   size="sm"
                   variant="outline"
                 >
                   {emailLoading ? (
-                    <>
-                      <Loader2 data-icon="inline-start" className="mr-2 h-4 w-4 animate-spin" />
-                      Disabling…
-                    </>
+                    <Loader2
+                      aria-hidden
+                      className="h-4 w-4 motion-safe:animate-spin"
+                      data-icon="inline-start"
+                    />
                   ) : (
-                    <>
-                      <Bell data-icon="inline-start" className="mr-2 h-4 w-4" />
-                      Disable email reminders
-                    </>
+                    <Bell aria-hidden className="h-4 w-4" data-icon="inline-start" />
                   )}
+                  Turn off email
                 </Button>
               </>
             ) : (
@@ -254,9 +217,9 @@ export function NotificationBadge() {
                     <Sparkles className="h-4 w-4 text-primary" />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-medium text-sm">Never miss a puzzle</p>
+                    <p className="font-medium text-sm">{emailChoices[preference].title} by email</p>
                     <p className="text-muted-foreground text-xs">
-                      Daily email around {PUZZLE_EMAIL_REMINDER_SHORT}
+                      Around {emailSendTime(preference)}. {emailChoices[preference].note}
                     </p>
                   </div>
                 </div>
@@ -267,16 +230,15 @@ export function NotificationBadge() {
                   size="sm"
                 >
                   {emailLoading ? (
-                    <>
-                      <Loader2 data-icon="inline-start" className="mr-2 h-4 w-4 animate-spin" />
-                      Enabling…
-                    </>
+                    <Loader2
+                      aria-hidden
+                      className="h-4 w-4 motion-safe:animate-spin"
+                      data-icon="inline-start"
+                    />
                   ) : (
-                    <>
-                      <Mail data-icon="inline-start" className="mr-2 h-4 w-4" />
-                      Enable daily reminders
-                    </>
+                    <Mail aria-hidden className="h-4 w-4" data-icon="inline-start" />
                   )}
+                  Email me
                 </Button>
                 {!isAuthenticated && (
                   <p className="mt-3 text-center text-muted-foreground text-xs">
@@ -292,85 +254,93 @@ export function NotificationBadge() {
                 )}
               </>
             )}
+            {saveError && !showEmailDialog ? (
+              <p className="mt-3 text-destructive text-xs" role="alert">
+                {saveError}
+              </p>
+            ) : null}
+            <Link
+              className="mt-2 flex min-h-11 items-center justify-center text-link text-xs underline-offset-2 hover:underline"
+              href="/settings#reminders"
+              onClick={() => setIsOpen(false)}
+            >
+              All reminder options
+            </Link>
           </div>
         </PopoverContent>
       </Popover>
 
-      {/* Email Dialog for guests */}
-      <Dialog onOpenChange={setShowEmailDialog} open={showEmailDialog}>
+      {/* Players without an account address type one here */}
+      <Dialog
+        onOpenChange={(open) => {
+          if (!open) closeEmailDialog();
+        }}
+        open={showEmailDialog}
+      >
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <Mail className="h-5 w-5" />
-              Enable Daily Reminders
-            </DialogTitle>
-            <DialogDescription>{dailyReminderDialogBlurb()}</DialogDescription>
+            <DialogTitle>{emailChoices[preference].title} by email</DialogTitle>
+            <DialogDescription>
+              {dailyReminderDialogBlurb(emailSendTime(preference))}
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="space-y-2">
-              <Label htmlFor="guest-email">Email Address</Label>
+          <form
+            className="space-y-4"
+            noValidate
+            onSubmit={(event) => {
+              event.preventDefault();
+              void handleEmailSubmit();
+            }}
+          >
+            <div className="space-y-2 py-2">
+              <Label htmlFor="guest-email">Email address</Label>
               <Input
+                aria-describedby={emailError || saveError ? "guest-email-error" : undefined}
+                aria-invalid={Boolean(emailError)}
                 autoComplete="email"
                 autoFocus
-                className={cn(emailError && "border-destructive focus-visible:ring-destructive")}
-                disabled={isSubmitting || emailLoading}
+                disabled={emailLoading}
                 id="guest-email"
                 inputMode="email"
-                onChange={(e) => {
-                  setGuestEmail(e.target.value);
+                name="email"
+                onChange={(event) => {
+                  setGuestEmail(event.target.value);
                   setEmailError(null);
                 }}
-                onKeyDown={(e) => {
-                  if (
-                    e.key === "Enter" &&
-                    !isSubmitting &&
-                    guestEmail.trim() &&
-                    validateEmail(guestEmail.trim())
-                  ) {
-                    void handleEmailSubmit();
-                  }
-                }}
-                placeholder="your-email@example.com"
+                placeholder="you@example.com…"
+                spellCheck={false}
                 type="email"
                 value={guestEmail}
               />
-              {emailError && <p className="text-destructive text-sm">{emailError}</p>}
+              {emailError || saveError ? (
+                <p className="text-destructive text-sm" id="guest-email-error" role="alert">
+                  {emailError ?? saveError}
+                </p>
+              ) : null}
             </div>
-          </div>
-          <DialogFooter>
-            <Button
-              disabled={emailLoading}
-              onClick={() => {
-                setShowEmailDialog(false);
-                setGuestEmail("");
-                setEmailError(null);
-              }}
-              variant="outline"
-            >
-              Cancel
-            </Button>
-            <Button
-              disabled={
-                !guestEmail.trim() ||
-                !validateEmail(guestEmail.trim()) ||
-                isSubmitting ||
-                emailLoading
-              }
-              onClick={handleEmailSubmit}
-            >
-              {isSubmitting || emailLoading ? (
-                <>
-                  <Loader2 data-icon="inline-start" className="mr-2 h-4 w-4 animate-spin" />
-                  Enabling…
-                </>
-              ) : (
-                <>
-                  <Mail data-icon="inline-start" className="mr-2 h-4 w-4" />
-                  Enable Notifications
-                </>
-              )}
-            </Button>
-          </DialogFooter>
+            <DialogFooter>
+              <Button
+                disabled={emailLoading}
+                onClick={closeEmailDialog}
+                type="button"
+                variant="outline"
+              >
+                Cancel
+              </Button>
+              <Button disabled={emailLoading} type="submit">
+                {emailLoading ? (
+                  <Loader2
+                    aria-hidden
+                    className="h-4 w-4 motion-safe:animate-spin"
+                    data-icon="inline-start"
+                  />
+                ) : (
+                  <Mail aria-hidden className="h-4 w-4" data-icon="inline-start" />
+                )}
+                Email me
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
     </TooltipProvider>

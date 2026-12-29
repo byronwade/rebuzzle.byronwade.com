@@ -15,18 +15,13 @@ test.describe("Notification cron contracts", () => {
     expect(res.status()).toBe(401);
   });
 
-  test("cron accepts Bearer CRON_SECRET (may 500 without puzzle/blog data)", async ({
-    request,
-  }) => {
-    const puzzle = await request.get("/api/cron/send-notifications", {
-      headers: { Authorization: `Bearer ${CRON_SECRET}` },
-    });
-    expect([200, 500]).toContain(puzzle.status());
-
-    const blog = await request.get("/api/cron/send-blog-emails", {
-      headers: { Authorization: `Bearer ${CRON_SECRET}` },
-    });
-    expect([200, 500]).toContain(blog.status());
+  test("cron accepts Bearer CRON_SECRET (503 without a database or puzzle)", async ({ request }) => {
+    for (const job of ["send-notifications", "send-blog-emails", "streak-reminder"]) {
+      const response = await request.get(`/api/cron/${job}`, {
+        headers: { Authorization: `Bearer ${CRON_SECRET}` },
+      });
+      expect([200, 503]).toContain(response.status());
+    }
   });
 
   test("unsubscribe JSON endpoint is public (not 401)", async ({ request }) => {

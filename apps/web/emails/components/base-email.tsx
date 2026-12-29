@@ -6,35 +6,28 @@ import { styles } from "./theme";
 
 interface BaseEmailProps {
   children: ReactNode;
-  preview?: string;
+  /** The line an inbox shows after the subject. */
+  preview: string;
+  /** Leave it out of account mail, which can't be turned off. */
   unsubscribeUrl?: string;
-  showUnsubscribe?: boolean;
-  /** Optional label under the wordmark (e.g. "Daily puzzle"). */
-  kicker?: string;
 }
 
 const FONT_HREF =
-  "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500;600&family=Inter:wght@400;500;600&display=swap";
+  "https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap";
 
-export function BaseEmail({
-  children,
-  preview,
-  unsubscribeUrl,
-  showUnsubscribe = true,
-  kicker,
-}: BaseEmailProps) {
+export function BaseEmail({ children, preview, unsubscribeUrl }: BaseEmailProps) {
   return (
     <Html lang="en">
       <Head>
         <link href={FONT_HREF} rel="stylesheet" />
       </Head>
-      <Preview>{preview || "Rebuzzle — one visual puzzle a day"}</Preview>
+      <Preview>{preview}</Preview>
       <Body style={styles.body}>
         <Section style={styles.outer}>
           <Container style={styles.container}>
-            <EmailHeader kicker={kicker} />
+            <EmailHeader />
             <Section style={styles.content}>{children}</Section>
-            <EmailFooter showUnsubscribe={showUnsubscribe} unsubscribeUrl={unsubscribeUrl} />
+            <EmailFooter unsubscribeUrl={unsubscribeUrl} />
           </Container>
         </Section>
       </Body>

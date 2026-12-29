@@ -1,5 +1,8 @@
 # Migration from VAPID to Email + In-App Notifications
 
+> Historical. Browser notifications are back and use VAPID keys and the `pushSubscriptions`
+> collection, so do not delete either. See [NOTIFICATIONS.md](NOTIFICATIONS.md) for how it works now.
+
 ## What Changed
 
 ✅ **Replaced VAPID push notifications** with a simpler, more reliable system:

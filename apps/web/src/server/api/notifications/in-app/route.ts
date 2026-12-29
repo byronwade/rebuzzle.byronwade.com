@@ -1,4 +1,4 @@
-import type { NewInAppNotification } from "@/db/models";
+import type { InAppNotification, NewInAppNotification, PuzzleAttempt } from "@/db/models";
 import { getCollection } from "@/db/mongodb";
 import { sanitizeId } from "@/lib/api-validation";
 import { getAuthenticatedUser } from "@/lib/auth-middleware";
@@ -39,16 +39,29 @@ export async function GET(req: Request) {
     // Use authenticated user's ID, ignore any userId param to prevent unauthorized access
     const userId = authUser.userId;
 
-    const notificationsCollection = getCollection("inAppNotifications");
-
-    const notifications = await notificationsCollection
+    // Yesterday's "Today's puzzle" is no longer news.
+    const dayAgo = new Date(Date.now() - 86_400_000);
+    const unread = await getCollection<InAppNotification>("inAppNotifications")
       .find({
         userId,
         read: false,
+        $or: [{ type: { $ne: "puzzle_ready" } }, { createdAt: { $gte: dayAgo } }],
       })
       .sort({ createdAt: -1 })
       .limit(50)
       .toArray();
+
+    // Neither is one the player has taken a turn on since it arrived.
+    const ready = unread.find(({ type }) => type === "puzzle_ready");
+    const played =
+      ready &&
+      (await getCollection<PuzzleAttempt>("puzzleAttempts").findOne(
+        { userId, attemptedAt: { $gte: ready.createdAt } },
+        { projection: { _id: 1 } }
+      ));
+    const notifications = unread.filter(
+      (note) => note.type !== "puzzle_ready" || (note === ready && !played)
+    );
 
     return HttpResponse.json(
       {

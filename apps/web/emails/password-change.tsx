@@ -1,4 +1,4 @@
-import { Button, Heading, Link, Section, Text } from "@react-email/components";
+import { Button, Heading, Section, Text } from "@react-email/components";
 import { BaseEmail } from "./components/base-email";
 import { appBaseUrl, colors, styles } from "./components/theme";
 
@@ -9,52 +9,38 @@ interface PasswordChangeEmailProps {
 }
 
 export function PasswordChangeEmail({ username, timestamp, ipAddress }: PasswordChangeEmailProps) {
-  const baseUrl = appBaseUrl();
-  const formattedDate = timestamp.toLocaleString("en-US", {
+  // The server doesn't know the reader's zone, so the time says which one it is in.
+  const when = timestamp.toLocaleString("en-US", {
     dateStyle: "long",
     timeStyle: "short",
+    timeZone: "UTC",
   });
-  const resetPasswordUrl = `${baseUrl}/forgot-password`;
 
   return (
-    <BaseEmail
-      kicker="Account security"
-      preview="Your Rebuzzle password was changed"
-      showUnsubscribe={false}
-    >
-      <Text style={styles.eyebrow}>Password updated</Text>
-      <Heading style={styles.h1}>Your password just changed.</Heading>
+    <BaseEmail preview="If that wasn’t you, reset it now.">
+      <Heading style={styles.h1}>Your password was changed.</Heading>
 
-      <Text style={styles.p}>Hi {username},</Text>
-      <Text style={styles.p}>
-        This confirms a successful password change on your Rebuzzle account. If that was you,
-        you&apos;re done — you can ignore the rest.
-      </Text>
+      <Text style={styles.p}>{username}, if that was you, there’s nothing more to do.</Text>
 
       <Section style={styles.panel}>
-        <Text style={styles.h3}>Details</Text>
-        <Text style={styles.pSmall}>When: {formattedDate}</Text>
+        <Text style={{ ...styles.pSmall, marginBottom: 0 }}>When: {when} UTC</Text>
         {ipAddress ? (
-          <Text style={{ ...styles.pSmall, marginBottom: 0 }}>Approx. IP: {ipAddress}</Text>
-        ) : (
-          <Text style={{ ...styles.pSmall, marginBottom: 0 }}>IP unavailable for this event.</Text>
-        )}
+          <Text style={{ ...styles.pSmall, marginBottom: 0 }}>IP address: {ipAddress}</Text>
+        ) : null}
       </Section>
 
       <Section style={styles.panelDanger}>
-        <Text style={styles.h3}>Wasn&apos;t you?</Text>
+        <Heading as="h2" style={styles.h2}>
+          Wasn’t you?
+        </Heading>
         <Text style={dangerTextStyle}>
-          Reset the password immediately and review{" "}
-          <Link href={`${baseUrl}/settings`} style={{ ...styles.link, color: colors.dangerInk }}>
-            account settings
-          </Link>{" "}
-          for anything unexpected.
+          Someone else may know your password. Reset it now.
         </Text>
       </Section>
 
       <Section style={styles.ctaWrap}>
-        <Button href={resetPasswordUrl} style={styles.cta}>
-          Reset password now
+        <Button href={`${appBaseUrl()}/forgot-password`} style={styles.cta}>
+          Reset password
         </Button>
       </Section>
     </BaseEmail>
@@ -62,8 +48,7 @@ export function PasswordChangeEmail({ username, timestamp, ipAddress }: Password
 }
 
 const dangerTextStyle = {
-  margin: "0",
-  fontSize: "14px",
-  lineHeight: "1.55",
+  ...styles.pSmall,
+  marginBottom: "0",
   color: colors.dangerInk,
 };

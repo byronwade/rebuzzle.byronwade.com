@@ -1,66 +1,51 @@
 import { Button, Heading, Link, Section, Text } from "@react-email/components";
+import { type EmailChoice, emailChoices } from "../src/lib/notifications/email-preference";
 import { BaseEmail } from "./components/base-email";
 import { appBaseUrl, styles } from "./components/theme";
 
 interface NotificationWelcomeEmailProps {
-  email: string;
+  choice?: EmailChoice;
   unsubscribeUrl?: string;
 }
 
 export function NotificationWelcomeEmail({
-  email: _email,
+  choice = "daily",
   unsubscribeUrl,
 }: NotificationWelcomeEmailProps) {
   const baseUrl = appBaseUrl();
+  const { title, note, hourUtc } = emailChoices[choice];
 
   return (
     <BaseEmail
-      kicker="Notifications"
-      preview="You're subscribed — we'll nudge you when a new board is worth opening."
-      showUnsubscribe
+      preview={`You chose: ${title}. One email a day at most.`}
       unsubscribeUrl={unsubscribeUrl}
     >
-      <Text style={styles.eyebrow}>You&apos;re on the list</Text>
-      <Heading style={styles.h1}>We&apos;ll ping you for the good stuff.</Heading>
-
-      <Text style={styles.p}>
-        Thanks for opting in. Expect calm, useful mail — not a firehose.
-      </Text>
+      <Heading style={styles.h1}>One email a day, at most.</Heading>
 
       <Section style={styles.panel}>
-        <Text style={styles.h3}>What we send</Text>
-        <Text style={styles.pSmall}>Daily puzzle-ready reminders (around 4 PM UTC)</Text>
-        <Text style={styles.pSmall}>Occasional blog posts about yesterday&apos;s board</Text>
+        <Heading as="h2" style={styles.h2}>
+          {title}
+        </Heading>
         <Text style={{ ...styles.pSmall, marginBottom: 0 }}>
-          Streak nudges only when it might actually help
+          {note} Sent around {String(hourUtc).padStart(2, "0")}:00 UTC.
         </Text>
       </Section>
 
       <Text style={styles.p}>
-        The puzzle itself unlocks at <strong>your local midnight</strong>. Reminders are a courtesy
-        so you don&apos;t miss the window.
+        A new puzzle opens at midnight where you are, whether or not you hear from us.
       </Text>
 
       <Section style={styles.ctaWrap}>
         <Button href={baseUrl} style={styles.cta}>
-          Open today&apos;s puzzle
+          Play today’s puzzle
         </Button>
       </Section>
 
       <Text style={styles.pSmall}>
-        Change your mind anytime in{" "}
-        <Link href={`${baseUrl}/settings`} style={styles.link}>
+        Pick a different email or turn it off in{" "}
+        <Link href={`${baseUrl}/settings#reminders`} style={styles.link}>
           settings
         </Link>
-        {unsubscribeUrl ? (
-          <>
-            {" "}
-            or{" "}
-            <Link href={unsubscribeUrl} style={styles.link}>
-              unsubscribe
-            </Link>
-          </>
-        ) : null}
         .
       </Text>
     </BaseEmail>

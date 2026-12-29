@@ -1,202 +1,158 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/hooks/use-toast";
 import { fail } from "@/lib/fail";
+import {
+  type EmailChoice,
+  emailChoices,
+  emailSendTime,
+  savedEmailChoice,
+} from "@/lib/notifications/email-preference";
 import { withLoadingFlag } from "@/lib/with-loading-flag";
 
-const NOTIFICATION_EMAIL_KEY = "notification_email";
+interface SavedEmail {
+  enabled: boolean;
+  email: string;
+  preference: EmailChoice;
+}
 
-function getStoredNotificationEmail(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(NOTIFICATION_EMAIL_KEY);
+const OFF: SavedEmail = { enabled: false, email: "", preference: "daily" };
+
+export function isEmailAddress(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
 export function useEmailNotifications() {
-  const { isAuthenticated, userId, user, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isGuest, userId, user, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
+  const [saved, setSaved] = useState(OFF);
   const [isLoading, setIsLoading] = useState(false);
-  const [enabled, setEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // A status reply that left before the player's own change must not undo it.
+  const changes = useRef(0);
+  // Guest accounts carry a made-up address, so only members have one to offer.
+  const accountEmail = isAuthenticated && !isGuest ? (user?.email ?? "") : "";
 
   const checkStatus = useCallback(async () => {
     // Wait for auth to settle — calling the status API before the session cookie
     // exists floods production logs with 401s (header + game-over remounts).
-    if (authLoading) {
-      return;
-    }
+    if (authLoading) return;
 
-    // Logged-out users can't read subscription status (the endpoint needs a
-    // session), so show reminders as off and skip a guaranteed 401. Authenticated
-    // guests still ask the server, since subscribe() stores theirs by userId.
+    // The endpoint needs a session, so signed-out visitors start from "off".
+    // Guests still ask: their subscription is saved by userId.
     if (!(isAuthenticated && userId)) {
-      setEnabled(false);
+      setSaved(OFF);
       return;
     }
 
+    const asked = changes.current;
     try {
       const response = await fetch(
         `/api/notifications/email/status?${new URLSearchParams({ userId })}`,
         { credentials: "include", cache: "no-store" }
       );
-
+      if (asked !== changes.current) return;
       if (response.ok) {
-        const data = (await response.json()) as { enabled?: boolean };
-        setEnabled(Boolean(data.enabled));
-        return;
-      }
-
-      // 401 during a brief session race — treat as off without retry storms
-      if (response.status === 401) {
-        setEnabled(false);
+        const data = (await response.json()) as Partial<SavedEmail>;
+        setSaved({
+          enabled: Boolean(data.enabled),
+          email: data.email ?? "",
+          preference: savedEmailChoice(data.preference),
+        });
+      } else if (response.status === 401) {
+        // A brief session race. Treat it as off without a retry storm.
+        setSaved(OFF);
       }
     } catch (err) {
       console.error("[Notifications] Status check failed:", err);
     }
   }, [authLoading, isAuthenticated, userId]);
 
-  // Check status on mount and when auth state changes
   useEffect(() => {
-    checkStatus().catch(() => {
-      // Error already logged in checkStatus
-    });
+    void checkStatus();
   }, [checkStatus]);
 
-  const subscribe = useCallback(
-    async (email?: string) => {
-      setError(null);
-
-      return await withLoadingFlag(setIsLoading, async () => {
-        try {
-          // For authenticated users, use their account email if no email provided
-          // For unauthenticated users, email is required
-          let userEmail = email;
-
-          if (!userEmail && isAuthenticated && user?.email) {
-            userEmail = user.email;
-          }
-
-          if (!(userEmail || userId)) {
-            fail("Email address is required");
-          }
-
-          const response = await fetch("/api/notifications/email/subscribe", {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email: userEmail,
-              userId,
-            }),
-          });
-
-          if (!response.ok) {
-            fail("Failed to enable email notifications");
-          } else {
-            const data = await response.json();
-
-            setEnabled(true);
-
-            // Store email in localStorage for guests so we can unsubscribe later
-            if (!isAuthenticated && userEmail) {
-              localStorage.setItem(NOTIFICATION_EMAIL_KEY, userEmail.toLowerCase().trim());
-            }
-
-            toast({
-              title: "Email reminders on",
-              description: "Daily puzzle email around 4 PM UTC.",
-              duration: 4000,
-            });
-
-            return data.subscriptionId as string | undefined;
-          }
-        } catch (err) {
-          const errorMessage =
-            err instanceof Error ? err.message : "Failed to enable notifications";
-          setError(errorMessage);
-          toast({
-            title: "Error",
-            description: errorMessage,
-            variant: "destructive",
-          });
-          fail(err instanceof Error ? err.message : "Failed to enable notifications");
-        }
-      });
-    },
-    [isAuthenticated, userId, user, toast]
-  );
-
-  const unsubscribe = useCallback(async () => {
-    await withLoadingFlag(setIsLoading, async () => {
+  /** Runs one change with shared progress and error state. Resolves to success. */
+  const run = useCallback(async (change: () => Promise<void>): Promise<boolean> => {
+    setError(null);
+    changes.current++;
+    return withLoadingFlag(setIsLoading, async () => {
       try {
-        setError(null);
-
-        // For guests, get email from localStorage
-        // For authenticated users, use userId
-        const storedEmail = !isAuthenticated ? getStoredNotificationEmail() : null;
-
-        const response = await fetch("/api/notifications/email/unsubscribe", {
-          method: "POST",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId,
-            email: storedEmail || (isAuthenticated && user?.email ? user.email : undefined),
-          }),
-        });
-
-        if (!response.ok) {
-          fail("Failed to disable email notifications");
-        }
-
-        setEnabled(false);
-
-        // Clear stored email for guests
-        if (!isAuthenticated) {
-          localStorage.removeItem(NOTIFICATION_EMAIL_KEY);
-        }
-
-        toast({
-          title: "Email reminders off",
-          description: "No more daily puzzle emails.",
-          duration: 3000,
-        });
+        await change();
+        return true;
       } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : "Failed to disable notifications";
-        setError(errorMessage);
-        toast({
-          title: "Error",
-          description: errorMessage,
-          variant: "destructive",
-        });
+        // fetch rejects with a TypeError when there is no connection.
+        const offline = err instanceof TypeError || !(err instanceof Error);
+        setError(offline ? "No connection. Check it and try again." : err.message);
+        return false;
       }
     });
-  }, [isAuthenticated, userId, user, toast]);
+  }, []);
 
-  const toggle = useCallback(
-    async (email?: string) => {
-      if (enabled) {
-        await unsubscribe();
-      } else {
-        // For authenticated users, we can use their account email
-        // For unauthenticated users, email must be provided
-        if (!(isAuthenticated || userId || email)) {
-          fail("Email address is required to enable notifications");
-        }
-        await subscribe(email);
-      }
-    },
-    [enabled, subscribe, unsubscribe, isAuthenticated, userId]
+  const save = useCallback(async (email: string, preference: EmailChoice) => {
+    const response = await fetch("/api/notifications/email/subscribe", {
+      method: "POST",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email, preference }),
+    });
+    if (!response.ok) {
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      fail(data?.error ?? "Your email could not be saved. Try again.");
+    }
+    setSaved({ enabled: true, email: email.toLowerCase().trim(), preference });
+  }, []);
+
+  const subscribe = useCallback(
+    (email: string, preference: EmailChoice = saved.preference) =>
+      run(async () => {
+        await save(email, preference);
+        toast({
+          title: "Email reminders on",
+          description: `${emailChoices[preference].title}, around ${emailSendTime(preference)}.`,
+          duration: 4000,
+        });
+      }),
+    [run, save, saved.preference, toast]
   );
 
-  return {
-    enabled,
-    isLoading,
-    error,
-    subscribe,
-    unsubscribe,
-    toggle,
-    checkStatus,
-  };
+  /** Before subscribing this only picks an option. After, it saves straight away. */
+  const choosePreference = useCallback(
+    async (preference: EmailChoice) => {
+      const before = saved;
+      setSaved({ ...before, preference });
+      if (before.enabled && !(await run(() => save(before.email || accountEmail, preference)))) {
+        setSaved(before);
+      }
+    },
+    [accountEmail, run, save, saved]
+  );
+
+  const unsubscribe = useCallback(
+    () =>
+      run(async () => {
+        const url = "/api/notifications/email/unsubscribe";
+        // Signed-out visitors use the same public link as the emails.
+        const response = isAuthenticated
+          ? await fetch(url, {
+              method: "POST",
+              credentials: "include",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ userId }),
+            })
+          : await fetch(`${url}?${new URLSearchParams({ email: saved.email, format: "json" })}`);
+        if (!response.ok) fail("Email could not be turned off. Try again.");
+        setSaved((current) => ({ ...current, enabled: false }));
+        toast({
+          title: "Email reminders off",
+          description: "You won’t get any more reminder emails.",
+          duration: 3000,
+        });
+      }),
+    [isAuthenticated, run, saved.email, toast, userId]
+  );
+
+  return { ...saved, accountEmail, isLoading, error, subscribe, choosePreference, unsubscribe };
 }

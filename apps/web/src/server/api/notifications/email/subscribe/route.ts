@@ -3,7 +3,9 @@ import { getCollection } from "@/db/mongodb";
 import { getAuthenticatedUser } from "@/lib/auth-middleware";
 import { HttpResponse } from "@/lib/http/response";
 import { rateLimit } from "@/lib/middleware/rate-limit";
+import { isEmailChoice } from "@/lib/notifications/email-preference";
 import { sendNotificationWelcomeEmail } from "@/lib/notifications/email-service";
+import { isGuestAddress } from "@/lib/notifications/subscribers";
 
 // Each new subscription sends a welcome email, so cap it per IP.
 const subscribeLimit = rateLimit({
@@ -11,6 +13,9 @@ const subscribeLimit = rateLimit({
   windowMs: 60 * 60 * 1000,
   maxRequests: 10,
 });
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const invalid = (error: string) => HttpResponse.json({ success: false, error }, { status: 400 });
 
 export async function POST(req: Request) {
   const limit = await subscribeLimit(req);
@@ -22,50 +27,45 @@ export async function POST(req: Request) {
   }
 
   try {
-    const { email } = (await req.json()) as { email?: unknown };
+    const { email, preference } = (await req.json()) as { email?: unknown; preference?: unknown };
     // The owner comes from the session; a userId in the body is ignored.
-    const authUser = await getAuthenticatedUser(req);
-    const userId = authUser?.userId;
+    const player = await getAuthenticatedUser(req);
+    const userId = player?.userId;
 
-    // Validate email format with proper regex
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!email || typeof email !== "string" || !emailRegex.test(email)) {
-      return HttpResponse.json(
-        { success: false, error: "Valid email address is required" },
-        { status: 400 }
-      );
+    if (typeof email !== "string" || !EMAIL.test(email.trim()) || isGuestAddress(email)) {
+      return invalid("Valid email address is required");
+    }
+    // Older clients send no preference and keep whatever is saved.
+    if (preference !== undefined && !isEmailChoice(preference)) {
+      return invalid("Choose one of the listed emails");
+    }
+    if (preference === "streak" && !userId) {
+      return invalid("Play a daily puzzle first so there is a streak to watch");
     }
 
-    // Normalize email
-    const normalizedEmail = email.toLowerCase().trim();
-
-    const subscriptionsCollection = getCollection<NewEmailSubscription>("emailSubscriptions");
-
-    // Check if subscription already exists
-    const existing = await subscriptionsCollection.findOne({
-      email: normalizedEmail,
-    });
+    const address = email.toLowerCase().trim();
+    const subscriptions = getCollection<NewEmailSubscription>("emailSubscriptions");
+    const existing = await subscriptions.findOne({ email: address });
 
     if (existing) {
-      const ownsSubscription =
-        Boolean(userId && existing.userId === userId) ||
-        Boolean(authUser && authUser.email.toLowerCase() === normalizedEmail);
-      // Someone who unsubscribed stays unsubscribed unless they turn it back
-      // on themselves. Same response either way, so addresses can't be probed.
-      if (existing.enabled || ownsSubscription) {
-        await subscriptionsCollection.updateOne(
-          { email: normalizedEmail },
+      // Only its reader can turn a subscription back on, change it or link it to
+      // an account. Everyone gets the same reply, so addresses can't be probed.
+      const isReader =
+        player?.email.toLowerCase() === address || Boolean(userId && existing.userId === userId);
+      if (isReader) {
+        await subscriptions.updateOne(
+          { email: address },
           {
             $set: {
               enabled: true,
               // Never move a subscription to a different account.
               userId: existing.userId || userId,
+              ...(preference ? { emailPreference: preference } : {}),
               updatedAt: new Date(),
             },
           }
         );
       }
-
       return HttpResponse.json({
         success: true,
         message: "Email notifications enabled",
@@ -73,41 +73,33 @@ export async function POST(req: Request) {
       });
     }
 
-    // Create new subscription
-    const newSubscription: NewEmailSubscription = {
+    const now = new Date();
+    const created: NewEmailSubscription = {
       id: crypto.randomUUID(),
-      email: normalizedEmail,
-      userId: userId || undefined,
+      email: address,
+      userId,
       enabled: true,
-      createdAt: new Date(),
-      updatedAt: new Date(),
+      emailPreference: preference ?? "daily",
+      createdAt: now,
+      updatedAt: now,
     };
+    await subscriptions.insertOne(created);
 
-    await subscriptionsCollection.insertOne(newSubscription);
-
-    // Send welcome email using React Email template
-    try {
-      const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://byronwade.com";
-      const unsubscribeUrl = `${baseUrl}/unsubscribe?email=${encodeURIComponent(normalizedEmail)}`;
-      await sendNotificationWelcomeEmail(normalizedEmail, unsubscribeUrl);
-    } catch (emailError) {
-      // Don't fail subscription if welcome email fails
-      console.warn("[Notifications] Welcome email failed:", emailError);
-    }
+    // The subscription stands even if its welcome email does not go out.
+    await sendNotificationWelcomeEmail(address, preference).catch(() => {
+      console.warn("[Notifications] Welcome email failed");
+    });
 
     return HttpResponse.json({
       success: true,
       message: "Email notifications enabled",
-      subscriptionId: newSubscription.id,
+      subscriptionId: created.id,
     });
   } catch (error) {
-    console.error("[Notifications] Subscribe error:", error);
+    // Database errors can quote the address, so log the kind and not the text.
+    console.error("[Notifications] Subscribe error:", error instanceof Error ? error.name : "");
     return HttpResponse.json(
-      {
-        success: false,
-        error: "Failed to enable email notifications",
-        details: error instanceof Error ? error.message : "Unknown error",
-      },
+      { success: false, error: "Failed to enable email notifications" },
       { status: 500 }
     );
   }

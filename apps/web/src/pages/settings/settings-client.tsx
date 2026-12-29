@@ -15,6 +15,7 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
+import { BrowserReminder } from "@/components/BrowserReminder";
 import { EmailNotificationForm } from "@/components/EmailNotificationForm";
 import Layout from "@/components/Layout";
 import { PageHeader } from "@/components/PageHeader";
@@ -149,14 +150,15 @@ export default function SettingsPage() {
   };
 
   const handleClearData = () => {
-    if (confirm("Delete all game data on this device? This can’t be undone.")) {
-      localStorage.removeItem("userStats");
-      localStorage.removeItem("gameCompletion");
-      localStorage.removeItem("appSettings");
+    if (
+      confirm(
+        "Clear this device? Your preferences here go back to normal. Your level, medals and streak stay with your account."
+      )
+    ) {
+      localStorage.clear();
       toast({
-        title: "Data cleared",
-        description: "All game data on this device was deleted.",
-        variant: "destructive",
+        title: "Device cleared",
+        description: "Nothing from the game is saved on this device now.",
       });
       setTimeout(() => {
         window.location.href = "/";
@@ -443,11 +445,19 @@ export default function SettingsPage() {
             </div>
           </SettingsSection>
 
-          <SettingsSection description="A nudge when the new puzzle drops." title="Daily reminder">
-            <div className="scroll-mt-24 space-y-5 p-4 sm:p-5" id="reminders">
-              <EmailNotificationForm />
-            </div>
-          </SettingsSection>
+          <div className="scroll-mt-24" id="reminders">
+            <SettingsSection
+              description="Choose how to hear about the new puzzle, or turn it all off. If you stop playing, daily reminders drop to once a week and end after eight weeks."
+              title="Daily reminder"
+            >
+              <div className="p-4 sm:p-5">
+                <EmailNotificationForm />
+              </div>
+              <div className="p-4 empty:hidden sm:p-5">
+                <BrowserReminder />
+              </div>
+            </SettingsSection>
+          </div>
 
           {isAuthenticated && user && (
             <SettingsSection title="Password">
@@ -506,7 +516,7 @@ export default function SettingsPage() {
           )}
 
           <SettingsSection
-            description="Your stats live on this device. We don’t sell or share them."
+            description="Your level, medals and streak are kept with your account, not on this device."
             title="Data"
           >
             <SettingsRow
@@ -526,8 +536,8 @@ export default function SettingsPage() {
                   Clear…
                 </Button>
               }
-              description="Delete stats, streaks and saved games on this device."
-              label="Clear game data"
+              description="Delete the preferences and past results this browser remembers."
+              label="Clear this device"
             />
           </SettingsSection>
 

@@ -1,208 +1,71 @@
 /// <reference lib="webworker" />
 
-console.log("[ServiceWorker] Service Worker loaded");
+// Shows the daily reminder and opens the game when it is tapped. There is no
+// fetch handler on purpose: pages and puzzles always come from the network, so
+// this worker can never show an old board.
+const NOTES = {
+  daily: {
+    title: "Today’s rebus is ready",
+    body: "Three scored guesses are waiting for you.",
+  },
+  // While a player is away the daily one slows down, then stops, and says so.
+  weekly: {
+    title: "Today’s rebus is ready",
+    body: "You’ll hear from us once a week until you play again.",
+  },
+  last: {
+    title: "Today’s rebus is ready",
+    body: "This is the last reminder until you play again.",
+  },
+  test: {
+    title: "Reminders are on",
+    body: "This is how your daily reminder will look.",
+  },
+};
 
-// Service Worker version for cache busting
-const SW_VERSION = "3.0.0";
-
-// Cache names
-const CACHE_NAME = `rebuzzle-cache-v${SW_VERSION}`;
-const RUNTIME_CACHE = `rebuzzle-runtime-v${SW_VERSION}`;
-
-self.addEventListener("install", (event) => {
-  console.log("[ServiceWorker] Installing new version:", SW_VERSION);
-  event.waitUntil(
-    caches
-      .open(CACHE_NAME)
-      .then((cache) => {
-        // Only cache essential files
-        return cache
-          .addAll(["/icon.svg", "/manifest.json"])
-          .catch((error) => {
-            console.warn("[ServiceWorker] Cache addAll failed:", error);
-            return Promise.resolve();
-          });
-      })
-      .then(() => self.skipWaiting())
-  );
-});
+self.addEventListener("install", () => self.skipWaiting());
 
 self.addEventListener("activate", (event) => {
-  console.log("[ServiceWorker] Activated version:", SW_VERSION);
+  // Earlier versions kept copies of pages. Clear those and nothing else.
   event.waitUntil(
     caches
       .keys()
-      .then((cacheNames) =>
+      .then((names) =>
         Promise.all(
-          cacheNames.map((cacheName) => {
-            if (cacheName !== CACHE_NAME && cacheName !== RUNTIME_CACHE) {
-              console.log("[ServiceWorker] Deleting old cache:", cacheName);
-              return caches.delete(cacheName);
-            }
-          })
+          names.filter((name) => name.startsWith("rebuzzle-")).map((name) => caches.delete(name))
         )
       )
       .then(() => self.clients.claim())
   );
 });
 
-// Enhanced fetch handler with proper error handling
-self.addEventListener("fetch", (event) => {
-  const { request } = event;
-  const url = new URL(request.url);
-
-  // Skip Service Worker for:
-  // - Development hot reload chunks
-  // - TanStack Start internal requests
-  // - Chrome extensions
-  // - Non-HTTP(S) requests
-  if (
-    url.pathname.includes("/assets/") || // Hashed Vite assets
-    url.pathname.includes("/@vite/") || // HMR
-    url.pathname.includes("/@react-refresh") || // React refresh
-    url.pathname.includes("hot-update") || // Hot updates
-    (url.protocol !== "http:" && url.protocol !== "https:") ||
-    url.origin !== location.origin
-  ) {
-    // Let browser handle these directly
-    return;
-  }
-
-  // API/RPC responses and mutations must never enter the service-worker cache.
-  if (
-    url.pathname.startsWith("/api/") ||
-    url.pathname.startsWith("/_serverFn/") ||
-    !["GET", "HEAD"].includes(request.method)
-  ) {
-    event.respondWith(
-      fetch(request).catch((error) => {
-        console.error("[ServiceWorker] API fetch failed:", error);
-        return new Response(
-          JSON.stringify({
-            error: "Network error",
-            message: "Unable to reach server",
-          }),
-          {
-            status: 503,
-            headers: { "Content-Type": "application/json" },
-          }
-        );
-      })
-    );
-    return;
-  }
-
-  // For other requests, try cache-first, then network
-  event.respondWith(
-    caches
-      .match(request)
-      .then((cachedResponse) => {
-        if (cachedResponse) {
-          return cachedResponse;
-        }
-
-        return fetch(request)
-          .then((response) => {
-            // Don't cache POST, PUT, DELETE, or PATCH requests
-            if (request.method !== "GET" && request.method !== "HEAD") {
-              return response;
-            }
-
-            // Only cache successful GET/HEAD responses
-            if (!response || !response.ok || response.type === "error") {
-              return response;
-            }
-
-            // Respect the server's auth and document caching policy.
-            const policy = response.headers.get("Cache-Control") || "";
-            if (/private|no-store|no-cache/i.test(policy)) return response;
-
-            // Clone response for caching
-            const responseToCache = response.clone();
-
-            caches
-              .open(RUNTIME_CACHE)
-              .then((cache) => {
-                cache.put(request, responseToCache);
-              })
-              .catch((error) => {
-                console.warn("[ServiceWorker] Runtime cache failed:", error);
-              });
-
-            return response;
-          })
-          .catch((error) => {
-            console.error("[ServiceWorker] Fetch failed:", error);
-            // Return offline page or error response
-            return new Response("Offline", {
-              status: 503,
-              statusText: "Service Unavailable",
-            });
-          });
-      })
-      .catch((error) => {
-        console.error("[ServiceWorker] Cache match failed:", error);
-        // Fallback to network
-        return fetch(request);
-      })
-  );
-});
-
-// Handle push notifications
 self.addEventListener("push", (event) => {
-  console.log("[ServiceWorker] Push notification received");
-
-  if (!event.data) {
-    console.log("[ServiceWorker] Push event but no data");
-    return;
-  }
-
+  let kind = "daily";
   try {
-    const data = event.data.json();
-
-    const options = {
-      body: data.body || "New puzzle available!",
-      icon: data.icon || "/icon-192x192.png",
-      badge: data.badge || "/icon-192x192.png",
-      data: data.data || {},
-      actions: data.actions || [],
-      requireInteraction: data.requireInteraction,
-      tag: data.tag || "rebuzzle-notification",
-      vibrate: data.vibrate || [100, 50, 100],
-    };
-
-    event.waitUntil(
-      self.registration.showNotification(data.title || "Rebuzzle", options)
-    );
-  } catch (error) {
-    console.error("[ServiceWorker] Error handling push:", error);
+    const sent = event.data?.json()?.kind;
+    if (Object.hasOwn(NOTES, sent)) kind = sent;
+  } catch {
+    // Browsers expect every push to show something, so fall back to the reminder.
   }
-});
-
-// Handle notification clicks
-self.addEventListener("notificationclick", (event) => {
-  console.log("[ServiceWorker] Notification clicked");
-
-  event.notification.close();
-
-  const urlToOpen = event.notification.data?.url || "/";
-
+  const { title, body } = NOTES[kind];
   event.waitUntil(
-    self.clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((clientList) => {
-        // Check if there's already a window open
-        for (const client of clientList) {
-          if (client.url === urlToOpen && "focus" in client) {
-            return client.focus();
-          }
-        }
-        // Open new window
-        if (self.clients.openWindow) {
-          return self.clients.openWindow(urlToOpen);
-        }
-      })
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icon-192x192.png",
+      // Android keeps only the outline of a badge.
+      badge: "/badge-96x96.png",
+      // A newer reminder replaces an unread one instead of stacking up.
+      tag: kind === "test" ? "rebuzzle-test" : "rebuzzle-daily",
+    })
   );
 });
 
-console.log("[ServiceWorker] All event listeners registered");
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((windows) => {
+      const game = windows.find((client) => new URL(client.url).pathname === "/");
+      return game ? game.focus() : self.clients.openWindow("/");
+    })
+  );
+});

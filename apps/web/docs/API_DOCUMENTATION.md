@@ -313,6 +313,33 @@ Get puzzle statistics.
 
 ---
 
+### Progress
+
+#### `GET /api/user/progress`
+
+The signed-in player's level, rank, medals, closest goals, recent puzzles and what is new since they last looked. Everything is worked out from stored puzzles, so nothing in the request can add XP. The fields are described in [`docs/ios-api.md`](../../../docs/ios-api.md#journey-progress), and the rules in [`docs/product/levels-and-medals.md`](../../../docs/product/levels-and-medals.md).
+
+**Status Codes:** `200`, `401` without a session
+
+#### `PATCH /api/user/progress`
+
+Records how far the player has been shown, so no reward is announced twice.
+
+**Request Body:**
+```json
+{
+  "seenThrough": "2026-12-28T12:00:00.000Z"
+}
+```
+
+**Status Codes:** `200`, `400` if the value is not a date, `401` without a session
+
+#### `GET /api/user/achievements`
+
+The first medal catalogue with the player's unlocks, for app versions that still read it. Nothing is added to it: medals are earned through the daily puzzle. `POST` always answers `403`.
+
+---
+
 ### AI Endpoints
 
 Puzzle generation uses the Eve tool agent + Vercel AI Gateway
@@ -409,21 +436,23 @@ Generate progressive hints.
 
 #### `POST /api/notifications/email/subscribe`
 
-Subscribe to email notifications.
+Choose one scheduled email. The player comes from the session. `preference` is `daily`, `recap` or
+`streak`; leave it out to keep the saved choice. `streak` needs a session.
 
 **Request Body:**
 ```json
 {
   "email": "user@example.com",
-  "userId": "user_id"
+  "preference": "daily"
 }
 ```
 
-**Response:**
+**Response:** the same for new and existing addresses.
 ```json
 {
   "success": true,
-  "message": "Subscribed to email notifications"
+  "message": "Email notifications enabled",
+  "subscriptionId": "subscription_id"
 }
 ```
 
@@ -431,20 +460,18 @@ Subscribe to email notifications.
 
 #### `POST /api/notifications/email/unsubscribe`
 
-Unsubscribe from email notifications.
+Turn off every subscription that belongs to the signed-in player. A form post to
+`/api/notifications/email/unsubscribe?email=…` turns off that one address without a session: mail apps
+send `List-Unsubscribe=One-Click` and get JSON, and the `/unsubscribe` page is redirected back to
+itself. `GET` with the same query does it too and answers JSON with `format=json`.
 
-**Request Body:**
-```json
-{
-  "email": "user@example.com"
-}
-```
+**Request Body (JSON):** the player's own `userId` or `email`.
 
 **Response:**
 ```json
 {
   "success": true,
-  "message": "Unsubscribed from email notifications"
+  "message": "Email notifications disabled"
 }
 ```
 
@@ -452,27 +479,39 @@ Unsubscribe from email notifications.
 
 #### `GET /api/notifications/email/status`
 
-Check email subscription status.
-
-**Query Parameters:**
-- `email`: Email address
+The signed-in player's subscription. `email` is present only while it is on.
 
 **Response:**
 ```json
 {
   "success": true,
-  "subscribed": true
+  "enabled": true,
+  "email": "user@example.com",
+  "preference": "daily",
+  "subscriptionId": "subscription_id"
 }
 ```
 
 ---
 
+#### Browser reminders
+
+`GET /api/notifications/vapid-public-key` returns `{ "vapidPublicKey": "…" }`, or 503 when browser
+reminders are not configured. The routes below need a session and take JSON from the same origin.
+
+| Route | Body | Result |
+| --- | --- | --- |
+| `POST /api/notifications/subscribe` | `subscription`, `dailyOptIn: true`, `hour` (9, 13 or 19), `timeZone` | `enabled`, `hour`, `timeZone`, `subscriptionId` |
+| `POST /api/notifications/verify` | `subscription` | `enabled`, plus the saved details when on |
+| `POST /api/notifications/unsubscribe` | `endpoint` | `enabled: false` |
+| `POST /api/notifications/test` | `subscriptionId` | Sends one test notification |
+
+---
+
 #### `GET /api/notifications/in-app`
 
-Get in-app notifications.
-
-**Query Parameters:**
-- `userId`: User ID
+The signed-in player’s unread notes, newest first, 50 at most. At most one of them is a
+`puzzle_ready` note: it leaves after a day, or as soon as the player takes a turn.
 
 **Response:**
 ```json
@@ -482,12 +521,13 @@ Get in-app notifications.
     {
       "id": "notification_id",
       "type": "puzzle_ready",
-      "title": "New Puzzle Available!",
-      "message": "Today's puzzle is ready",
-      "read": false,
-      "createdAt": "2025-01-18T12:00:00.000Z"
+      "title": "Today’s puzzle",
+      "message": "Ready when you are.",
+      "link": "https://example.com/",
+      "createdAt": "2025-01-18T16:00:00.000Z"
     }
-  ]
+  ],
+  "unreadCount": 1
 }
 ```
 
@@ -500,15 +540,15 @@ Mark notification as read.
 **Request Body:**
 ```json
 {
-  "notificationId": "notification_id",
-  "userId": "user_id"
+  "notificationId": "notification_id"
 }
 ```
 
 **Response:**
 ```json
 {
-  "success": true
+  "success": true,
+  "message": "Notification marked as read"
 }
 ```
 
@@ -518,27 +558,41 @@ Mark notification as read.
 
 #### `GET /api/leaderboard`
 
-Get leaderboard data.
+The players with the most points, or the longest streaks still running. The answer can be up to two
+minutes old.
 
 **Query Parameters:**
-- `limit` (optional): Number of results (default: 10)
-- `timeframe` (optional): `today`, `week`, `month`, `allTime` (default: `allTime`)
+- `limit` (optional): Number of results, 1 to 100 (default: 10)
+- `sortBy` (optional): `points` or `streak` (default: `points`)
+- `timeframe` (optional): Who counts, by when they last finished a daily puzzle: `today` (the last
+  24 hours), `week` (7 days), `month` (30 days) or `allTime` (default). It doesn't change the
+  figures, which are always lifetime totals, and it is ignored with `sortBy=streak`.
+
+An account without points isn't listed by points, and one without a running streak isn't listed by
+streak.
 
 **Response:**
 ```json
 {
   "success": true,
+  "sortBy": "points",
   "leaderboard": [
     {
       "rank": 1,
       "user": {
         "id": "user_id",
-        "username": "username"
+        "username": "username",
+        "createdAt": "2026-01-15T00:00:00.000Z"
       },
       "stats": {
-        "score": 1000,
+        "points": 1000,
         "streak": 5,
-        "wins": 10
+        "maxStreak": 12,
+        "totalGames": 14,
+        "wins": 10,
+        "level": 4,
+        "dailyChallengeStreak": 5,
+        "lastPlayDate": "2026-02-01T09:30:00.000Z"
       }
     }
   ]
@@ -572,43 +626,32 @@ Generate daily puzzles (cron job).
 
 #### `POST /api/cron/send-notifications`
 
-Send daily notifications (cron job).
+Send the daily puzzle email and inbox notes. With `?channel=browser` it sends only the browser
+reminders that are due this hour. Returns 503 if anything failed, so a retry is safe: every message is
+claimed first.
 
 **Headers:**
 - `Authorization: Bearer <CRON_SECRET>`
-- OR `x-vercel-cron-secret: <VERCEL_CRON_SECRET>`
 
 **Response:**
 ```json
 {
   "success": true,
-  "message": "Notifications sent",
   "results": {
-    "emails": {
-      "sent": 100,
-      "failed": 0
-    },
-    "inApp": {
-      "created": 50,
-      "failed": 0
-    }
+    "emails": { "sent": 100, "failed": 0, "skipped": 12 },
+    "inApp": { "created": 50, "failed": 0, "skipped": 3 }
   }
 }
 ```
-
-**Note:** Only callable by Vercel cron or with valid secret.
 
 ---
 
 ## Webhooks
 
-### Vercel Cron
+### Scheduled jobs
 
-Vercel automatically calls cron endpoints at scheduled times:
-- `/api/cron/generate-puzzles`: Daily at midnight UTC
-- `/api/cron/send-notifications`: Daily at 16:00 UTC (puzzle-ready email + in-app)
-
-Configure in `vercel.json`.
+The Worker's scheduled handler calls the cron routes. `src/server/scheduled.ts` and the triggers in
+`wrangler.jsonc` hold the schedule, and the web README lists it.
 
 ---
 
