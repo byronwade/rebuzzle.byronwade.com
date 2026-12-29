@@ -23,60 +23,55 @@ interface ReactionInput {
   /** 0–100 similarity from the answer validator. */
   similarity: number;
   attemptsLeft: number;
+  /** Scored turns can run out while the daily board remains playable. */
+  canContinue?: boolean;
   guess: string;
   /** Prior consecutive cold misses this session (before this guess). */
   consecutiveCold?: number;
 }
 
-/**
- * Snark pools. Playful at the guess, never at the player — the joke is always
- * about the distance, and the last-attempt lines ease off entirely.
- */
+/** Keep the first read brief. Later misses offer a change of perspective. */
 const LINES: Record<ReactionTier, readonly string[]> = {
   correct: [
-    "That's it. Filed under 'annoyingly obvious in hindsight'.",
-    "Correct. You made that look easier than it was.",
-    "Got it. I'll go design something meaner for tomorrow.",
-    "That's the one. Well solved.",
-    "Correct — and faster than I'd like to admit.",
+    "There it is. Everything fits.",
+    "You found the connection!",
+    "That’s the one. Nicely spotted.",
+    "Exactly. Now it’s hard to unsee.",
+    "You put it together.",
   ],
   close: [
-    "So close I almost gave it to you. Almost.",
-    "You're circling it. One word off, maybe less.",
-    "Warm enough to burn. Adjust and go again.",
-    "That's nearly the shape of it. Nearly.",
-    "Right neighbourhood, wrong door.",
+    "Very close. Try a small change.",
+    "You’re almost there. Say it once more.",
+    "Close! Listen to how the whole thing sounds.",
+    "Just a little turn from here.",
+    "One more pass. You’re almost there.",
   ],
   warm: [
-    "Something in there is on the right track. Not all of it.",
-    "Half a thought in the right direction.",
-    "You're onto part of it. Keep pulling that thread.",
-    "Getting warmer, and I do mean slightly.",
-    "There's a real idea in there. It's just not the one.",
+    "Getting warmer. Hold on to that idea.",
+    "Something fits here. Try another version.",
+    "Warm. What else could fit?",
+    "There’s a connection worth keeping.",
   ],
   cold: [
-    "Not even close. I mean that with affection.",
-    "Bold. Wrong, but bold.",
-    "That's a confident no.",
-    "Nope. Try reading it out loud — it usually helps.",
-    "Cold. Genuinely, impressively cold.",
-    "I admire the swing. It was a swing at nothing.",
+    "Try a different angle.",
+    "Give it another look.",
+    "Let’s try a fresh reading.",
+    "Think of another way to say it.",
+    "What jumps out on a second look?",
   ],
   out: [
-    "That's the last one. Let's see what you were up against.",
-    "Out of guesses — here's what it was.",
-    "Time's up on this one. The reveal's below.",
-    "No attempts left. Tomorrow's a new puzzle.",
+    "That’s the round. Let’s unpack it.",
+    "Here’s how the pieces fit.",
+    "Let’s look at the solution together.",
   ],
 };
 
-/** Sharper colds after a streak of misses — still affectionate, never mean. */
-const COLD_ESCALATED: readonly string[] = [
-  "Still cold. The puzzle isn't moving — you are.",
-  "Two swings, same thin air. Reset and look again.",
-  "We're collecting misses. Charming collection.",
-  "Persistence noted. Accuracy pending.",
-  "Cold streak. Break it with a smaller thought.",
+const FRESH_ANGLES: readonly string[] = [
+  "Start with the detail you noticed last.",
+  "Try saying the clues out loud.",
+  "Zoom out. What do the clues have in common?",
+  "Try another meaning for one of the clues.",
+  "Read it slowly, one piece at a time.",
 ];
 
 /** Stable small hash so the same guess always gets the same line. */
@@ -93,9 +88,10 @@ export function getReactionTier({
   correct,
   similarity,
   attemptsLeft,
+  canContinue,
 }: Omit<ReactionInput, "guess" | "consecutiveCold">): ReactionTier {
   if (correct) return "correct";
-  if (attemptsLeft <= 0) return "out";
+  if (!canContinue && attemptsLeft <= 0) return "out";
   if (similarity >= 70) return "close";
   if (similarity >= 40) return "warm";
   return "cold";
@@ -103,9 +99,8 @@ export function getReactionTier({
 
 export function buildGuessReaction(input: ReactionInput): GuessReaction {
   const tier = getReactionTier(input);
-  // Escalate from the second cold onward (3-attempt days rarely reach a third).
-  const escalateCold = tier === "cold" && (input.consecutiveCold ?? 0) >= 1;
-  const pool = escalateCold ? COLD_ESCALATED : LINES[tier];
+  const changeAngle = tier === "cold" && (input.consecutiveCold ?? 0) >= 1;
+  const pool = changeAngle ? FRESH_ANGLES : LINES[tier];
   const line = pool[hash(input.guess.toLowerCase()) % pool.length] ?? pool[0];
   return { tier, line: line as string };
 }

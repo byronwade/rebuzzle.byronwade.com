@@ -1158,12 +1158,14 @@ export const puzzleAttemptOps = {
     guessCount: number;
     firstGuessAt: Date | null;
     maxHintsUsed: number;
+    previousGuesses: string[];
     playMode?: "extended";
   }> {
     const collection = getCollection<PuzzleAttempt>("puzzleAttempts");
     const rows = await collection
       .find({ userId, puzzleDate })
       .project({
+        attemptedAnswer: 1,
         isFinal: 1,
         isCorrect: 1,
         abandoned: 1,
@@ -1178,6 +1180,7 @@ export const puzzleAttemptOps = {
     let wasSuccessful = false;
     let firstGuessAt: Date | null = null;
     let maxHintsUsed = 0;
+    const previousGuesses: string[] = [];
     let guessCount = 0;
     let playMode: "extended" | undefined;
 
@@ -1188,6 +1191,7 @@ export const puzzleAttemptOps = {
       }
       if (row.attemptType !== "finalization") {
         guessCount += 1;
+        if (typeof row.attemptedAnswer === "string") previousGuesses.push(row.attemptedAnswer);
         if (row.playMode === "extended") playMode = "extended";
       }
       if (row.attemptType === "finalization") continue;
@@ -1204,6 +1208,7 @@ export const puzzleAttemptOps = {
       hasFinal,
       wasSuccessful,
       guessCount,
+      previousGuesses,
       firstGuessAt,
       maxHintsUsed,
       ...(playMode ? { playMode } : {}),

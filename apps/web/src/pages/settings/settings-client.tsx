@@ -287,6 +287,18 @@ export default function SettingsPage() {
             <SettingsRow
               control={
                 <Switch
+                  checked={settings.haptics}
+                  id="haptics"
+                  onCheckedChange={(checked) => updateSettings({ haptics: checked })}
+                />
+              }
+              description="Short taps for hints and confirmed guesses on devices that support vibration."
+              htmlFor="haptics"
+              label="Haptic feedback"
+            />
+            <SettingsRow
+              control={
+                <Switch
                   checked={settings.showHints}
                   id="show-hints"
                   onCheckedChange={(checked) => updateSettings({ showHints: checked })}
@@ -432,7 +444,7 @@ export default function SettingsPage() {
           </SettingsSection>
 
           <SettingsSection description="A nudge when the new puzzle drops." title="Daily reminder">
-            <div className="p-4 sm:p-5">
+            <div className="scroll-mt-24 space-y-5 p-4 sm:p-5" id="reminders">
               <EmailNotificationForm />
             </div>
           </SettingsSection>

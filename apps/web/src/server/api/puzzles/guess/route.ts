@@ -14,6 +14,7 @@ import {
   getLocalPuzzleDate,
   getUtcPuzzleDate,
 } from "@/lib/game/daily-lock";
+import { guessKey } from "@/lib/game/guess-key";
 import { buildGuessReaction } from "@/lib/game/reactions";
 import { composePointsMultiplier, rollEngagementMultipliers } from "@/lib/game/retention-stats";
 import { calculateGamePoints } from "@/lib/gameSettings";
@@ -202,6 +203,21 @@ export async function POST(request: Request) {
       );
     }
 
+    // Repeated entries and a retry after a lost response must not consume a slot.
+    // The atomic slot write below still resolves simultaneous requests.
+    const key = guessKey(guess);
+    if (isDaily && context.previousGuesses?.some((prior) => guessKey(prior) === key)) {
+      return HttpResponse.json(
+        {
+          success: false,
+          duplicateGuess: true,
+          error: "Already tried. Your turns are unchanged.",
+          attemptsLeft: Math.max(0, maxAttempts - context.guessCount),
+        },
+        { status: 409, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
     const attemptNumber = context.guessCount + 1;
     const claimedHints = clampHints(body.hintsUsed, puzzle.hints?.length ?? 5);
     const hintsUsed = Math.max(claimedHints, context.maxHintsUsed);
@@ -256,6 +272,7 @@ export async function POST(request: Request) {
       correct: isCorrect,
       similarity,
       attemptsLeft,
+      canContinue: isExtendedDaily && !isFinal,
       guess,
       consecutiveCold,
     });

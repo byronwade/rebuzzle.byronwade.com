@@ -4,6 +4,7 @@
  * MongoDB operations for analytics and tracking
  */
 
+import { dailyReturnReport } from "./daily-insights";
 import type {
   AnalyticsEvent,
   NativeGrowthEvent,
@@ -989,60 +990,12 @@ export const analyticsQueries = {
     return uniqueUsers.length;
   },
 
-  /**
-   * Get user retention rates
-   */
-  async getUserRetention(): Promise<{
-    day1: number;
-    day7: number;
-    day30: number;
-  }> {
-    const _sessionsCollection = getCollection<UserSession>("userSessions");
-    const eventsCollection = getCollection<AnalyticsEvent>("analyticsEvents");
-
-    const now = new Date();
-    const day1Ago = new Date(now.getTime() - 1 * 24 * 60 * 60 * 1000);
-    const day7Ago = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    const day30Ago = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-
-    // Get all users who signed up
-    const signupEvents = await eventsCollection.find({ eventType: "USER_SIGNUP" }).toArray();
-    const totalSignups = signupEvents.length;
-
-    if (totalSignups === 0) {
-      return { day1: 0, day7: 0, day30: 0 };
-    }
-
-    // Get returning users (users who logged in after signup)
-    const returnEvents = await eventsCollection
-      .find({
-        eventType: "USER_RETURN",
-        timestamp: { $gte: day1Ago },
-      })
-      .toArray();
-    const day1Returns = new Set(returnEvents.map((e) => e.userId)).size;
-
-    const returnEvents7 = await eventsCollection
-      .find({
-        eventType: "USER_RETURN",
-        timestamp: { $gte: day7Ago },
-      })
-      .toArray();
-    const day7Returns = new Set(returnEvents7.map((e) => e.userId)).size;
-
-    const returnEvents30 = await eventsCollection
-      .find({
-        eventType: "USER_RETURN",
-        timestamp: { $gte: day30Ago },
-      })
-      .toArray();
-    const day30Returns = new Set(returnEvents30.map((e) => e.userId)).size;
-
-    return {
-      day1: totalSignups > 0 ? (day1Returns / totalSignups) * 100 : 0,
-      day7: totalSignups > 0 ? (day7Returns / totalSignups) * 100 : 0,
-      day30: totalSignups > 0 ? (day30Returns / totalSignups) * 100 : 0,
-    };
+  /** Preserve the public percentage contract. The admin view also shows
+   * raw denominators and distinguishes insufficient data from zero returns. */
+  async getUserRetention() {
+    const rows = await dailyReturnReport();
+    const percentage = (day: number) => (rows.find((row) => row.day === day)?.rate ?? 0) * 100;
+    return { day1: percentage(1), day7: percentage(7), day30: percentage(30) };
   },
 
   /**

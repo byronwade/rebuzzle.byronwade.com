@@ -13,7 +13,11 @@ import { useEffect, useState } from "react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 
+import type { DailyReturn, TechniqueSummary } from "@/db/daily-insights";
+
 type NativeFunnelSummary = {
+  dailyReturns?: DailyReturn[];
+  techniques?: TechniqueSummary[];
   openedAccountDays: number;
   finishedAccountDays: number;
   shareStartedAccountDays: number;
@@ -363,6 +367,10 @@ export function NativeGrowthCard() {
               </p>
             </div>
 
+            <DailyInsights
+              returns={summary.dailyReturns ?? []}
+              techniques={summary.techniques ?? []}
+            />
             <DailyPuzzleQualityTable rows={summary.dailyPuzzleQuality ?? []} />
           </>
         )}
@@ -701,5 +709,85 @@ export function DailySolvePulseMetric({ accountDays }: { accountDays: number }) 
       value={count(accountDays)}
       detail="Optional post-solve view · distinct account-days"
     />
+  );
+}
+
+export function DailyInsights({
+  returns,
+  techniques,
+}: {
+  returns: DailyReturn[];
+  techniques: TechniqueSummary[];
+}) {
+  const asPercent = (rate: number) => `${(rate * 100).toFixed(1)}%`;
+  return (
+    <section className="space-y-3 border-t pt-4" aria-label="Daily play across platforms">
+      <h4 className="font-semibold text-sm">Daily returns · All platforms</h4>
+      <p className="text-muted-foreground text-xs">
+        Players whose first recorded daily guess was in the last 90 complete days. A return requires
+        a guess on the exact day shown. Each group excludes players who haven’t reached that day
+        yet. Switching accounts can split one player’s history.
+      </p>
+      {returns.length ? (
+        <dl className="grid gap-2 sm:grid-cols-3">
+          {returns.map((r) => (
+            <div key={r.day} className="rounded-lg border p-3">
+              <dt className="text-sm">Day {r.day}</dt>
+              <dd className="font-semibold tabular-nums text-lg">
+                {r.rate === null ? "Waiting for data" : asPercent(r.rate)}
+              </dd>
+              <dd className="text-muted-foreground text-xs">
+                {count(r.returned)} of {count(r.eligible)} eligible players
+              </dd>
+            </div>
+          ))}
+        </dl>
+      ) : (
+        <p className="text-muted-foreground text-sm">No return data available.</p>
+      )}
+      <h4 className="font-semibold text-sm">How the clues played</h4>
+      <p className="text-muted-foreground text-xs">
+        Each player counts once per daily puzzle. Includes free solves. Only complete days with an
+        identifiable board are shown. A puzzle type stands in when the technique is unknown. Small
+        samples can be misleading.
+      </p>
+      {techniques.length ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm tabular-nums">
+            <caption className="sr-only">
+              Daily outcomes grouped by technique or puzzle type
+            </caption>
+            <thead>
+              <tr>
+                {["Clue", "Boards", "Plays", "Solved", "Reveals", "Open"].map((column) => (
+                  <th key={column} scope="col" className="px-2 py-2 font-medium">
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {techniques.map((t) => (
+                <tr key={`${t.kind}-${t.name}`} className="border-t">
+                  <th className="px-2 py-3 font-medium" scope="row">
+                    {t.name.replaceAll(/[_-]+/g, " ")}
+                    {t.kind === "type" ? " (type)" : ""}
+                  </th>
+                  <td className="px-2">{count(t.boards)}</td>
+                  <td className="px-2">{count(t.players)}</td>
+                  <td className="whitespace-nowrap px-2">
+                    {count(t.solved)} ({asPercent(t.solved / t.players)})
+                  </td>
+                  <td className="px-2">{count(t.revealed)}</td>
+                  <td className="px-2">{count(t.inProgress)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="text-muted-foreground text-sm">No completed days with clue data yet.</p>
+      )}
+    </section>
   );
 }

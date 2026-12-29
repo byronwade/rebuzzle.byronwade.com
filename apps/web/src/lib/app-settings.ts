@@ -3,6 +3,7 @@ export const APP_SETTINGS_STORAGE_KEY = "appSettings";
 export interface AppSettings {
   notifications: boolean;
   sound: boolean;
+  haptics: boolean;
   darkMode: boolean;
   emailNotifications: boolean;
   pushNotifications: boolean;
@@ -13,6 +14,7 @@ export function createDefaultAppSettings(darkMode = false): AppSettings {
   return {
     notifications: false,
     sound: true,
+    haptics: true,
     darkMode,
     emailNotifications: false,
     pushNotifications: false,
@@ -35,6 +37,7 @@ export function normalizeAppSettings(
         ? candidate.notifications
         : defaults.notifications,
     sound: typeof candidate.sound === "boolean" ? candidate.sound : defaults.sound,
+    haptics: typeof candidate.haptics === "boolean" ? candidate.haptics : defaults.haptics,
     darkMode: typeof candidate.darkMode === "boolean" ? candidate.darkMode : defaults.darkMode,
     emailNotifications:
       typeof candidate.emailNotifications === "boolean"
@@ -49,15 +52,13 @@ export function normalizeAppSettings(
 }
 
 export function readAppSettings(
-  storage: Pick<Storage, "getItem"> | undefined = typeof window === "undefined"
-    ? undefined
-    : window.localStorage,
+  storage?: Pick<Storage, "getItem">,
   defaults = createDefaultAppSettings()
 ): AppSettings {
-  if (!storage) return defaults;
-
   try {
-    const raw = storage.getItem(APP_SETTINGS_STORAGE_KEY);
+    const source = storage ?? (typeof window === "undefined" ? undefined : window.localStorage);
+    if (!source) return defaults;
+    const raw = source.getItem(APP_SETTINGS_STORAGE_KEY);
     return raw ? normalizeAppSettings(JSON.parse(raw), defaults) : defaults;
   } catch {
     return defaults;

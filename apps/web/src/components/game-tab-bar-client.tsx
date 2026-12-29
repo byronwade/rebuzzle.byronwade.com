@@ -23,7 +23,7 @@ export function GameTabBar() {
 
   return (
     <nav aria-label="Game menu" className="tab-bar lg:hidden">
-      <ul className="mx-auto grid max-w-md grid-cols-5">
+      <ul className="mx-auto grid max-w-md grid-cols-5 gap-1 px-2">
         {TAB_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
@@ -33,7 +33,27 @@ export function GameTabBar() {
                 className="tab-bar-item"
                 href={item.href}
               >
-                <Icon aria-hidden className="size-5" />
+                {item.href === "/" ? (
+                  <svg
+                    aria-hidden
+                    className="size-[22px]"
+                    fill="none"
+                    viewBox="0 0 28 28"
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeWidth="2.4"
+                  >
+                    <path d="M6 20 4 9Q3 5.5 7 5l9-1.5" />
+                    <rect x="9" y="8" width="15" height="16" rx="4" />
+                    <path
+                      d="M15 12.3 20.5 16 15 19.7Z"
+                      fill={pathname === "/" ? "#ffc73d" : "currentColor"}
+                      stroke="none"
+                    />
+                  </svg>
+                ) : (
+                  <Icon aria-hidden className="size-5" />
+                )}
                 <span>{item.label}</span>
               </Link>
             </li>

@@ -4,26 +4,23 @@
  * Helper functions for working with puzzle-type agnostic puzzles
  */
 
-import { getPuzzleTypeConfig } from "@/ai/config/puzzle-types";
+// Kept out of the AI registry so reading a display label never imports the
+// generation prompts or validation schemas. A contract test checks every label.
+const TYPE_NAMES: Readonly<Record<string, string>> = {
+  rebus: "Rebus Puzzle",
+  "word-puzzle": "Word Puzzle",
+  riddle: "Riddle",
+  "logic-grid": "Logic Grid Puzzle",
+  "number-sequence": "Number Sequence",
+  "caesar-cipher": "Caesar Cipher",
+  "word-ladder": "Word Ladder",
+  "pattern-recognition": "Pattern Recognition",
+  trivia: "Trivia Question",
+  "cryptic-crossword": "Cryptic Crossword Clue",
+};
 
-/**
- * Get the puzzle display field name for a given puzzle type
- * Different puzzle types may use different field names (e.g., rebus uses "rebusPuzzle", word-puzzle uses "puzzle")
- */
 export function getPuzzleDisplayFieldName(puzzleType: string): string {
-  try {
-    const _config = getPuzzleTypeConfig(puzzleType);
-    // Check schema to find the puzzle display field
-    // For rebus: it's "rebusPuzzle", for others it's usually "puzzle"
-    if (puzzleType === "rebus") {
-      return "rebusPuzzle";
-    }
-    // Default to "puzzle" for other types
-    return "puzzle";
-  } catch {
-    // Fallback to "puzzle" if config not found
-    return "puzzle";
-  }
+  return puzzleType === "rebus" ? "rebusPuzzle" : "puzzle";
 }
 
 /**
@@ -80,10 +77,5 @@ export function getPuzzleType(puzzle: PuzzleLike): string {
  * Get puzzle type display name
  */
 export function getPuzzleTypeName(puzzleType: string): string {
-  try {
-    const config = getPuzzleTypeConfig(puzzleType);
-    return config.name;
-  } catch {
-    return puzzleType;
-  }
+  return Object.hasOwn(TYPE_NAMES, puzzleType) ? TYPE_NAMES[puzzleType]! : puzzleType;
 }

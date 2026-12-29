@@ -230,6 +230,7 @@ async function fetchGameData(localDateKey: string): Promise<PublicGameData> {
       isCompleted: false,
       metadata: {
         ...metadata,
+        publishedAt: localDateKey,
         visualStyleId: puzzle.visual?.styleId,
       },
       blogPost: null,

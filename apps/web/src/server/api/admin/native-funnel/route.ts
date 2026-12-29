@@ -1,4 +1,5 @@
 import { nativeGrowthEventOps } from "@/db/analytics-ops";
+import { dailyReturnReport, getTechniqueSummary } from "@/db/daily-insights";
 import { verifyAdminAccess } from "@/lib/admin-auth";
 import { HttpResponse } from "@/lib/http/response";
 
@@ -17,14 +18,16 @@ export async function GET(request: Request) {
 
     const end = new Date();
     const start = new Date(end.getTime() - 30 * 24 * 60 * 60 * 1000);
-    const [summary, dailyPuzzleQuality] = await Promise.all([
+    const [summary, dailyPuzzleQuality, dailyReturns] = await Promise.all([
       nativeGrowthEventOps.getSummary(start, end),
       nativeGrowthEventOps.getDailyPuzzleQuality(start, end),
+      dailyReturnReport(end),
     ]);
+    const techniques = await getTechniqueSummary(dailyPuzzleQuality, end);
     return HttpResponse.json(
       {
         period: { start: start.toISOString(), end: end.toISOString() },
-        summary: { ...summary, dailyPuzzleQuality },
+        summary: { ...summary, dailyPuzzleQuality, dailyReturns, techniques },
       },
       { headers: noStore }
     );

@@ -433,18 +433,26 @@ it.each(["2026-10-24", "2026-10-26"])(
 );
 
 it("restores persisted feedback without exposing unguessed words", async () => {
+  const { buildGuessReaction } = await import("@/lib/game/reactions");
+  const reaction = buildGuessReaction({
+    guess: row.attemptedAnswer,
+    similarity: 75,
+    attemptsLeft: 2,
+    correct: false,
+  });
+  expect(reaction.tier).toBe("close");
   jest.mocked(db.puzzleAttemptOps.findByUserAndPuzzle).mockResolvedValue([
     {
       ...row,
       similarity: 75,
-      reaction: { tier: "close", line: "You're circling it. One word off, maybe less." },
+      reaction,
       wordResults: [{ word: "TRY", correct: false, similarity: 25 }],
     },
   ] as never);
   const body = await (await get()).json();
   expect(body.attempts[0]).toMatchObject({
     similarity: 75,
-    reaction: { tier: "close", line: "You're circling it. One word off, maybe less." },
+    reaction,
     wordResults: [{ word: "TRY", correct: false, similarity: 25 }],
   });
   expect(body.answer).toBeUndefined();

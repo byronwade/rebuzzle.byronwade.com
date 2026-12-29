@@ -19,10 +19,7 @@ type RebuzzleMarkProps = {
   title?: string;
 };
 
-/**
- * Game mark — a blue solve chip with a token ring.
- * Brand-colored so it stays distinct in light and dark UI.
- */
+/** Eve, drawn with the same grid as the native play tile. */
 export function RebuzzleMark({ className, title }: RebuzzleMarkProps) {
   return (
     <svg
@@ -30,13 +27,22 @@ export function RebuzzleMark({ className, title }: RebuzzleMarkProps) {
       className={cn("shrink-0", className)}
       fill="none"
       role={title ? "img" : undefined}
-      viewBox="0 0 32 32"
+      viewBox="-1 -1 43 43"
       xmlns="http://www.w3.org/2000/svg"
     >
       {title ? <title>{title}</title> : null}
-      <rect width="32" height="32" rx="9" fill="#3A6AE0" />
-      <circle cx="16" cy="16" r="7.5" fill="#F7F4EE" />
-      <circle cx="16" cy="16" r="5.25" fill="none" stroke="#0A0A0A" strokeWidth="2.25" />
+      <g transform="rotate(-6 20 20)">
+        <rect x="2" y="7" width="33" height="32" rx="10" fill="#142976" />
+        <rect x="2" y="5" width="33" height="32" rx="10" fill="#264fc5" />
+        <path d="M13 16v3m11-3v3" stroke="#fff" strokeWidth="4" strokeLinecap="round" />
+        <path d="M13 26Q18.5 31.5 24 26" stroke="#fff" strokeWidth="2.8" strokeLinecap="round" />
+        <path
+          d="M33 .5 35 5 40 7 35 9 33 14 31 9 26 7 31 5Z"
+          stroke="#191e32"
+          strokeLinejoin="round"
+          fill="#ffc73d"
+        />
+      </g>
     </svg>
   );
 }

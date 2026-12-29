@@ -249,7 +249,7 @@ export function StatsTab({
               value={`${Math.round(stats.userEngagement.averageSessionDuration / 60)}m`}
             />
             <MetricCard
-              description="Percentage of users who return the day after their first visit"
+              description="Share who guessed again on the day after their first daily guess. See Daily returns for sample size."
               icon={<TrendingUp className="h-5 w-5" />}
               subtitle={`7-day: ${stats.userEngagement.retention.day7.toFixed(1)}%`}
               title="1-Day Retention"

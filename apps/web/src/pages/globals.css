@@ -1133,81 +1133,7 @@
   box-shadow:
     0 1px 2px rgb(0 0 0 / 0.32),
     0 18px 40px -20px rgb(0 0 0 / 0.45);
-  transition:
-    min-height 420ms var(--ease),
-    padding 420ms var(--ease),
-    border-radius 420ms var(--ease),
-    box-shadow 420ms var(--ease),
-    background 280ms var(--ease),
-    color 280ms var(--ease);
-}
-
-/* Ink Pictogram boards — authored for paper; never sit on cinema black. */
-.puzzle-stage-plate--paper {
-  background: var(--puzzle-canvas, #f4f6f3);
-  color: var(--puzzle-ink, #1a1f1c);
-  border-color: rgb(26 31 28 / 0.1);
-  box-shadow:
-    0 1px 2px rgb(26 31 28 / 0.08),
-    0 18px 40px -24px rgb(26 31 28 / 0.22);
-}
-
-.puzzle-stage[data-state="docked"] .puzzle-stage-plate {
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.25),
-    0 12px 28px -18px rgb(0 0 0 / 0.4);
-}
-
-.puzzle-stage[data-state="docked"] .puzzle-stage-plate--paper {
-  box-shadow:
-    0 1px 2px rgb(26 31 28 / 0.06),
-    0 10px 22px -16px rgb(26 31 28 / 0.18);
-}
-
-/* The stage glow is retired: Thorbis overlays are a mix, never a blur (D-021). */
-.puzzle-stage-glow {
-  display: none;
-}
-
-.puzzle-stage-content {
-  transform-origin: top center;
-}
-
-.puzzle-stage[data-state="compact"] .puzzle-container-responsive {
-  padding: 0.4rem 1rem;
-}
-
-/* Kill stage size transitions while compact — they fight the shell resize. */
-.puzzle-stage[data-state="compact"] .puzzle-stage-plate,
-.puzzle-stage[data-state="compact"] .puzzle-stage-content {
-  transition: none;
-}
-
-.puzzle-stage-plate {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  isolation: isolate;
-  min-height: var(--stage-min);
-  padding: var(--stage-pad) clamp(1rem, 4vw, 2rem);
-  border-radius: var(--stage-radius);
-  /* The stage is a Thorbis dark sheet in both themes: one flat fill, a real
-     1px rim that follows the radius, and a short lift (no gradient, no glow). */
-  background-color: #171717;
-  color: #f7f4ee;
-  border: 1px solid rgb(247 244 238 / 0.1);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.32),
-    0 18px 40px -20px rgb(0 0 0 / 0.45);
-  transition:
-    min-height 420ms var(--ease),
-    padding 420ms var(--ease),
-    border-radius 420ms var(--ease),
-    box-shadow 420ms var(--ease),
-    background 280ms var(--ease),
-    color 280ms var(--ease);
+  transition: transform 180ms var(--ease), opacity 180ms var(--ease);
 }
 
 /* Ink Pictogram boards — authored for paper; never sit on cinema black. */
@@ -1689,3 +1615,285 @@
 }
 
 :root { --font-inter: "Inter Variable"; --font-geist-mono: "Geist Mono Variable"; --font-pixel: "Press Start 2P"; }
+
+
+/* The daily puzzle is one play surface, with the answer close to the clue. */
+.daily-board[data-fresh] {
+  justify-content: safe center;
+}
+.daily-board[data-fresh] .puzzle-area {
+  flex: 0 1 auto;
+}
+.daily-board[data-fresh] .play-stage {
+  flex: 0 1 auto;
+  padding-bottom: 0;
+}
+.daily-heading, .daily-turns {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:100%;
+  max-width:42rem;
+  gap:0.5rem;
+  flex-shrink:0;
+}
+.daily-heading {
+  margin-bottom:clamp(0.5rem,1.6vh,1rem);
+  flex-wrap:wrap;
+}
+.daily-title {
+  font-size:clamp(1.375rem,4vw,2rem);
+  letter-spacing:-0.05em;
+  line-height:1.15;
+  font-weight:750;
+  color:hsl(var(--foreground));
+  text-wrap:balance;
+}
+.daily-board .puzzle-stage-plate {
+  border-radius: 1.25rem;
+  border-color: hsl(var(--foreground) / 0.16);
+  box-shadow: 0 3px 0 hsl(var(--foreground) / 0.1);
+}
+.daily-board .puzzle-stage-plate:not(.puzzle-stage-plate--paper) {
+  background: #202124;
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.075) 0.8px, transparent 1px);
+  background-size: 18px 18px;
+}
+.daily-board .puzzle-stage-glow { display:none; }
+.daily-board .puzzle-stage-caption {
+  margin-top:1rem;
+  font-size:0.875rem;
+  color:hsl(var(--muted-foreground));
+}
+.daily-board .play-dock {
+  background: hsl(var(--background));
+  padding-top:clamp(0.625rem,2vh,1.25rem);
+}
+.daily-turns {
+  margin:0 auto 0.875rem;
+  min-height:2.5rem;
+}
+.daily-mark {
+  display:inline-grid;
+  place-items:center;
+  width:2.375rem;
+  height:2.25rem;
+  border-radius:0.625rem;
+  border:1px solid hsl(var(--foreground) / 0.25);
+  background:hsl(var(--foreground) / 0.06);
+  color:hsl(var(--muted-foreground));
+  font-size:1rem;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+}
+.daily-mark[data-state="open"]{
+  background:transparent;
+  border-style:dashed;
+  border-color:hsl(var(--foreground) / 0.4);
+}
+.daily-mark[data-state="current"]{
+  color:white;
+  border-color:#2757c7;
+  background:#2e5bd0;
+  box-shadow:0 2px 0 #21449a;
+}
+.daily-mark:is([data-state="close"],[data-state="warm"]){
+  color:hsl(var(--warning));
+  background:hsl(var(--warning) / 0.11);
+  border-color:hsl(var(--warning) / 0.6);
+}
+.daily-mark[data-state="correct"]{
+  color:hsl(var(--success));
+  background:hsl(var(--success) / 0.11);
+  border-color:hsl(var(--success) / 0.6);
+}
+.daily-board .answer-bar {
+  background:hsl(var(--card));
+  border:1px solid hsl(var(--foreground) / 0.24);
+  box-shadow:0 2px 0 hsl(var(--foreground) / 0.1);
+}
+.daily-board .answer-bar:focus-within {
+  outline:2px solid hsl(var(--brand));
+  outline-offset:3px;
+}
+.daily-board .answer-send {
+  background:hsl(var(--foreground));
+  color:hsl(var(--background));
+  box-shadow:0 2px 0 hsl(var(--foreground) / 0.18);
+}
+.daily-board .answer-send:disabled {
+  opacity:1;
+  color:hsl(var(--muted-foreground));
+  background:hsl(var(--inset));
+  box-shadow:none;
+}
+.daily-board .answer-send:enabled:hover { background:#2e5bd0; color:white; }
+@media (prefers-reduced-motion:no-preference) {
+  .daily-mark[data-settle] { animation:daily-stamp 260ms cubic-bezier(.22,.8,.3,1) both; }
+  .daily-board .answer-send:enabled:active { transform:translateY(2px); box-shadow:none; }
+}
+@keyframes daily-stamp {
+  0% { transform:scale(0.88) rotate(-4deg); }
+  55% { transform:scale(1.09) rotate(1deg); }
+  100% { transform:scale(1) rotate(0); }
+}
+@media (max-width:420px) {
+  .daily-heading { gap:0.25rem; }
+  .daily-heading .daily-title { font-size:1.25rem; }
+  .daily-board .answer-send { padding-inline:0.75rem; }
+}
+@media (max-height:720px) {
+  .daily-board .puzzle-stage[data-state="hero"] { --stage-min:clamp(120px,23vh,168px); --stage-pad:1rem; }
+  .daily-board .puzzle-stage-caption { margin-top:0.625rem; }
+  .daily-turns { margin-bottom:0.625rem; }
+}
+@media (max-height:540px) {
+  .daily-board .daily-heading { margin-bottom:0.25rem; }
+  .daily-board .puzzle-stage[data-state="hero"] { --stage-min:90px; --stage-pad:0.5rem; }
+}
+
+/* The play screen uses the same solid tile shapes and colors as the iOS game. */
+.play-chrome, .daily-board, .tab-bar {
+  --play-outline:#252a3c;
+  --play-tint:#ecf0ff;
+  --play-blue:#264fc5;
+  --play-edge:#142976;
+}
+.dark :is(.play-chrome,.daily-board,.tab-bar) {
+  --play-outline:#9298ac;
+  --play-tint:#242e49;
+}
+.play-chrome .play-brand {
+  font-family: "Arial Rounded MT Bold", var(--font-inter), sans-serif;
+  font-size: clamp(1.25rem,5vw,1.6rem);
+  letter-spacing: -0.06em;
+  font-weight: 820;
+}
+.play-chrome .play-key {
+  position:relative;
+  isolation:isolate;
+  width:44px;
+  height:44px;
+  flex:none;
+  color:hsl(var(--foreground));
+  background:transparent;
+}
+.play-chrome .play-key::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:3px 2px 4px;
+  border:1.5px solid var(--play-outline);
+  background:hsl(var(--card));
+  border-radius:12px;
+  box-shadow:0 2px 0 var(--play-outline);
+}
+.play-chrome .play-key:hover::before { background:var(--play-tint); }
+.play-chrome .play-key:active::before { box-shadow:none; }
+.play-chrome .play-link[aria-current="page"], .tab-bar .tab-bar-item[aria-current="page"] {
+  background:var(--play-blue);
+  color:white;
+  box-shadow:0 3px 0 var(--play-edge);
+}
+.play-chrome .play-link { border-radius:0.75rem; font-weight:650; }
+.tab-bar { padding-top:0.4375rem; padding-bottom:calc(0.625rem + env(safe-area-inset-bottom)); }
+.tab-bar .tab-bar-item {
+  height:3.125rem;
+  font-size:clamp(.65rem,2.9vw,.75rem);
+  border-radius:0.8125rem;
+  color:hsl(var(--muted-foreground));
+  font-weight:600;
+}
+.tab-bar .tab-bar-item[aria-current="page"] svg { color:white; }
+.tab-bar-item:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
+.daily-card {
+  width:100%;
+  border:2px solid var(--play-outline);
+  border-radius:1.25rem;
+  background:hsl(var(--card));
+  box-shadow:0 4px 0 var(--play-outline);
+  margin-bottom:4px;
+  overflow:clip;
+}
+.daily-card .daily-heading {
+  padding:0.75rem 1rem;
+  margin:0;
+  border-bottom:1px solid hsl(var(--border));
+}
+.daily-card .daily-title {
+  display:flex;
+  flex-direction:column;
+  gap:0.175rem;
+  font-size:clamp(1.375rem,4.8vw,1.75rem);
+  line-height:1.15;
+  letter-spacing:-.045em;
+  font-weight:800;
+  min-width:0;
+  flex:1 1 7rem;
+}
+.daily-date {
+  font-size:0.75rem;
+  letter-spacing:0;
+  line-height:1.4;
+  font-weight:650;
+  color:#264fc5;
+}
+.dark .daily-date { color:#a6beff; }
+.daily-card .puzzle-stage .puzzle-stage-plate {
+  border:none;
+  box-shadow:none;
+  border-radius:0;
+}
+.daily-card .puzzle-stage-plate--toggleable:focus-visible {
+  outline:3px solid hsl(var(--ring));outline-offset:-4px;
+}
+.daily-card .daily-turns {
+  margin:0;
+  padding:0.75rem 1rem;
+  background:var(--play-tint);
+  border-top:1px solid hsl(var(--border));
+}
+.daily-card .puzzle-stage-toggle-hint { margin:0; padding:.375rem 0; }
+.daily-card .daily-hints {
+  color:#674709;
+  background:#fff1be;
+  border:1px solid #d6a438;
+  border-radius:0.75rem;
+}
+.daily-card .daily-hints:active { background:#ffe489; }
+.daily-board .solve-result-card {
+  border:2px solid var(--play-outline);
+  border-radius:1.25rem;
+  background:hsl(var(--card));
+  box-shadow:0 4px 0 var(--play-outline);
+}
+.daily-board .answer-bar { border:1.5px solid hsl(var(--foreground) / 0.48); }
+.daily-board .answer-send:enabled {
+  background:var(--play-blue);
+  box-shadow:0 3px 0 var(--play-edge);
+  color:#fff;
+}
+@media(max-width:430px) {
+  .daily-card .daily-heading { padding:.625rem .75rem; }
+  .daily-card .daily-turns { padding:.625rem .75rem; }
+  .daily-card .daily-hints { padding-inline:.625rem; }
+  .daily-card .daily-title { font-size:1.375rem; }
+  .daily-date { font-size:.6875rem; }
+  .daily-card .daily-difficulty > span { gap:.3rem; padding:.3rem .4rem; }
+}
+@media(max-width:370px) {
+  .play-chrome .play-brand { font-size:1.125rem; gap:.375rem; }
+  .play-chrome .play-brand svg { width:1.75rem;height:1.75rem; }
+  .play-chrome .bar-content { padding-inline:.5rem; gap:.125rem; }
+  .daily-card .daily-difficulty > span > span:last-child { display:none; }
+  .daily-card .daily-hints { padding-inline:.5rem; }
+}
+@media(max-height:675px) {
+  .daily-card .daily-heading,.daily-card .daily-turns { padding-block:.375rem; }
+  .daily-board .play-dock { padding-top:.5rem; }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .play-chrome .play-key:active {transform:translateY(2px);}
+  .play-chrome .play-brand:hover svg { transform:rotate(4deg); }
+  .play-chrome .play-brand svg { transition:transform 160ms ease-out; }
+}

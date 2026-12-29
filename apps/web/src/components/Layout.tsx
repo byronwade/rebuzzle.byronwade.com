@@ -4,6 +4,7 @@ import { type ReactNode, useEffect } from "react";
 import dynamic from "@/components/LazyComponent";
 import { clearDocumentScrollLock } from "@/lib/document-scroll-lock";
 import { cn } from "@/lib/utils";
+import { DailyMasthead } from "./daily-play-client";
 import { GameProvider, useGameContext } from "./GameContext";
 import { GameRail } from "./game-rail-client";
 import { GameTabBar } from "./game-tab-bar-client";
@@ -79,11 +80,19 @@ function LayoutContent({
 
   const chrome = (
     <div className="flex min-h-0 flex-1">
-      <GameRail isPlaying={isPlaying} nextPlayTime={nextPlayTime ?? null} />
+      {!isGamePage && <GameRail isPlaying={isPlaying} nextPlayTime={nextPlayTime ?? null} />}
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* The skip link lives once, in the root layout, targeting #main-content. */}
-        <Header gameState={gameState} nextPlayTime={nextPlayTime ?? null} puzzleType={puzzleType} />
+        {isGamePage ? (
+          <DailyMasthead puzzleType={puzzleType} />
+        ) : (
+          <Header
+            gameState={gameState}
+            nextPlayTime={nextPlayTime ?? null}
+            puzzleType={puzzleType}
+          />
+        )}
 
         <main
           className={cn(

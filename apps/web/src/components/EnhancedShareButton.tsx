@@ -320,7 +320,7 @@ export function EnhancedShareButton({
               <TooltipTrigger asChild>
                 <Button
                   aria-label="Share your result"
-                  className="flex-[1.4]"
+                  className="min-h-11 flex-[1.4]"
                   disabled={isSharing}
                   onClick={() => void handleShare("native")}
                   size={size}

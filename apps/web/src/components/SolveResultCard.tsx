@@ -5,7 +5,6 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
 import { EnhancedShareButton } from "@/components/EnhancedShareButton";
-import { Timer } from "@/components/Timer";
 import { Button } from "@/components/ui/button";
 import { WordleStatsPanel } from "@/components/WordleStatsPanel";
 import { getStreakTease } from "@/lib/game/streak-tease";
@@ -18,12 +17,12 @@ type PerceptionChoice = "too_easy" | "just_right" | "too_hard";
 const PERCEPTION_OPTIONS: { id: PerceptionChoice; label: string }[] = [
   { id: "too_easy", label: "Too easy" },
   { id: "just_right", label: "Just right" },
-  { id: "too_hard", label: "Brutal" },
+  { id: "too_hard", label: "Too hard" },
 ];
 
 export interface SolveResultCardProps {
   success: boolean;
-  score: number;
+  score: number | null;
   streak: number;
   attempts: number;
   maxAttempts: number;
@@ -32,7 +31,6 @@ export interface SolveResultCardProps {
   explanation?: string | null;
   lateSolve?: boolean;
   revealed?: boolean;
-  nextPlayTime?: Date | null;
   nearMiss?: boolean;
   isLucky?: boolean;
   dayBonusMultiplier?: number | null;
@@ -138,7 +136,6 @@ export function SolveResultCard({
   explanation = null,
   lateSolve = false,
   revealed = false,
-  nextPlayTime = null,
   nearMiss = false,
   isLucky = false,
   dayBonusMultiplier = null,
@@ -164,8 +161,8 @@ export function SolveResultCard({
 }: SolveResultCardProps) {
   const { isGuest, userId } = useAuth();
   const { value: displayScore, done: scoreDone } = useCountUp(
-    success ? score : 0,
-    success && score > 0
+    success ? (score ?? 0) : 0,
+    success && score !== null && score > 0
   );
   const streakTease = getStreakTease(streak, success, {
     streakFrozen,
@@ -174,9 +171,10 @@ export function SolveResultCard({
   const played = Math.max(totalGames, 0);
   const winCount = Math.max(wins, 0);
   const winRate = played > 0 ? Math.round((winCount / played) * 100) : 0;
-  const showAnswer = Boolean(answer) && !success;
+  const showAnswer = Boolean(answer);
   const [showStats, setShowStats] = useState(false);
   const [perceptionOverride, setPerceptionOverride] = useState<PerceptionChoice | null>(null);
+  const [ratingFailed, setRatingFailed] = useState(false);
   const [perceptionSaving, setPerceptionSaving] = useState(false);
   const storedPerception = useSyncExternalStore(
     () => () => {},
@@ -202,21 +200,14 @@ export function SolveResultCard({
   const levelProgress = success && totalPoints > 0 ? getLevelProgress(totalPoints) : 0;
   const showLevelRim = success && scoreDone && levelProgress >= 85;
 
-  useEffect(() => {
-    if (!scoreDone) return;
-    if (success && streak > 0) {
-      haptics.tap();
-    }
-  }, [scoreDone, success, streak]);
-
   async function submitPerception(choice: PerceptionChoice) {
     if (!puzzleId || perceptionSaving || perception) return;
+    setRatingFailed(false);
     setPerceptionSaving(true);
     setPerceptionOverride(choice);
     haptics.tap();
     try {
-      localStorage.setItem(`difficultyPerception:${puzzleId}`, choice);
-      await fetch("/api/puzzles/difficulty-feedback", {
+      const response = await fetch("/api/puzzles/difficulty-feedback", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         credentials: "include",
@@ -229,21 +220,29 @@ export function SolveResultCard({
           attemptNumber: attempts,
         }),
       });
+      if (!response.ok) throw new Error("Rating not saved");
+      try {
+        localStorage.setItem(`difficultyPerception:${puzzleId}`, choice);
+      } catch {
+        // The server accepted the rating even if device storage is unavailable.
+      }
     } catch {
-      // Non-blocking — local selection still stands
+      setRatingFailed(true);
+      setPerceptionOverride(null);
+    } finally {
+      setPerceptionSaving(false);
     }
-    setPerceptionSaving(false);
   }
 
   return (
     <div
-      aria-live="polite"
       className={cn(
         "solve-result-card w-full rounded-2xl border px-4 py-4",
         success ? "border-success/30 bg-success/[0.06]" : "border-border bg-card",
         className
       )}
-      role="status"
+      aria-label="Daily result"
+      role="region"
     >
       <div className="flex items-start gap-3">
         <div
@@ -255,7 +254,7 @@ export function SolveResultCard({
           {success ? <Check className="h-5 w-5" strokeWidth={2.5} /> : <Lock className="h-4 w-4" />}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="font-semibold text-foreground text-base tracking-tight">
+          <p className="font-bold text-foreground text-xl tracking-tight" role="status">
             {success ? "Solved" : revealed ? "Answer revealed" : "Out of guesses"}
           </p>
           <p
@@ -283,8 +282,10 @@ export function SolveResultCard({
       {showAnswer ? (
         <div className="mt-4 rounded-xl border border-border/70 bg-background/70 px-3.5 py-3">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="font-medium text-xs text-subtle">Answer</p>
-            {typeof closestSimilarity === "number" && closestSimilarity > 0 ? (
+            <p className="font-medium text-xs text-subtle">
+              {success ? "The connection" : "Answer"}
+            </p>
+            {!success && typeof closestSimilarity === "number" && closestSimilarity > 0 ? (
               <p className="font-medium text-xs text-subtle">Closest · {closestSimilarity}%</p>
             ) : null}
           </div>
@@ -292,11 +293,6 @@ export function SolveResultCard({
           {explanation ? (
             <p className="mt-1.5 text-muted-foreground text-sm leading-relaxed">{explanation}</p>
           ) : null}
-          <Button asChild className="mt-2.5" size="sm" variant="link">
-            <Link className="h-auto px-0" href={resultsHref}>
-              Explain more
-            </Link>
-          </Button>
         </div>
       ) : null}
 
@@ -320,9 +316,11 @@ export function SolveResultCard({
           </div>
           <div>
             <p className="font-semibold text-foreground text-xl tabular-nums tracking-tight">
-              {displayScore}
+              {score === null ? hintsUsed : displayScore}
             </p>
-            <p className="mt-0.5 font-medium text-xs text-subtle">Points</p>
+            <p className="mt-0.5 font-medium text-xs text-subtle">
+              {score === null ? "Hints used" : "Points"}
+            </p>
             {isLucky && scoreDone ? (
               <p className="mt-1 font-medium text-xs text-subtle">×2</p>
             ) : null}
@@ -375,6 +373,28 @@ export function SolveResultCard({
         ) : null}
       </div>
 
+      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-stretch">
+        <EnhancedShareButton
+          className="flex-1"
+          success={success}
+          attempts={attempts}
+          maxAttempts={maxAttempts}
+          lateSolve={lateSolve}
+          streak={streak}
+          nearMiss={nearMiss}
+        />
+        <Button
+          asChild
+          className="h-11 sm:flex-1"
+          size="sm"
+          variant={success || showAnswer ? "outline" : "default"}
+        >
+          <Link href={resultsHref}>
+            {success || showAnswer ? "Full results" : "See the answer"}
+          </Link>
+        </Button>
+      </div>
+
       {puzzleId ? (
         <div className="mt-3">
           <p className="mb-1.5 font-medium text-xs text-subtle">How was it?</p>
@@ -384,7 +404,7 @@ export function SolveResultCard({
               return (
                 <button
                   className={cn(
-                    "min-h-11 flex-1 rounded-lg border px-2 py-1.5 font-medium text-xs transition-colors sm:min-h-0",
+                    "min-h-11 flex-1 rounded-lg border px-2 py-1.5 font-medium text-xs transition-colors",
                     selected
                       ? "border-foreground bg-foreground text-background"
                       : "border-border bg-background/50 text-muted-foreground hover:text-foreground"
@@ -399,26 +419,23 @@ export function SolveResultCard({
               );
             })}
           </div>
-          {perception ? (
-            <p className="mt-1.5 text-center text-subtle text-xs">Tunes tomorrow.</p>
+          {ratingFailed || perception ? (
+            <p className="mt-1.5 text-center text-muted-foreground text-xs" role="status">
+              {ratingFailed
+                ? "Rating couldn’t be saved. Tap to try again."
+                : perceptionSaving
+                  ? "Saving…"
+                  : "Thanks for rating this puzzle."}
+            </p>
           ) : null}
         </div>
       ) : null}
-
-      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/40 px-3 py-2.5">
-        <p className="min-w-0 truncate text-muted-foreground text-xs">Next puzzle</p>
-        <Timer
-          className="shrink-0 font-mono text-foreground text-xs tabular-nums"
-          compact
-          nextPlayTime={nextPlayTime}
-        />
-      </div>
 
       {scoreDone && (guessDistribution || played > 0) ? (
         <div className="mt-3">
           <button
             aria-expanded={showStats}
-            className="inline-flex min-h-11 items-center font-medium text-xs text-subtle underline-offset-2 hover:text-foreground hover:underline sm:min-h-0"
+            className="inline-flex min-h-11 items-center font-medium text-xs text-subtle underline-offset-2 hover:text-foreground hover:underline"
             onClick={() => setShowStats((open) => !open)}
             type="button"
           >
@@ -442,28 +459,6 @@ export function SolveResultCard({
           ) : null}
         </div>
       ) : null}
-
-      <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-stretch">
-        <EnhancedShareButton
-          className="flex-1"
-          success={success}
-          attempts={attempts}
-          maxAttempts={maxAttempts}
-          lateSolve={lateSolve}
-          streak={streak}
-          nearMiss={nearMiss}
-        />
-        <Button
-          asChild
-          className="h-11 sm:h-8 sm:flex-1"
-          size="sm"
-          variant={success || showAnswer ? "outline" : "default"}
-        >
-          <Link href={resultsHref}>
-            {success || showAnswer ? "Full results" : "See the answer"}
-          </Link>
-        </Button>
-      </div>
 
       {showGuestSave && (isGuest || !userId) && success ? (
         <div className="mt-3 rounded-xl border border-border/70 bg-background/50 px-3 py-3">
