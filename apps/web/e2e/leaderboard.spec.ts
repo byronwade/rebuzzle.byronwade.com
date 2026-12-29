@@ -46,7 +46,8 @@ test.describe("Leaderboard", () => {
     const allTime = page.getByRole("radio", { name: "All time" });
     await expect(allTime).toBeChecked();
 
-    await allTime.press("ArrowRight");
+    // The group picks a list only while the key is down, so hold it as long as a finger would.
+    await allTime.press("ArrowRight", { delay: 100 });
     const streaks = page.getByRole("radio", { name: "Streaks" });
     await expect(streaks).toBeChecked();
     await expect(streaks).toBeFocused();
