@@ -6,7 +6,7 @@
  * This script fixes incorrect indexes and adds missing ones:
  * - Drops incorrect indexes (isActive, earnedAt)
  * - Creates correct indexes (active, unlockedAt)
- * - Adds missing indexes from create-indexes.ts
+ * - Adds the indexes that were missing at the time (create-indexes.ts now covers them all)
  *
  * Usage: tsx scripts/fix-indexes.ts
  */

@@ -98,16 +98,15 @@ export function utcDateKey(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Record today's UTC play date for the profile calendar (capped). */
+/** Record a day played, on the player's own calendar, for the profile calendar (capped). */
 export function recordRecentPlayDate(
   current: string[] | null | undefined,
-  date: Date = new Date(),
+  dayKey: string,
   affectsStreak = true
 ): string[] {
   if (!affectsStreak) return Array.isArray(current) ? [...current] : [];
-  const key = utcDateKey(date);
-  const prior = Array.isArray(current) ? current.filter((entry) => entry !== key) : [];
-  return [key, ...prior].slice(0, RECENT_PLAY_DATES_CAP);
+  const prior = Array.isArray(current) ? current.filter((entry) => entry !== dayKey) : [];
+  return [dayKey, ...prior].slice(0, RECENT_PLAY_DATES_CAP);
 }
 
 /** Whole calendar days from `fromKey` to `toKey` (YYYY-MM-DD). */

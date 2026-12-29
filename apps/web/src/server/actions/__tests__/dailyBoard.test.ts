@@ -27,7 +27,7 @@ jest.mock("../puzzleGenerationActions", () => ({
   getTodaysPuzzle: (...args: unknown[]) => getPuzzle(...args),
 }));
 
-import { loadDailyBoard } from "../gameActions";
+import { fetchGameOverSolution, loadDailyBoard } from "../gameActions";
 
 describe("daily board request", () => {
   beforeEach(() => {
@@ -56,6 +56,7 @@ describe("daily board request", () => {
     expect(revoked).toHaveBeenCalledTimes(1);
     expect(stableZone).toHaveBeenCalledTimes(1);
     expect(getAttempt).toHaveBeenCalledWith("guest", getPuzzle.mock.calls[0][1]);
+    expect(result.puzzleDay).toBe(getPuzzle.mock.calls[0][1]);
     expect(getPuzzle.mock.calls[0][2]).toEqual({ allowAiGenerate: false });
     expect(checkAdmin).not.toHaveBeenCalled();
     expect(result.gameData.id).toBe("fixture");
@@ -63,9 +64,20 @@ describe("daily board request", () => {
   });
   it("does not let uncertainty reopen a locked day", async () => {
     getAttempt.mockRejectedValueOnce(new Error("fixture failure"));
-    const result = await loadDailyBoard(false);
-    expect(result.attemptStatus).toMatchObject({ hasAttempt: true, statusUnknown: true });
-    expect(result.previewAllowed).toBe(false);
+    await expect(loadDailyBoard(false)).rejects.toThrow("fixture failure");
+  });
+  it("fails when the puzzle can't be read, instead of claiming there is none", async () => {
+    getPuzzle.mockResolvedValueOnce({ success: false, error: "Unable to load today's puzzle" });
+    await expect(loadDailyBoard(false)).rejects.toThrow(/could not be read/);
+  });
+  it("tells the answer only to a player who has finished", async () => {
+    expect(await fetchGameOverSolution()).toMatchObject({ locked: false, answer: "" });
+    getAttempt.mockResolvedValueOnce({ hasAttempt: true, wasSuccessful: true });
+    expect(await fetchGameOverSolution()).toMatchObject({ locked: true, answer: "do not expose" });
+  });
+  it("does not send a player back to solve a puzzle because the results can't be read", async () => {
+    getAttempt.mockRejectedValueOnce(new Error("fixture failure"));
+    await expect(fetchGameOverSolution()).rejects.toThrow("fixture failure");
   });
   it("never reuses another request's identity or permits a revoked preview", async () => {
     checkAdmin.mockResolvedValueOnce(true);

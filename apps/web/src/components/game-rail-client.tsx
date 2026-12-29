@@ -101,9 +101,13 @@ export function GameRail({ nextPlayTime, isPlaying }: GameRailProps) {
             </ul>
             <p className="mt-3 text-subtle text-xs [@media(pointer:coarse)]:hidden">
               <kbd className="rounded border border-border bg-card px-1 font-mono text-[11px]">
+                Ctrl&nbsp;K
+              </kbd>{" "}
+              or{" "}
+              <kbd className="rounded border border-border bg-card px-1 font-mono text-[11px]">
                 ⌘&nbsp;K
               </kbd>{" "}
-              command menu
+              to jump
             </p>
           </nav>
         </div>

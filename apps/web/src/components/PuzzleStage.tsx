@@ -18,7 +18,6 @@ interface PuzzleStageProps {
    * `compact` while the mobile keyboard is open — full puzzle, top-pinned plate.
    */
   state: StageState;
-  question?: string;
   /** Generative composed board (Ink Pictograms / text / images). */
   visual?: PuzzleVisual;
   /**
@@ -43,7 +42,6 @@ export function PuzzleStage({
   puzzle,
   puzzleType,
   state,
-  question,
   visual,
   onToggleSize,
   sizeExpanded = false,
@@ -106,7 +104,6 @@ export function PuzzleStage({
         </div>
       )}
 
-      {question && state !== "compact" ? <p className="puzzle-stage-caption">{question}</p> : null}
       {toggleable ? (
         <p className="puzzle-stage-toggle-hint" aria-hidden>
           {sizeExpanded ? "Tap puzzle to shrink" : "Tap puzzle to enlarge"}

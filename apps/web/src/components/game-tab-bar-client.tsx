@@ -1,6 +1,6 @@
 "use client";
 
-import { BookOpen, Ellipsis } from "lucide-react";
+import { Ellipsis } from "lucide-react";
 import { useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -8,8 +8,9 @@ import { GAME_MENU, isMenuItemActive, MORE_LINKS } from "@/lib/game-menu";
 import { usePathname } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
 
-// Four modes fit a thumb's reach; How to play moves into More with the small print.
-const TAB_ITEMS = GAME_MENU.filter((item) => item.href !== "/how-it-works");
+// Four modes fit a thumb's reach; the rest move into More with the small print.
+const TAB_ITEMS = GAME_MENU.slice(0, 4);
+const MORE_ITEMS = GAME_MENU.slice(4);
 
 /**
  * Phone game menu: a bottom tab bar, the pattern every mobile game and
@@ -19,11 +20,11 @@ const TAB_ITEMS = GAME_MENU.filter((item) => item.href !== "/how-it-works");
 export function GameTabBar() {
   const pathname = usePathname();
   const [moreOpen, setMoreOpen] = useState(false);
-  const moreActive = isMenuItemActive(pathname, "/how-it-works");
+  const moreActive = MORE_ITEMS.some(({ href }) => isMenuItemActive(pathname, href));
 
   return (
     <nav aria-label="Game menu" className="tab-bar lg:hidden">
-      <ul className="mx-auto grid max-w-md grid-cols-5 gap-1 px-2">
+      <ul className="mx-auto grid max-w-md grid-cols-5 gap-1 px-2 max-[360px]:gap-0 max-[360px]:px-1">
         {TAB_ITEMS.map((item) => {
           const Icon = item.icon;
           return (
@@ -72,17 +73,21 @@ export function GameTabBar() {
               </button>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72 p-2" side="top" sideOffset={10}>
-              <Link
-                className={cn(
-                  "flex min-h-11 items-center gap-3 rounded-md px-2.5 font-medium text-sm transition-colors hover:bg-muted",
-                  moreActive && "bg-muted"
-                )}
-                href="/how-it-works"
-                onClick={() => setMoreOpen(false)}
-              >
-                <BookOpen aria-hidden className="size-4" />
-                How to play
-              </Link>
+              {MORE_ITEMS.map(({ href, label, icon: Icon }) => (
+                <Link
+                  aria-current={isMenuItemActive(pathname, href) ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-11 items-center gap-3 rounded-md px-2.5 font-medium text-sm transition-colors hover:bg-muted",
+                    isMenuItemActive(pathname, href) && "bg-muted"
+                  )}
+                  href={href}
+                  key={href}
+                  onClick={() => setMoreOpen(false)}
+                >
+                  <Icon aria-hidden className="size-4" />
+                  {label}
+                </Link>
+              ))}
               <ul className="mt-1 grid grid-cols-2 gap-0.5 border-border border-t pt-2">
                 {MORE_LINKS.map((link) => (
                   <li key={link.href}>

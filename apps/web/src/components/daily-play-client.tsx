@@ -23,6 +23,9 @@ import { notifyLocalStorage, useLocalStorageJson } from "@/lib/hooks/use-local-s
 import { playInterfaceSound } from "@/lib/interface-sounds";
 import { cn } from "@/lib/utils";
 
+// How to play has its own button in this masthead.
+const PLAY_MENU = GAME_MENU.filter(({ href }) => href !== "/how-it-works");
+
 export function DailyMasthead({ puzzleType }: { puzzleType?: string }) {
   const { isAuthenticated } = useAuth();
   const { sound } = usePlayPreferences();
@@ -38,7 +41,7 @@ export function DailyMasthead({ puzzleType }: { puzzleType?: string }) {
             <RebuzzleLogo size="lg" className="play-brand" />
           </AppLink>
           <nav aria-label="Primary" className="hidden items-center gap-2 lg:flex">
-            {GAME_MENU.map(({ href, label }) => (
+            {PLAY_MENU.map(({ href, label }) => (
               <AppLink
                 href={href}
                 key={href}

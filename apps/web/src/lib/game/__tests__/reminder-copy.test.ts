@@ -1,25 +1,30 @@
-import {
-  dailyReminderDialogBlurb,
-  dailyReminderEnabledBlurb,
-  dailyReminderOptInCta,
-  PUZZLE_EMAIL_REMINDER_SHORT,
-  PUZZLE_PUBLISH_COPY,
-} from "../reminder-copy";
+import { emailChoices, emailSendTime } from "@/lib/notifications/email-preference";
+import { CRON_ROUTES } from "@/server/scheduled";
+import { dailyReminderDialogBlurb, newPuzzleBlurb } from "../reminder-copy";
 
-describe("reminder-copy", () => {
-  it("never claims 8 AM for puzzle emails", () => {
-    const blobs = [
-      dailyReminderDialogBlurb(),
-      dailyReminderEnabledBlurb(),
-      dailyReminderOptInCta(),
-      PUZZLE_EMAIL_REMINDER_SHORT,
-      PUZZLE_PUBLISH_COPY,
-    ].join(" ");
-    expect(blobs).not.toMatch(/8\s*AM/i);
-    expect(blobs).toMatch(/4 PM UTC|local midnight/);
+// Intl puts a narrow no-break space before AM and PM.
+const plain = (text: string) => text.replace(/\s/g, " ");
+
+describe("reminder copy", () => {
+  it("promises one email a day at the time that is shown", () => {
+    expect(dailyReminderDialogBlurb("11:00 AM")).toBe(
+      "One email a day at most, around 11:00 AM. Unsubscribe from any email."
+    );
+    expect(newPuzzleBlurb()).toMatch(/local midnight/);
   });
 
-  it("keeps the opt-in CTA short and quiet", () => {
-    expect(dailyReminderOptInCta()).toBe("Email me tomorrow");
+  it("shows each send time on the reader's clock, including half-hour zones", () => {
+    const winter = new Date("2026-01-15T03:00:00Z");
+    const summer = new Date("2026-07-15T03:00:00Z");
+    expect(plain(emailSendTime("daily", winter, "America/New_York"))).toBe("11:00 AM");
+    expect(plain(emailSendTime("daily", summer, "America/New_York"))).toBe("12:00 PM");
+    expect(plain(emailSendTime("daily", winter, "Asia/Kolkata"))).toBe("9:30 PM");
+  });
+
+  it("matches the hours the jobs really run", () => {
+    const hourOf = (path: string) =>
+      Object.keys(CRON_ROUTES).find((cron) => CRON_ROUTES[cron]?.includes(path));
+    expect(hourOf("/api/cron/send-blog-emails")).toBe(`0 ${emailChoices.recap.hourUtc} * * *`);
+    expect(hourOf("/api/cron/streak-reminder")).toBe(`0 ${emailChoices.streak.hourUtc} * * *`);
   });
 });

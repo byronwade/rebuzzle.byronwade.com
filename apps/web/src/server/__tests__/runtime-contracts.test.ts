@@ -68,7 +68,7 @@ describe("Worker HTTP contracts", () => {
 
 describe("Worker scheduled jobs", () => {
   it("preserves all six UTC jobs and fails closed without a secret", async () => {
-    expect(Object.values(CRON_ROUTES).flat()).toHaveLength(6);
+    expect(Object.values(CRON_ROUTES).flat()).toHaveLength(7);
     const dispatch = jest.fn(async (_request: Request) => new Response("ok"));
     await expect(runScheduled("0 20 * * *", undefined, dispatch)).rejects.toThrow("CRON_SECRET");
     expect(dispatch).not.toHaveBeenCalled();
@@ -81,6 +81,27 @@ describe("Worker scheduled jobs", () => {
     await expect(runScheduled("unknown", "fixture-secret", dispatch)).rejects.toThrow(
       "Unknown cron"
     );
+  });
+  it("dispatches browser reminders hourly, preserving the single daily UTC mail slot", async () => {
+    const seen: string[] = [];
+    const dispatch = async (request: Request) => {
+      const url = new URL(request.url);
+      seen.push(url.pathname + url.search);
+      return new Response("ok");
+    };
+    for (let h = 0; h < 24; h++)
+      await runScheduled(
+        "0 * * * *",
+        "fixture-secret",
+        dispatch,
+        undefined,
+        Date.UTC(2026, 2, 8, h)
+      );
+    expect(seen.filter((x) => x === "/api/cron/send-notifications")).toHaveLength(1);
+    expect(seen.filter((x) => x === "/api/cron/send-notifications?channel=browser")).toHaveLength(
+      24
+    );
+    expect(seen.indexOf("/api/cron/send-notifications")).toBe(16);
   });
   it("reports failed jobs", async () => {
     await expect(

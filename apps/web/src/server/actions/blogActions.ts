@@ -104,7 +104,7 @@ export async function fetchBlogPosts(): Promise<BlogPostResponse[]> {
   return (await fetchAllBlogPosts()).slice(0, 10);
 }
 
-// Cache individual blog posts
+/** Null means there is no such post. A failed lookup throws, or search engines would drop the post. */
 export async function fetchBlogPost(slug: string): Promise<BlogPostResponse | null> {
   if (!slug) {
     // eslint-disable-next-line no-console
@@ -115,105 +115,94 @@ export async function fetchBlogPost(slug: string): Promise<BlogPostResponse | nu
   const repositoryPost = loadRepositoryBlogPosts().find((post) => post.slug === slug);
   if (repositoryPost) return repositoryPost;
 
-  try {
-    // Try to fetch from database using aggregation with $lookup
-    const blogPostsCollection = getCollection("blogPosts");
+  // Try to fetch from database using aggregation with $lookup
+  const blogPostsCollection = getCollection("blogPosts");
 
-    const posts = await blogPostsCollection
-      .aggregate([
-        // Match by slug
-        { $match: { slug } },
-        // Join with puzzles collection
-        {
-          $lookup: {
-            from: "puzzles",
-            localField: "puzzleId",
-            foreignField: "id",
-            as: "puzzleData",
+  const posts = await blogPostsCollection
+    .aggregate([
+      // Match by slug
+      { $match: { slug } },
+      // Join with puzzles collection
+      {
+        $lookup: {
+          from: "puzzles",
+          localField: "puzzleId",
+          foreignField: "id",
+          as: "puzzleData",
+        },
+      },
+      // Unwind puzzle data
+      {
+        $unwind: {
+          path: "$puzzleData",
+          preserveNullAndEmptyArrays: true,
+        },
+      },
+      // Project the final structure
+      {
+        $project: {
+          slug: 1,
+          date: {
+            $dateToString: {
+              format: "%Y-%m-%d",
+              date: "$publishedAt",
+            },
           },
-        },
-        // Unwind puzzle data
-        {
-          $unwind: {
-            path: "$puzzleData",
-            preserveNullAndEmptyArrays: true,
+          title: 1,
+          puzzle: {
+            $ifNull: [{ $ifNull: ["$puzzleData.puzzle", "$puzzleData.rebusPuzzle"] }, "N/A"],
           },
-        },
-        // Project the final structure
-        {
-          $project: {
-            slug: 1,
-            date: {
-              $dateToString: {
-                format: "%Y-%m-%d",
-                date: "$publishedAt",
-              },
-            },
-            title: 1,
-            puzzle: {
-              $ifNull: [{ $ifNull: ["$puzzleData.puzzle", "$puzzleData.rebusPuzzle"] }, "N/A"],
-            },
-            puzzleType: {
-              $ifNull: [{ $ifNull: ["$puzzleType", "$puzzleData.puzzleType"] }, "rebus"],
-            },
-            answer: { $ifNull: ["$puzzleData.answer", "Unknown"] },
-            explanation: {
-              $ifNull: ["$puzzleData.explanation", "No explanation available"],
-            },
-            content: 1,
-            excerpt: 1,
-            sections: 1,
-            seoMetadata: 1,
-            puzzleOrigin: 1,
-            difficulty: { $ifNull: ["$puzzleData.difficulty", "general"] },
+          puzzleType: {
+            $ifNull: [{ $ifNull: ["$puzzleType", "$puzzleData.puzzleType"] }, "rebus"],
           },
+          answer: { $ifNull: ["$puzzleData.answer", "Unknown"] },
+          explanation: {
+            $ifNull: ["$puzzleData.explanation", "No explanation available"],
+          },
+          content: 1,
+          excerpt: 1,
+          sections: 1,
+          seoMetadata: 1,
+          puzzleOrigin: 1,
+          difficulty: { $ifNull: ["$puzzleData.difficulty", "general"] },
         },
-      ])
-      .toArray();
+      },
+    ])
+    .toArray();
 
-    if (posts.length > 0) {
-      const post = posts[0]!;
+  const post = posts[0];
+  if (!post) return null;
 
-      return {
-        slug: post.slug,
-        date: post.date,
-        title: post.title,
-        puzzle: post.puzzle,
-        puzzleType: post.puzzleType,
-        answer: post.answer,
-        explanation: post.explanation,
-        content: post.content,
-        excerpt: post.excerpt,
-        sections: post.sections,
-        seoMetadata: post.seoMetadata,
-        puzzleOrigin: post.puzzleOrigin,
-        metadata: {
-          topic: post.difficulty,
-          keyword: (post.answer || "").replace(/\s+/g, ""),
-          category: post.difficulty,
-          seoMetadata: post.seoMetadata
-            ? {
-                keywords: [
-                  post.seoMetadata.focusKeyword,
-                  ...(post.seoMetadata.secondaryKeywords || []),
-                ].filter(Boolean),
-                description: post.seoMetadata.metaDescription,
-                ogTitle: post.title,
-                ogDescription: post.seoMetadata.metaDescription,
-              }
-            : undefined,
-        },
-      };
-    }
-
-    // Blog post not found in database
-    return null;
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error(`Database fetch failed for slug ${slug}:`, error);
-    // Return null on error - no fallback to fake data
-    return null;
-  }
+  return {
+    slug: post.slug,
+    date: post.date,
+    title: post.title,
+    puzzle: post.puzzle,
+    puzzleType: post.puzzleType,
+    answer: post.answer,
+    explanation: post.explanation,
+    content: post.content,
+    excerpt: post.excerpt,
+    sections: post.sections,
+    seoMetadata: post.seoMetadata,
+    puzzleOrigin: post.puzzleOrigin,
+    metadata: {
+      topic: post.difficulty,
+      keyword: (post.answer || "").replace(/\s+/g, ""),
+      category: post.difficulty,
+      seoMetadata: post.seoMetadata
+        ? {
+            keywords: [
+              post.seoMetadata.focusKeyword,
+              ...(post.seoMetadata.secondaryKeywords || []),
+            ].filter(Boolean),
+            description: post.seoMetadata.metaDescription,
+            ogTitle: post.title,
+            ogDescription: post.seoMetadata.metaDescription,
+          }
+        : undefined,
+    },
+  };
 }
 
 async function requireAdminUserId(): Promise<string | null> {
@@ -298,10 +287,7 @@ export async function createBlogPost(postData: {
             "Content-Type": "application/json",
             Authorization: `Bearer ${process.env.CRON_SECRET}`,
           },
-          body: JSON.stringify({
-            postId: id,
-            sendToAllUsers: false,
-          }),
+          body: JSON.stringify({ postId: id }),
         }).catch((error) => {
           console.error("[Blog] Failed to trigger email notifications:", error);
         });

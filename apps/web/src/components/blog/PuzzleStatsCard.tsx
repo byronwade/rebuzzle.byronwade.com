@@ -37,7 +37,7 @@ export function PuzzleStatsCard({ stats, className }: PuzzleStatsCardProps) {
   const metrics = [
     { icon: Target, label: "Solve rate", value: `${stats.solveRate}%` },
     { icon: Clock, label: "Avg time", value: formatTime(stats.avgSolveTime) },
-    { icon: BarChart3, label: "Attempts", value: stats.totalAttempts.toLocaleString() },
+    { icon: BarChart3, label: "Attempts", value: stats.totalAttempts.toLocaleString("en-US") },
     { icon: Lightbulb, label: "Avg hints", value: String(stats.hintsUsedAvg) },
   ];
 

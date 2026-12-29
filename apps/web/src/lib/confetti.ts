@@ -10,7 +10,9 @@ export async function fireConfetti(options?: { durationMs?: number }): Promise<v
   if (prefersReduced) return;
 
   try {
-    const { default: confetti } = await import("canvas-confetti");
+    const { default: library } = await import("canvas-confetti");
+    // The ready-made one draws in a blob worker, which our Content-Security-Policy blocks.
+    const confetti = library.create(undefined, { resize: true });
     const duration = options?.durationMs ?? 2200;
     const animationEnd = Date.now() + duration;
     // Above play dock / header chrome so the burst is visible on solve.

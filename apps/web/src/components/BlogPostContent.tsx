@@ -1,12 +1,10 @@
 "use client";
 
-import { format as formatDateFns } from "date-fns";
 import {
   ArrowLeft,
   ArrowRight,
   Calendar,
   CheckCircle,
-  Clock,
   Eye,
   EyeOff,
   Lightbulb,
@@ -22,14 +20,16 @@ import { Button } from "@/components/ui/button";
 import type { BlogPostSections } from "@/db/models";
 import { analyticsEvents, trackEvent } from "@/lib/analytics";
 import { remarkSmartQuotes, separateInlineSteps } from "@/lib/blog-markdown";
-import { useIsLocalCalendarDay } from "@/lib/hooks/use-calendar-day";
+import { formatDateKey } from "@/lib/game/daily-lock";
+import { useLocalDay } from "@/lib/hooks/use-calendar-day";
+import { useLocalStorageJson } from "@/lib/hooks/use-local-storage";
 import { smartQuotes } from "@/lib/typography";
-import { cn } from "@/lib/utils";
 import { PuzzleDisplay } from "./PuzzleDisplay";
 
 interface BlogPostContentProps {
   post: {
     slug: string;
+    /** The puzzle's day, as YYYY-MM-DD. */
     date: string;
     title: string;
     puzzle: string;
@@ -84,8 +84,10 @@ function SectionBlock({ title, body }: { title: string; body: string }) {
 
 export default function BlogPostContent({ post }: BlogPostContentProps) {
   const [isRevealed, setIsRevealed] = useState(false);
-  const isToday = useIsLocalCalendarDay(post.date, 0);
-  const isCompleted = false;
+  const today = useLocalDay();
+  const finished = useLocalStorageJson<{ puzzleDate?: string } | null>("lastGameSolution:v1", null);
+  // Readers can still play this one, so its answer waits until they have, or until the day is over.
+  const isLocked = today !== null && post.date >= today && finished?.puzzleDate !== post.date;
 
   const sections = post.sections;
   const hasStructured = Boolean(
@@ -105,18 +107,13 @@ export default function BlogPostContent({ post }: BlogPostContentProps) {
   }, [post.slug, post.title]);
 
   const handleRevealClick = () => {
-    if (isToday && !isCompleted) return;
     setIsRevealed(true);
     trackEvent(analyticsEvents.BLOG_ANSWER_REVEALED, { slug: post.slug });
   };
 
-  const formatDate = (dateString: string) => formatDateFns(new Date(dateString), "MMMM d, yyyy");
-
   const typeLabel = post.puzzleType
     ? puzzleTypeLabels[post.puzzleType] || post.puzzleType
     : "Puzzle";
-
-  const canReveal = !isToday || isCompleted;
 
   return (
     <div>
@@ -131,7 +128,7 @@ export default function BlogPostContent({ post }: BlogPostContentProps) {
       <header className="mt-8 border-border border-b pb-8">
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="mono">{typeLabel}</Badge>
-          {isToday && (
+          {post.date === today && (
             <Badge variant="warning">
               <Sparkles className="size-3" />
               Today
@@ -139,7 +136,7 @@ export default function BlogPostContent({ post }: BlogPostContentProps) {
           )}
           <span className="flex items-center gap-1.5 font-mono text-subtle text-xs">
             <Calendar className="size-3" />
-            {formatDate(post.date)}
+            {formatDateKey(post.date)}
           </span>
         </div>
         <h1 className="mt-4 text-balance font-semibold text-3xl text-foreground tracking-[-0.04em] md:text-4xl">
@@ -227,36 +224,24 @@ export default function BlogPostContent({ post }: BlogPostContentProps) {
           </div>
         ) : (
           <div className="rounded-xl border border-border bg-card p-5">
-            <Button
-              className={cn("w-full", !canReveal && "opacity-60")}
-              disabled={!canReveal}
-              onClick={handleRevealClick}
-              size="lg"
-            >
-              {canReveal ? (
-                <>
-                  <Eye className="size-4" data-icon="inline-end" />
-                  Reveal solution
-                </>
-              ) : (
-                <>
-                  <Lock className="size-4" data-icon="inline-end" />
-                  Complete the puzzle first
-                </>
-              )}
-            </Button>
-
-            {!canReveal && (
-              <p className="mt-3 flex items-center justify-center gap-1.5 text-subtle text-xs">
-                <Clock className="size-3" />
-                Play today’s puzzle to unlock the solution
-              </p>
+            {isLocked ? (
+              <Button asChild className="w-full" size="lg">
+                <Link href="/">
+                  <Lock aria-hidden className="size-4" data-icon="inline-start" />
+                  Play it first
+                </Link>
+              </Button>
+            ) : (
+              <Button className="w-full" onClick={handleRevealClick} size="lg">
+                <Eye aria-hidden className="size-4" data-icon="inline-start" />
+                Reveal solution
+              </Button>
             )}
-            {canReveal && (
-              <p className="mt-3 text-center text-subtle text-xs">
-                Spoilers stay hidden until you click — try the puzzle first for half points.
-              </p>
-            )}
+            <p className="mt-3 text-balance text-center text-subtle text-xs">
+              {isLocked
+                ? "This puzzle is still open. The solution shows here once you finish it on this device, or when the day is over."
+                : "Spoilers stay hidden until you click. Try the puzzle first for half points."}
+            </p>
           </div>
         )}
       </section>

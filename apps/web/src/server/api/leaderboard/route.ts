@@ -1,8 +1,5 @@
-import {
-  getCachedLeaderboardData,
-  type LeaderboardSortBy,
-  type LeaderboardTimeframe,
-} from "@/lib/cache/leaderboard";
+import type { LeaderboardTimeframe } from "@/db/operations";
+import { getCachedLeaderboardData, type LeaderboardSortBy } from "@/lib/cache/leaderboard";
 import { buildCacheControl } from "@/lib/http/cache-headers";
 import { HttpResponse } from "@/lib/http/response";
 

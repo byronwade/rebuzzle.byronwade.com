@@ -1,28 +1,18 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { getLocalPuzzleDate } from "@/lib/game/daily-lock";
 
 const emptySubscribe = () => () => {};
 
-function startOfLocalDay(d: Date): number {
-  const x = new Date(d);
-  x.setHours(0, 0, 0, 0);
-  return x.getTime();
-}
-
 /**
- * Client-only calendar-day comparison without effect-driven setState.
- * Server snapshot is always false to avoid hydration flicker.
+ * The reader's own calendar day as YYYY-MM-DD. Null on the server, which does not
+ * know it, and for the first drawing in the browser, so the two match.
  */
-export function useIsLocalCalendarDay(dateString: string, offsetDays = 0): boolean {
+export function useLocalDay(): string | null {
   return useSyncExternalStore(
     emptySubscribe,
-    () => {
-      const today = startOfLocalDay(new Date());
-      const target = startOfLocalDay(new Date(dateString));
-      const dayMs = 24 * 60 * 60 * 1000;
-      return today + offsetDays * dayMs === target;
-    },
-    () => false
+    () => getLocalPuzzleDate(),
+    () => null
   );
 }

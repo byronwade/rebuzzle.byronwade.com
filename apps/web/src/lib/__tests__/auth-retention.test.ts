@@ -1,5 +1,6 @@
 import type { UserStats } from "@/db/models";
 import { calculateNewStats } from "@/lib/auth";
+import { scoringConfig } from "@/lib/gameSettings";
 
 function baseStats(overrides: Partial<UserStats> = {}): UserStats {
   return {
@@ -115,6 +116,22 @@ describe("calculateNewStats retention contracts", () => {
     expect(nextDayWin.stats.streak).toBe(6);
   });
 
+  it("takes off what the game says a hint costs, for three hints at most", () => {
+    const pointsWith = (hintsUsed: number, pointsMultiplier = 1) =>
+      calculateNewStats(
+        baseStats(),
+        { won: true, attempts: 1, affectsStreak: true, hintsUsed, pointsMultiplier },
+        new Date("2026-08-03T15:00:00.000Z")
+      ).pointsEarned;
+    const { penaltyPerHint, maxPenalty } = scoringConfig.hints;
+
+    expect(pointsWith(0) - pointsWith(1)).toBe(penaltyPerHint);
+    expect(pointsWith(0) - pointsWith(2)).toBe(2 * penaltyPerHint);
+    expect(pointsWith(0) - pointsWith(5)).toBe(maxPenalty);
+    // An archive puzzle is worth half, so its hints cost half.
+    expect(pointsWith(0, 0.5) - pointsWith(2, 0.5)).toBe(penaltyPerHint);
+  });
+
   it("increments streak, distribution, lucky count, and play calendar on win", () => {
     const { stats, streakFrozen, pointsEarned } = calculateNewStats(
       baseStats(),
@@ -140,6 +157,16 @@ describe("calculateNewStats retention contracts", () => {
     expect(stats.lastBonusMultiplier).toBe(1.5);
     expect(stats.recentPlayDates?.[0]).toBe("2026-08-03");
     expect(pointsEarned).toBeGreaterThan(0);
+  });
+
+  it("marks the day on the player's own calendar", () => {
+    // Nine in the evening on August 3 in New York is already August 4 in UTC.
+    const { stats } = calculateNewStats(
+      baseStats(),
+      { won: true, attempts: 1, affectsStreak: true, timeZone: "America/New_York" },
+      new Date("2026-08-04T01:00:00.000Z")
+    );
+    expect(stats.recentPlayDates).toEqual(["2026-08-03", "2026-08-02"]);
   });
 
   it("does not break streak on archive losses", () => {

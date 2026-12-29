@@ -119,8 +119,9 @@ const cronRows = [
     when: "00:00 UTC",
     what: "generate-puzzles → daily-content workflow (today + tomorrow pre-gen)",
   },
+  { when: "Every hour", what: "send-notifications (browser reminders on each player’s clock)" },
   { when: "08:00 UTC", what: "send-blog-emails" },
-  { when: "16:00 UTC", what: "send-notifications (puzzle-ready)" },
+  { when: "16:00 UTC", what: "send-notifications (puzzle-ready email)" },
   { when: "20:00 UTC", what: "generate-blog PR + streak-reminder" },
 ] as const;
 

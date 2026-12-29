@@ -80,10 +80,14 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
       usersCollection.deleteOne({ id }),
       userStatsCollection.deleteMany({ userId: id }),
       emailSubscriptionsCollection.deleteMany({ userId: id }),
+      getCollection("pushSubscriptions").deleteMany({ userId: id }),
       analyticsEventsCollection.deleteMany({ userId: id }),
       userSessionsCollection.deleteMany({ userId: id }),
       puzzleAttemptsCollection.deleteMany({ userId: id }),
       gameSessionsCollection.deleteMany({ userId: id }),
+      ...["dailyProgress", "dailyProgressBackfills", "journalNotes", "userAchievements"].map(
+        (name) => getCollection(name).deleteMany({ userId: id })
+      ),
     ]);
 
     return HttpResponse.json({

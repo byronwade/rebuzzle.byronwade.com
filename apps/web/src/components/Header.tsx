@@ -56,15 +56,16 @@ export default function Header({ nextPlayTime, puzzleType, gameState }: HeaderPr
           !isPlaying && "lg:hidden"
         )}
       >
-        <div className="flex h-header items-center justify-between gap-3 px-4 md:px-6 lg:hidden">
+        <div className="touch-targets flex h-header items-center justify-between gap-3 px-4 md:px-6 lg:hidden">
           <Link aria-label="Rebuzzle home" className="transition-opacity hover:opacity-70" href="/">
             <RebuzzleLogo showWordmark={false} size="md" />
           </Link>
 
-          <div className="touch-targets flex items-center gap-2.5">
+          <div className="flex items-center gap-2.5">
             <PlayerHud nextPlayTime={nextPlayTime} showCountdown={!isPlaying} />
             {mounted && !isDesktop ? <NotificationBadge /> : null}
-            <InfoButton puzzleType={puzzleType} />
+            {/* The narrowest phones have no room for it; the More menu has the same rules. */}
+            <InfoButton className="max-[360px]:hidden" puzzleType={puzzleType} />
             <UserMenu isAuthenticated={isAuthenticated} />
           </div>
         </div>

@@ -14,12 +14,14 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { gameSettings, scoringConfig } from "@/lib/gameSettings";
 import { useIsClient } from "@/lib/hooks/use-is-client";
 import { getPuzzleQuestion } from "@/lib/puzzle-questions";
+import { cn } from "@/lib/utils";
 
 interface InfoButtonProps {
+  className?: string;
   puzzleType?: string;
 }
 
-export function InfoButton({ puzzleType }: InfoButtonProps) {
+export function InfoButton({ className, puzzleType }: InfoButtonProps) {
   const [showInfoDialog, setShowInfoDialog] = useState(false);
   const isMounted = useIsClient();
   if (!isMounted) {
@@ -32,7 +34,10 @@ export function InfoButton({ puzzleType }: InfoButtonProps) {
         <TooltipTrigger asChild>
           <Button
             aria-label="Show game instructions and information"
-            className="play-key relative text-muted-foreground hover:text-foreground"
+            className={cn(
+              "play-key relative text-muted-foreground hover:text-foreground",
+              className
+            )}
             onClick={() => setShowInfoDialog(true)}
             size="icon"
             variant="ghost"

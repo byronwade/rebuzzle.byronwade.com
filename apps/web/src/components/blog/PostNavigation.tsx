@@ -1,6 +1,7 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import { AppLink as Link } from "@/components/AppLink";
 import { Badge } from "@/components/ui/badge";
+import { formatDateKey } from "@/lib/game/daily-lock";
 import { cn } from "@/lib/utils";
 import type { BlogPostResponse } from "@/server/actions/blogActions";
 
@@ -42,7 +43,7 @@ export function PostNavigation({ prev, next, className }: PostNavigationProps) {
             {prev.puzzleType && (
               <Badge variant="mono">{PUZZLE_TYPE_LABELS[prev.puzzleType] || prev.puzzleType}</Badge>
             )}
-            <span className="font-mono text-subtle text-xs">{prev.date}</span>
+            <span className="font-mono text-subtle text-xs">{formatDateKey(prev.date)}</span>
           </div>
           <p className="line-clamp-2 font-medium text-foreground text-sm">{prev.title}</p>
         </Link>
@@ -64,7 +65,7 @@ export function PostNavigation({ prev, next, className }: PostNavigationProps) {
             {next.puzzleType && (
               <Badge variant="mono">{PUZZLE_TYPE_LABELS[next.puzzleType] || next.puzzleType}</Badge>
             )}
-            <span className="font-mono text-subtle text-xs">{next.date}</span>
+            <span className="font-mono text-subtle text-xs">{formatDateKey(next.date)}</span>
           </div>
           <p className="line-clamp-2 font-medium text-foreground text-sm">{next.title}</p>
         </Link>

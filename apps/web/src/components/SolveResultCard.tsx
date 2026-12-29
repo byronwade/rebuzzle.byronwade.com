@@ -5,12 +5,29 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
 import { EnhancedShareButton } from "@/components/EnhancedShareButton";
+import lazyComponent from "@/components/LazyComponent";
+import { RewardsPlaceholder, RewardsUnavailable } from "@/components/progression/rewards-states";
 import { Button } from "@/components/ui/button";
 import { WordleStatsPanel } from "@/components/WordleStatsPanel";
 import { getStreakTease } from "@/lib/game/streak-tease";
-import { getLevelProgress } from "@/lib/gameSettings";
 import { haptics } from "@/lib/haptics";
 import { cn } from "@/lib/utils";
+
+const loadRewards = () => import("./progression/day-rewards-client");
+
+/** Fetches the rewards code while a day is being played, so it is there at the end. */
+export function preloadRewards() {
+  loadRewards().catch(() => {});
+}
+
+const DayRewards = lazyComponent(
+  () =>
+    loadRewards().catch(() => ({
+      // The code itself didn't arrive, and only a fresh page can ask for it again.
+      default: () => <RewardsUnavailable onRetry={() => window.location.reload()} />,
+    })),
+  { ssr: false, loading: () => <RewardsPlaceholder /> }
+);
 
 type PerceptionChoice = "too_easy" | "just_right" | "too_hard";
 
@@ -34,20 +51,21 @@ export interface SolveResultCardProps {
   nearMiss?: boolean;
   isLucky?: boolean;
   dayBonusMultiplier?: number | null;
-  unlockedAchievementName?: string | null;
   closestSimilarity?: number | null;
   maxStreak?: number;
   dayRank?: number | null;
   hintsUsed?: number;
   noHintStreak?: number;
   puzzleId?: string;
+  /** The day this puzzle belongs to, as YYYY-MM-DD. */
+  puzzleDate?: string;
+  /** The day ended on this screen, rather than being opened again later. */
+  finishedNow?: boolean;
   timeTakenSeconds?: number;
   /** Previous best solve time in seconds (before this win). */
   previousBestSeconds?: number | null;
   /** Pace label from today's percentiles. */
   paceLabel?: string | null;
-  /** Total points for level-rim (after this solve). */
-  totalPoints?: number;
   showGuestSave?: boolean;
   streakFrozen?: boolean;
   streakFreezes?: number;
@@ -139,17 +157,17 @@ export function SolveResultCard({
   nearMiss = false,
   isLucky = false,
   dayBonusMultiplier = null,
-  unlockedAchievementName = null,
   closestSimilarity = null,
   maxStreak = 0,
   dayRank = null,
   hintsUsed = 0,
   noHintStreak = 0,
   puzzleId,
+  puzzleDate,
+  finishedNow = false,
   timeTakenSeconds = 0,
   previousBestSeconds = null,
   paceLabel = null,
-  totalPoints = 0,
   showGuestSave = false,
   streakFrozen = false,
   streakFreezes = 0,
@@ -197,8 +215,6 @@ export function SolveResultCard({
   const clutchSolve = success && attempts >= maxAttempts && !lateSolve;
   const showBestGhost = !success && maxStreak > 0;
   const personalBest = pbLabel(success, timeTakenSeconds, previousBestSeconds);
-  const levelProgress = success && totalPoints > 0 ? getLevelProgress(totalPoints) : 0;
-  const showLevelRim = success && scoreDone && levelProgress >= 85;
 
   async function submitPerception(choice: PerceptionChoice) {
     if (!puzzleId || perceptionSaving || perception) return;
@@ -265,11 +281,6 @@ export function SolveResultCard({
           >
             {streakTease}
           </p>
-          {unlockedAchievementName && scoreDone ? (
-            <p className="rb-enter mt-1 font-medium text-xs text-subtle">
-              Unlocked · {unlockedAchievementName}
-            </p>
-          ) : null}
           {lateSolve ? (
             <p className="mt-1 font-medium text-xs text-subtle">
               The scored round ended after three guesses. This solve still counts toward your
@@ -295,6 +306,8 @@ export function SolveResultCard({
           ) : null}
         </div>
       ) : null}
+
+      <DayRewards live={finishedNow} puzzleDate={puzzleDate} />
 
       <div className="mt-4 overflow-hidden rounded-xl border border-border/70 bg-background/60">
         <div className="grid grid-cols-3 divide-x divide-border/80 py-3 text-center">
@@ -328,7 +341,7 @@ export function SolveResultCard({
               <p className="mt-1 font-medium text-xs text-subtle">×{dayBonusMultiplier}</p>
             ) : null}
             {success && typeof dayRank === "number" && dayRank > 0 && scoreDone ? (
-              <p className="rb-enter mt-1 font-medium text-xs text-subtle">Day · #{dayRank}</p>
+              <p className="rb-enter mt-1 font-medium text-xs text-subtle">#{dayRank} today</p>
             ) : null}
           </div>
           <div>
@@ -364,13 +377,6 @@ export function SolveResultCard({
             ) : null}
           </div>
         </div>
-        {showLevelRim ? (
-          <div
-            aria-hidden
-            className="level-rim h-0.5 w-full bg-border/60"
-            style={{ ["--level-progress" as string]: `${levelProgress}%` }}
-          />
-        ) : null}
       </div>
 
       <div className="mt-4 flex flex-col gap-2 sm:flex-row sm:items-stretch">
@@ -381,6 +387,7 @@ export function SolveResultCard({
           maxAttempts={maxAttempts}
           lateSolve={lateSolve}
           streak={streak}
+          puzzleDate={puzzleDate}
           nearMiss={nearMiss}
         />
         <Button

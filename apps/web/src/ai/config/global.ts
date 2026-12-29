@@ -5,6 +5,7 @@
  * across the entire puzzle generation system.
  */
 
+import { DIFFICULTY_RANGES } from "@/lib/difficulty";
 import type { GlobalContext } from "./types";
 
 export const GLOBAL_CONTEXT: GlobalContext = {
@@ -69,12 +70,7 @@ export const GLOBAL_CONTEXT: GlobalContext = {
      * - Hard 4–5 | Difficult 6 | Evil 7 | Impossible 8–9
      * No easy tier — every day should feel like a real puzzle.
      */
-    ranges: {
-      hard: { min: 4, max: 5 },
-      difficult: { min: 6, max: 6 },
-      evil: { min: 7, max: 7 },
-      impossible: { min: 8, max: 9 },
-    },
+    ranges: DIFFICULTY_RANGES,
     factors: [
       {
         name: "visualAmbiguity",

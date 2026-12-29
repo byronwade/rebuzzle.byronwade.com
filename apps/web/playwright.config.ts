@@ -7,7 +7,9 @@ import { defineConfig, devices } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
-  // Cold Vite route compilation can outlast the default five-second assertion window.
+  // Cold Vite route compilation can outlast the default five-second assertion window,
+  // and on a busy computer the default thirty seconds for a whole test.
+  timeout: 60_000,
   expect: { timeout: 15_000 },
   forbidOnly: Boolean(process.env.CI),
   retries: process.env.CI ? 1 : 0,

@@ -61,9 +61,9 @@ const INDEX_DEFINITIONS: IndexDefinition[] = [
     indexes: [
       // Primary lookup by user ID
       { spec: { userId: 1 }, options: { unique: true } },
-      // Leaderboard queries (sorted by points, streak, level)
-      { spec: { points: -1 } },
-      { spec: { streak: -1 } },
+      // The two leaderboards, in exactly the order each one lists its players
+      { spec: { points: -1, streak: -1, userId: 1 } },
+      { spec: { streak: -1, maxStreak: -1, points: -1, userId: 1 } },
       { spec: { level: -1 } },
       // Last play date for streak calculations
       { spec: { lastPlayDate: -1 } },
@@ -312,6 +312,19 @@ const INDEX_DEFINITIONS: IndexDefinition[] = [
       { spec: { userId: 1 }, options: { sparse: true } },
       // Active subscriptions for cron job
       { spec: { enabled: 1, updatedAt: -1 } },
+      // Each scheduled job reads the readers of one chosen email
+      { spec: { enabled: 1, emailPreference: 1 } },
+    ],
+  },
+
+  // Browser reminders, one row per opted-in browser
+  {
+    collection: "pushSubscriptions",
+    indexes: [
+      // Hourly job: browsers whose chosen local hour has arrived
+      { spec: { dailyOptIn: 1, nextReminderAt: 1 } },
+      // A player's browsers (account deletion)
+      { spec: { userId: 1 } },
     ],
   },
 
@@ -624,6 +637,15 @@ const INDEX_DEFINITIONS: IndexDefinition[] = [
     ],
   },
 
+  // Every finished puzzle candidate, kept for training
+  {
+    collection: "puzzleTrainingCandidates",
+    indexes: [
+      { spec: { id: 1 }, options: { unique: true, name: "training_candidate_id_unique" } },
+      { spec: { capturedAt: -1 }, options: { name: "training_candidate_captured_desc" } },
+    ],
+  },
+
   // Blind human playtesting of actual AI-generated puzzle boards
   {
     collection: "dailyPuzzleCandidates",
@@ -700,19 +722,6 @@ const INDEX_DEFINITIONS: IndexDefinition[] = [
       },
       { spec: { kind: 1, updatedAt: -1 } },
       { spec: { rating: -1 } },
-    ],
-  },
-
-  // Levels collection
-  {
-    collection: "levels",
-    indexes: [
-      // Primary ID lookup
-      { spec: { id: 1 }, options: { unique: true } },
-      // Level number lookup
-      { spec: { levelNumber: 1 }, options: { unique: true } },
-      // Points threshold lookup
-      { spec: { pointsRequired: 1 } },
     ],
   },
 ];

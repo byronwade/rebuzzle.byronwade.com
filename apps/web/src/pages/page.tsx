@@ -36,105 +36,6 @@ interface SearchParams {
 }
 
 /**
- * Shared status surface for the three non-playable states.
- *
- * One card, hairline chrome, mono eyebrow, ink CTA — the same shape every
- * time so a failed load and a finished puzzle read as the same system.
- */
-function StatusPanel({
-  eyebrow,
-  title,
-  children,
-  action,
-  secondaryAction,
-  headingId,
-  role = "status",
-}: {
-  eyebrow: string;
-  title: string;
-  children: React.ReactNode;
-  action?: { href: string; label: string };
-  secondaryAction?: { href: string; label: string };
-  headingId: string;
-  role?: "status" | "alert";
-}) {
-  return (
-    <div className="mx-auto flex max-w-page items-center justify-center px-4 py-16 md:px-6 md:py-24">
-      <div
-        className="w-full max-w-md rounded-xl border border-border bg-card p-8 text-center shadow-lg"
-        role={role}
-      >
-        <p className="eyebrow">{eyebrow}</p>
-        <h1
-          className="mt-3 text-balance font-semibold text-2xl text-foreground tracking-[-0.04em]"
-          id={headingId}
-        >
-          {title}
-        </h1>
-        <p className="mt-3 text-balance text-muted-foreground text-sm leading-6">{children}</p>
-        {(action || secondaryAction) && (
-          <div className="mt-7 flex flex-col items-center gap-3">
-            {action && (
-              <a
-                className="inline-flex h-10 w-full items-center justify-center rounded-md bg-foreground px-4 font-medium text-background text-sm transition-opacity hover:opacity-90"
-                href={action.href}
-              >
-                {action.label}
-              </a>
-            )}
-            {secondaryAction && (
-              <a
-                className="text-muted-foreground text-sm transition-colors hover:text-foreground"
-                href={secondaryAction.href}
-              >
-                {secondaryAction.label}
-              </a>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Error component - with better styling and accessibility
- */
-function ErrorDisplay({ error }: { error: Error }) {
-  return (
-    <Layout>
-      <StatusPanel
-        action={{ href: "/", label: "Try again" }}
-        eyebrow="Error"
-        headingId="error-title"
-        role="alert"
-        title="Something went wrong."
-      >
-        We’re having trouble loading today’s puzzle. Refreshing the page usually fixes it.
-      </StatusPanel>
-    </Layout>
-  );
-}
-
-/**
- * No puzzle component - enhanced design with accessibility
- */
-function NoPuzzleDisplay() {
-  return (
-    <Layout>
-      <StatusPanel
-        eyebrow="No puzzle yet"
-        headingId="no-puzzle-title"
-        secondaryAction={{ href: "/blog", label: "Read the blog while you wait" }}
-        title="Today’s puzzle isn’t live."
-      >
-        A new puzzle unlocks every day at your local midnight. Check back shortly.
-      </StatusPanel>
-    </Layout>
-  );
-}
-
-/**
  * Puzzle already attempted — soft landing that echoes the in-thread result beat.
  */
 function PuzzleAlreadyAttemptedDisplay({ wasSuccessful }: { wasSuccessful: boolean }) {
@@ -149,10 +50,12 @@ function PuzzleAlreadyAttemptedDisplay({ wasSuccessful }: { wasSuccessful: boole
  * Dynamic puzzle content - will be streamed with PPR
  */
 function PuzzleContent({ params }: { params: { preview: boolean; test: string } }) {
-  const { attemptStatus, gameData, previewAllowed, failed, e2e } =
-    usePageData<Awaited<ReturnType<typeof homeData>>>();
-  if (failed || !attemptStatus || !gameData)
-    return <ErrorDisplay error={new Error("Unable to load puzzle")} />;
+  const {
+    attemptStatus,
+    gameData,
+    previewAllowed: preview,
+    e2e,
+  } = usePageData<Awaited<ReturnType<typeof homeData>>>();
 
   if (e2e)
     return (
@@ -172,21 +75,9 @@ function PuzzleContent({ params }: { params: { preview: boolean; test: string } 
         </AuthProvider>
       </Layout>
     );
-  const preview = previewAllowed;
 
-  // Fail closed: lock UI if already played, or if status is unknown
-  if ((attemptStatus.hasAttempt || attemptStatus.statusUnknown) && !preview) {
-    return (
-      <PuzzleAlreadyAttemptedDisplay
-        wasSuccessful={attemptStatus.statusUnknown ? false : attemptStatus.wasSuccessful}
-      />
-    );
-  }
-
-  // Handle no puzzle available - check both new and legacy fields
-  const hasPuzzle = gameData.puzzle || gameData.rebusPuzzle;
-  if (!hasPuzzle) {
-    return <NoPuzzleDisplay />;
+  if (attemptStatus.hasAttempt && !preview) {
+    return <PuzzleAlreadyAttemptedDisplay wasSuccessful={attemptStatus.wasSuccessful} />;
   }
 
   // Generate Game schema for JSON-LD — never include the live answer

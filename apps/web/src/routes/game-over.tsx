@@ -1,9 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { lazy } from "react";
 import { gameOverLoader } from "@/lib/page-loaders";
 import { metadataHead } from "@/lib/seo/types";
+import Page from "@/pages/game-over/page";
 
-const Page = lazy(() => import("@/pages/game-over/page"));
 export const Route = createFileRoute("/game-over")({
   validateSearch: (search: Record<string, unknown>) => search as Record<string, string>,
   loaderDeps: ({ search }) => search,

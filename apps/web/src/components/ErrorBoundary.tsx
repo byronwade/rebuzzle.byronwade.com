@@ -1,9 +1,9 @@
 "use client";
 
-import { AlertTriangle, Home, RefreshCw } from "lucide-react";
+import { AlertTriangle, RefreshCw } from "lucide-react";
 import { Component, type ErrorInfo, type ReactNode } from "react";
+import { AppFailed } from "@/components/page-failed";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -74,10 +74,11 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     }
   }
 
-  componentDidUpdate(prevProps: ErrorBoundaryProps): void {
-    // Reset error state when resetKeys change
+  componentDidUpdate(prevProps: ErrorBoundaryProps, prevState: ErrorBoundaryState): void {
+    // Reset when resetKeys change, unless the error arrived in that same update.
     if (
       this.state.hasError &&
+      prevState.hasError &&
       this.props.resetKeys &&
       prevProps.resetKeys &&
       !areArraysEqual(prevProps.resetKeys, this.props.resetKeys)
@@ -113,7 +114,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         return <InlineErrorFallback error={this.state.error} resetError={this.resetError} />;
       }
 
-      return <FullPageErrorFallback error={this.state.error} resetError={this.resetError} />;
+      return <AppFailed error={this.state.error} reset={this.resetError} />;
     }
 
     return this.props.children;
@@ -124,57 +125,6 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 interface ErrorFallbackProps {
   error: Error;
   resetError: () => void;
-}
-
-/**
- * Full page error fallback (default)
- */
-function FullPageErrorFallback({ error, resetError }: ErrorFallbackProps) {
-  const isDev = process.env.NODE_ENV === "development";
-
-  return (
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <Card className="w-full max-w-2xl p-8">
-        <div className="space-y-6 text-center">
-          <div
-            aria-hidden="true"
-            className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-destructive/25 bg-destructive/10"
-          >
-            <AlertTriangle className="h-5 w-5 text-destructive" />
-          </div>
-          <div>
-            <h1 className="mb-2 font-semibold text-2xl text-foreground tracking-[-0.04em]">
-              Something went wrong
-            </h1>
-            <p className="text-muted-foreground">
-              We encountered an unexpected error. Please try again or refresh the page.
-            </p>
-          </div>
-          {isDev && (
-            <details className="rounded-lg border border-border bg-inset p-4 text-left">
-              <summary className="cursor-pointer font-medium text-destructive text-sm">
-                Error Details (Development Only)
-              </summary>
-              <pre className="mt-2 overflow-auto font-mono text-muted-foreground text-xs">
-                {error.message}
-                {error.stack && `\n\n${error.stack}`}
-              </pre>
-            </details>
-          )}
-          <div className="flex flex-col justify-center gap-3 sm:flex-row">
-            <Button onClick={resetError} variant="default">
-              <RefreshCw data-icon="inline-start" className="mr-2 h-4 w-4" />
-              Try Again
-            </Button>
-            <Button onClick={() => (window.location.href = "/")} variant="outline">
-              <Home data-icon="inline-start" className="mr-2 h-4 w-4" />
-              Go Home
-            </Button>
-          </div>
-        </div>
-      </Card>
-    </div>
-  );
 }
 
 /**

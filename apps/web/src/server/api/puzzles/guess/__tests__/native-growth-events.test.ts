@@ -26,9 +26,6 @@ jest.mock("@/lib/auth", () => ({
     recentPlayDates: ["2026-10-25"],
   }),
 }));
-jest.mock("@/lib/achievements/service", () => ({
-  checkAndAwardAchievements: jest.fn().mockResolvedValue({ newlyUnlocked: [] }),
-}));
 jest.mock("@/ai/learning", () => ({ recordFinalAttemptSignal: jest.fn() }));
 jest.mock("@/server/request-scope", () => ({
   ...jest.requireActual("@/server/request-scope"),

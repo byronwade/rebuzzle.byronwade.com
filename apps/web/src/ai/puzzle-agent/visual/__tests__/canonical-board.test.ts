@@ -1,6 +1,12 @@
+import { createHash } from "node:crypto";
 import sharp from "sharp";
 import * as compiler from "../canonical-board";
-import { canonicalBoardForProfile, validateCanonicalBoard } from "../canonical-contract";
+import { validateCanonicalBoard } from "../canonical-contract";
+import {
+  type CanonicalBoard,
+  canonicalBoardForProfile,
+  readCanonicalPng,
+} from "../canonical-image";
 import type { PuzzleVisual } from "../composition";
 import { renderPuzzleVisualProfiles } from "../render-board";
 
@@ -54,14 +60,44 @@ test("fails closed for remote images, missing pictograms and unsupported mode", 
   ).rejects.toThrow();
   await expect(compiler.compileCanonicalBoard({ ...visual, mode: "unicode" })).rejects.toThrow();
 });
-test("rejects modified, oversized and mismatched artifacts", async () => {
+test("rejects modified, oversized and mismatched artifacts, on the server and in the browser", async () => {
   const board = await compiler.compileCanonicalBoard(visual);
-  await expect(validateCanonicalBoard({ ...board, sha256: "0".repeat(64) })).rejects.toThrow();
-  await expect(validateCanonicalBoard({ ...board, width: board.width + 1 })).rejects.toThrow();
-  await expect(validateCanonicalBoard({ ...board, width: 2049 })).rejects.toThrow();
-  await expect(
-    validateCanonicalBoard({ ...board, pngDataUrl: `data:image/png;base64,${"A".repeat(1400000)}` })
-  ).rejects.toThrow();
+  await expect(readCanonicalPng(board)).resolves.toEqual(await validateCanonicalBoard(board));
+
+  const wide = Buffer.from(board.pngDataUrl.slice(22), "base64");
+  wide.writeUInt32BE(2049, 16);
+  const broken: Record<string, object> = {
+    "another picture's fingerprint": { ...board, sha256: "0".repeat(64) },
+    "no fingerprint": { ...board, sha256: undefined },
+    "the wrong width": { ...board, width: board.width + 1 },
+    "a width in words": { ...board, width: String(board.width) },
+    "a real picture that is too wide": {
+      ...board,
+      width: 2049,
+      pngDataUrl: `data:image/png;base64,${wide.toString("base64")}`,
+      sha256: createHash("sha256").update(wide).digest("hex"),
+    },
+    "too many bytes": { ...board, pngDataUrl: `data:image/png;base64,${"A".repeat(1400000)}` },
+    "a picture from another site": { ...board, pngDataUrl: "https://example.com/a.png" },
+    "a picture that can run code": {
+      ...board,
+      pngDataUrl: board.pngDataUrl.replace("image/png", "image/svg+xml"),
+    },
+    "a later version": { ...board, version: 2 },
+    // What the server sends when a stored picture fails its own check.
+    "a refused picture": { version: 0 },
+  };
+  for (const [name, value] of Object.entries(broken)) {
+    const refused = await Promise.all(
+      [validateCanonicalBoard(value), readCanonicalPng(value as CanonicalBoard)].map((check) =>
+        check.then(
+          () => "shown",
+          () => "refused"
+        )
+      )
+    );
+    expect([name, ...refused]).toEqual([name, "refused", "refused"]);
+  }
 });
 test("rejects clipped layers and active SVG constructs rather than changing the clue", async () => {
   await expect(

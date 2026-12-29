@@ -13,6 +13,7 @@ import {
 import { fireConfetti } from "@/lib/confetti";
 import { fail } from "@/lib/fail";
 import {
+  formatDateKey,
   getLocalPuzzleDate,
   getNextLocalMidnight,
   isValidIanaTimeZone,
@@ -27,7 +28,6 @@ import { createSubmissionTracker } from "@/lib/game/submission-tracker";
 import type { GameData } from "@/lib/gameSettings";
 import {
   calculateGamePoints,
-  calculateLevel,
   checkStreakGracePeriod,
   engagementConfig,
   gameSettings,
@@ -53,17 +53,15 @@ import { GuessThread, type ThreadTurn } from "./GuessThread";
 import { HintBadge } from "./HintBadge";
 import { KeyboardAwareLayout } from "./KeyboardAwareLayout";
 import { PuzzleStage } from "./PuzzleStage";
+import { RevealDock } from "./progression/reveal-dock";
 import { SmartAnswerInput } from "./SmartAnswerInput";
-import { SolveResultCard } from "./SolveResultCard";
+import { preloadRewards, SolveResultCard } from "./SolveResultCard";
 
 interface UserStats {
-  points: number;
   streak: number;
   maxStreak: number;
   totalGames: number;
   wins: number;
-  achievements: string[];
-  level: number;
   lastPlayDate: string | null;
   dailyChallengeStreak: number;
   noHintStreak: number;
@@ -209,25 +207,15 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const puzzleType = gameData.puzzleType || "rebus";
   const currentEventPuzzle = gameData;
   const dailyDate = gameData.metadata?.publishedAt?.slice(0, 10);
-  const dateLabel = useMemo(() => {
-    if (!dailyDate || !/^\d{4}-\d{2}-\d{2}$/.test(dailyDate)) return "";
-    const day = new Date(`${dailyDate}T00:00:00Z`);
-    if (!Number.isFinite(day.getTime())) return "";
-    return day.toLocaleDateString("en-US", {
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    });
-  }, [dailyDate]);
+  const dateLabel = useMemo(
+    () => formatDateKey(dailyDate ?? "", { weekday: "short", month: "short", day: "numeric" }),
+    [dailyDate]
+  );
   const [userStats, setUserStats] = useState<UserStats>({
-    points: 0,
     streak: 0,
     maxStreak: 0,
     totalGames: 0,
     wins: 0,
-    achievements: [],
-    level: 1,
     lastPlayDate: null,
     dailyChallengeStreak: 0,
     noHintStreak: 0,
@@ -276,7 +264,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const [isLuckySolve, setIsLuckySolve] = useState(false);
   const [streakFrozen, setStreakFrozen] = useState(false);
   const [closestSimilarity, setClosestSimilarity] = useState(0);
-  const [unlockedAchievementName, setUnlockedAchievementName] = useState<string | null>(null);
   const [dayRank, setDayRank] = useState<number | null>(null);
   const [showGuestSave, setShowGuestSave] = useState(false);
   const [dayBonusMultiplier, setDayBonusMultiplier] = useState<number | null>(null);
@@ -289,6 +276,9 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   /** Celebrate when the locked dock + result card land — not at guess submit. */
   const pendingCelebrationRef = useRef(false);
   const [acceptedTurn, setAcceptedTurn] = useState<number | null>(null);
+  /** The day ended on this screen, rather than being loaded already finished. */
+  const [finishedHere, setFinishedHere] = useState(false);
+  const [revealDock, setRevealDock] = useState<HTMLElement | null>(null);
   const preferences = usePlayPreferences();
   const { userId, isLoading: authLoading } = useAuth();
   const quipRequests = useRef(new Set<AbortController>());
@@ -391,6 +381,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     setSessionRestoreSucceeded(false);
     if (!reconciling) setTurns([]);
     setAcceptedTurn(null);
+    setFinishedHere(false);
     setRevealedAnswer(null);
     setRevealedExplanation(null);
     setExpiredReview(null);
@@ -542,13 +533,10 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         const data = await response.json();
         if (cancelled || !data.stats) return;
         setUserStats({
-          points: data.stats.points || 0,
           streak: data.stats.streak || 0,
           maxStreak: data.stats.maxStreak || 0,
           totalGames: data.stats.totalGames || 0,
           wins: data.stats.wins || 0,
-          achievements: [],
-          level: data.stats.level || 1,
           lastPlayDate: data.stats.lastPlayDate || null,
           dailyChallengeStreak: data.stats.dailyChallengeStreak || 0,
           noHintStreak: data.stats.noHintStreak || 0,
@@ -721,6 +709,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       },
     });
 
+    setFinishedHere(true);
     // Clear header difficulty / attempts rail — stay-in-thread solve used to leave them up.
     endGame();
     dismissKeyboard();
@@ -783,6 +772,8 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
     // Start audio while the browser still considers this a direct user gesture.
     void playInterfaceSound("submit");
+    // Any guess can end the day, so what it earned should be ready to show.
+    preloadRewards();
 
     // Must have a session cookie before scoring. ensureGuest sets cookies even
     // if React auth state hasn't re-rendered yet — continue after success.
@@ -843,7 +834,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         explanation?: string;
         pointsEarned?: number;
         reaction?: GuessReaction;
-        unlockedAchievement?: { name?: string };
         isLucky?: boolean;
         hasDailyBonus?: boolean;
         dailyBonusMultiplier?: number;
@@ -979,7 +969,13 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           scoreLockedAfterGuess && attemptNumber > gameSettings.maxAttempts
             ? 0
             : (result.pointsEarned ??
-              calculateGamePoints(attempts, timeTaken, userStats.streak + 1, difficultyLevel));
+              calculateGamePoints(
+                attempts,
+                timeTaken,
+                userStats.streak + 1,
+                difficultyLevel,
+                gameState.hintsUsed
+              ));
 
         const winningHistory = [
           ...gameState.guessHistory,
@@ -1004,9 +1000,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         if (typeof result.answer === "string" && result.answer.trim()) {
           setRevealedAnswer(result.answer.trim());
           setRevealedExplanation(result.explanation?.trim() || null);
-        }
-        if (result.unlockedAchievement?.name) {
-          setUnlockedAchievementName(result.unlockedAchievement.name);
         }
         recordPlayDay();
         setShowGuestSave(shouldPromptGuestSave());
@@ -1049,8 +1042,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           newStats.maxStreak,
           typeof result.maxStreak === "number" ? result.maxStreak : serverStreak
         );
-        newStats.points += earnedPoints;
-        newStats.level = calculateLevel(newStats.points);
         newStats.lastPlayDate = new Date().toISOString();
         newStats.noHintStreak = cleanWin ? (userStats.noHintStreak || 0) + 1 : 0;
         if (typeof result.streakFreezes === "number") {
@@ -1066,7 +1057,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           newStats.fastestSolveSeconds = timeTaken;
         }
         setUserStats(newStats);
-        publishPlayerStats(newStats);
+        publishPlayerStats({ streak: newStats.streak });
 
         trackPuzzleCompletion({
           puzzleId: gameData.id || "unknown",
@@ -1096,7 +1087,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
               answer: result.answer,
               explanation: result.explanation,
               puzzleId: gameData.id,
-              puzzleDate: getLocalPuzzleDate(),
+              puzzleDate: dailyDate ?? getLocalPuzzleDate(),
             })
           );
         }
@@ -1172,7 +1163,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           newStats.recentPlayDates = result.recentPlayDates;
         }
         setUserStats(newStats);
-        publishPlayerStats(newStats);
+        publishPlayerStats({ streak: newStats.streak });
 
         trackPuzzleAbandon({
           puzzleId: gameData.id || "unknown",
@@ -1194,7 +1185,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
               answer: result.answer,
               explanation: result.explanation,
               puzzleId: gameData.id,
-              puzzleDate: getLocalPuzzleDate(),
+              puzzleDate: dailyDate ?? getLocalPuzzleDate(),
             })
           );
         }
@@ -1373,7 +1364,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       }
       newStats.lastPlayDate = new Date().toISOString();
       setUserStats(newStats);
-      publishPlayerStats(newStats);
+      publishPlayerStats({ streak: newStats.streak });
       if (!solved) {
         trackPuzzleAbandon({
           puzzleId: gameData.id || "unknown",
@@ -1395,7 +1386,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           answer: result.answer,
           explanation: result.explanation,
           puzzleId: gameData.id,
-          puzzleDate: getLocalPuzzleDate(),
+          puzzleDate: dailyDate ?? getLocalPuzzleDate(),
         })
       );
       writeLocalStorage(
@@ -1576,7 +1567,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       nearMiss={hadNearMiss}
       isLucky={isLuckySolve}
       dayBonusMultiplier={dayBonusMultiplier}
-      unlockedAchievementName={unlockedAchievementName}
       closestSimilarity={closestSimilarity > 0 ? closestSimilarity : null}
       maxStreak={userStats.maxStreak}
       dayRank={dayRank}
@@ -1584,10 +1574,11 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       explanation={revealedExplanation}
       noHintStreak={userStats.noHintStreak}
       puzzleId={gameData.id}
+      puzzleDate={dailyDate}
+      finishedNow={finishedHere}
       timeTakenSeconds={gameState.timeTakenSeconds}
       previousBestSeconds={previousBestSeconds}
       paceLabel={paceLabel}
-      totalPoints={userStats.points}
       showGuestSave={showGuestSave}
       streakFrozen={streakFrozen}
       streakFreezes={userStats.streakFreezes}
@@ -1700,7 +1691,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                           }
                           puzzle={puzzleDisplay}
                           puzzleType={puzzleType}
-                          question={keyboardOpen || showStageChrome ? undefined : stageCaption}
                           sizeExpanded={stageExpanded}
                           state={stageState}
                           visual={gameData.visual}
@@ -1811,7 +1801,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                         finished
                         justAccepted={acceptedTurn}
                       />
-                      {resultCard}
+                      <RevealDock value={revealDock}>{resultCard}</RevealDock>
                     </div>
                   ) : null}
                   {hasThread && !keyboardOpen ? (
@@ -1845,7 +1835,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
               )}
 
               <section
-                aria-label={chatLocked ? "Next puzzle" : "Answer input"}
+                aria-label={chatLocked ? "What’s next" : "Answer input"}
                 className={cn(
                   "input-area play-dock z-30 shrink-0 px-4 md:px-6",
                   keyboardOpen ? "pt-1.5 pb-1.5" : "pt-5 pb-safe-lg"
@@ -1853,7 +1843,10 @@ export default function GameBoard({ gameData }: GameBoardProps) {
               >
                 <div className="mx-auto max-w-2xl">
                   {chatLocked ? (
-                    <ChatLockedDock nextPlayTime={gameState.nextPlayTime} />
+                    <ChatLockedDock
+                      nextPlayTime={gameState.nextPlayTime}
+                      revealRef={setRevealDock}
+                    />
                   ) : (
                     <div className="play-dock-panel">
                       {!keyboardOpen && !fresh && (

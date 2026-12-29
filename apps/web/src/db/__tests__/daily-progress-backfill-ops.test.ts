@@ -3,6 +3,7 @@ import {
   dailyProgressBackfillOps,
   dailyProgressOps,
   puzzleAttemptOps,
+  userAchievementOps,
   userOps,
   userStatsOps,
 } from "../operations";
@@ -289,27 +290,39 @@ it("scans past completed reconciliation markers before returning pending users",
   expect(find).toHaveBeenCalledTimes(3);
 });
 
-it("reads only final official daily attempts for progress recovery", async () => {
-  const cursor = {
-    sort: jest.fn().mockReturnThis(),
-    limit: jest.fn().mockReturnThis(),
-    toArray: jest.fn().mockResolvedValue([]),
-  };
-  const find = jest.fn().mockReturnValue(cursor);
-  mockGetCollection.mockReturnValue({ find } as never);
-
-  await puzzleAttemptOps.findRecentFinalDailyAttempts("user-1", 42);
-
-  expect(find).toHaveBeenCalledWith({
+it("stores missing Journey rows by day without disturbing the others", async () => {
+  const bulkWrite = jest.fn();
+  mockGetCollection.mockReturnValue({ bulkWrite } as never);
+  const row = {
     userId: "user-1",
-    isFinal: true,
-    puzzleDate: /^\d{4}-\d{2}-\d{2}$/,
-  });
-  expect(cursor.sort).toHaveBeenCalledWith({ attemptedAt: -1 });
-  expect(cursor.limit).toHaveBeenCalledWith(42);
+    puzzleDate: "2026-10-25",
+    puzzleId: "puzzle-1",
+    outcome: "solved" as const,
+    attempts: 1,
+    hintCount: 0,
+    completedAt: new Date("2026-10-25T20:00:00Z"),
+    timeZone: "UTC",
+  };
+
+  await dailyProgressOps.putMany([]);
+  expect(bulkWrite).not.toHaveBeenCalled();
+
+  await dailyProgressOps.putMany([row]);
+  expect(bulkWrite).toHaveBeenCalledWith(
+    [
+      {
+        replaceOne: {
+          filter: { userId: "user-1", puzzleDate: "2026-10-25" },
+          replacement: row,
+          upsert: true,
+        },
+      },
+    ],
+    { ordered: false }
+  );
 });
 
-it("counts only materializable official attempts and counts progress rows separately", async () => {
+it("lists finished official dailies as Journey rows, leaving out what can't be one", async () => {
   const attempts = [
     {
       userId: "user-1",
@@ -339,13 +352,20 @@ it("counts only materializable official attempts and counts progress rows separa
       attemptedAt: new Date("2026-10-24T20:00:00Z"),
     },
   ];
-  const cursor = { toArray: jest.fn().mockResolvedValue(attempts) };
+  const cursor = {
+    project: jest.fn().mockReturnThis(),
+    toArray: jest.fn().mockResolvedValue(attempts),
+  };
   const find = jest.fn().mockReturnValue(cursor);
   const countDocuments = jest.fn().mockResolvedValue(6);
   mockGetCollection
     .mockReturnValueOnce({ find } as never)
+    .mockReturnValueOnce({ find } as never)
     .mockReturnValueOnce({ countDocuments } as never);
 
+  await expect(puzzleAttemptOps.listFinishedDailies("user-1")).resolves.toEqual([
+    expect.objectContaining({ puzzleId: "valid", outcome: "solved", attempts: 2 }),
+  ]);
   await expect(
     puzzleAttemptOps.countMaterializableFinalOfficialDailyAttempts("user-1")
   ).resolves.toBe(1);
@@ -357,6 +377,21 @@ it("counts only materializable official attempts and counts progress rows separa
 
   await expect(dailyProgressOps.countForUser("user-1")).resolves.toBe(6);
   expect(countDocuments).toHaveBeenLastCalledWith({ userId: "user-1" });
+});
+
+it("lists the dailies a player started and never finished", async () => {
+  const toArray = jest.fn().mockResolvedValue([{ _id: "2026-10-24" }, { _id: "2026-10-20" }]);
+  const aggregate = jest.fn().mockReturnValue({ toArray });
+  mockGetCollection.mockReturnValue({ aggregate } as never);
+
+  await expect(puzzleAttemptOps.listUnfinishedDailies("user-1")).resolves.toEqual([
+    "2026-10-24",
+    "2026-10-20",
+  ]);
+  // Archive replays are stored as "archive:<id>", so the date keeps them out.
+  expect(aggregate.mock.calls[0]![0][0]).toEqual({
+    $match: { userId: "user-1", puzzleDate: /^\d{4}-\d{2}-\d{2}$/ },
+  });
 });
 
 it("reads account Journey rows newest date first", async () => {
@@ -448,4 +483,48 @@ it("delta pages use a bounded timestamp and deterministic cursor", async () => {
     ],
   });
   expect(cursor.sort).toHaveBeenCalledWith({ attemptedAt: 1, id: 1 });
+});
+
+it("stores each medal once and keeps the first date", async () => {
+  const bulkWrite = jest.fn();
+  mockGetCollection.mockReturnValue({ bulkWrite } as never);
+  const earnedAt = new Date("2026-10-25T20:00:00Z");
+
+  await userAchievementOps.recordUnlocks("user-1", []);
+  expect(bulkWrite).not.toHaveBeenCalled();
+
+  await userAchievementOps.recordUnlocks("user-1", [
+    { id: "first_solve", earnedAt, puzzleId: "puzzle-1" },
+  ]);
+  expect(bulkWrite).toHaveBeenCalledWith(
+    [
+      {
+        updateOne: {
+          filter: { userId: "user-1", achievementId: "first_solve" },
+          update: {
+            $setOnInsert: {
+              id: expect.any(String),
+              unlockedAt: earnedAt,
+              context: { puzzleId: "puzzle-1" },
+            },
+          },
+          upsert: true,
+        },
+      },
+    ],
+    { ordered: false }
+  );
+});
+
+it("only ever moves the seen mark forward", async () => {
+  const updateOne = jest.fn();
+  mockGetCollection.mockReturnValue({ updateOne } as never);
+  const seenAt = new Date("2026-10-25T20:00:00Z");
+
+  await userStatsOps.markProgressSeen("user-1", seenAt);
+
+  expect(updateOne).toHaveBeenCalledWith(
+    { userId: "user-1" },
+    { $max: { progressSeenAt: seenAt } }
+  );
 });

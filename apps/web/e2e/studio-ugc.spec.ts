@@ -1,4 +1,6 @@
 import { expect, test } from "@playwright/test";
+import { live } from "./live";
+import { signIn } from "./sign-in";
 
 /**
  * Studio UGC + Eve review surface contracts.
@@ -20,7 +22,9 @@ test.describe("Studio UGC public surfaces", () => {
     await expect(page.getByRole("heading", { name: /player puzzles/i })).toBeVisible({
       timeout: 15_000,
     });
-    await expect(page.getByRole("link", { name: /open studio|make a puzzle/i }).first()).toBeVisible();
+    await expect(
+      page.getByRole("link", { name: /open studio|make a puzzle/i }).first()
+    ).toBeVisible();
   });
 
   test("studio is linked from the site chrome", async ({ page }) => {
@@ -29,6 +33,74 @@ test.describe("Studio UGC public surfaces", () => {
     await expect(studio).toBeVisible({ timeout: 15_000 });
     await studio.click();
     await expect(page).toHaveURL(/\/studio/);
+  });
+});
+
+test.describe("Playing a community puzzle", () => {
+  test("says so when it is solved, and closes the board", async ({ context, page }) => {
+    await signIn(context);
+    const puzzle = {
+      id: "submission-1",
+      puzzleId: "puzzle-1",
+      slug: "sun-flower",
+      title: "In the garden",
+      username: "maker",
+      status: "approved",
+      rebusPuzzle: "SUN FLOWER",
+      visual: {
+        styleId: "ink-pictogram-v1",
+        mode: "composed",
+        layout: "row",
+        layers: [
+          { kind: "text", content: "SUN" },
+          { kind: "text", content: "FLOWER" },
+        ],
+        unicodeFallback: "SUN FLOWER",
+      },
+      hints: ["It grows"],
+      techniqueId: "simple_compound",
+    };
+    await page.route("**/_serverFn/**", (route) =>
+      route.fulfill({
+        json: { result: { puzzles: [puzzle], submission: puzzle }, context: {} },
+      })
+    );
+    const guesses: { hintsUsed: number }[] = [];
+    await page.route("**/api/puzzles/guess", async (route) => {
+      const body = route.request().postDataJSON() as { guess: string; hintsUsed: number };
+      guesses.push(body);
+      const correct = body.guess === "sunflower";
+      await route.fulfill({
+        json: {
+          success: true,
+          correct,
+          gameOver: correct,
+          attemptsLeft: correct ? 0 : 2,
+          ...(correct ? { answer: "sunflower", explanation: "Sun plus flower." } : {}),
+        },
+      });
+    });
+
+    // Moving inside the app asks for page data over the route mocked above.
+    await page.goto("/terms");
+    await live(page);
+    await page.getByRole("link", { name: "Community", exact: true }).first().click();
+    await page.getByRole("link", { name: /In the garden/ }).click();
+
+    const answer = page.getByRole("textbox", { name: "Your answer" });
+    await answer.fill("tulip");
+    await answer.press("Enter");
+    await expect(page.getByText("Not quite")).toBeVisible();
+    await expect(page.getByText("2 attempts left")).toBeVisible();
+
+    await page.getByRole("button", { name: /^Hint/ }).click();
+    await answer.fill("sunflower");
+    await answer.press("Enter");
+    await expect(page.getByText("You got it! Sun plus flower.")).toBeVisible();
+    await expect(answer).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Guess" })).toBeDisabled();
+    await expect(page.getByText(/attempts? left/)).toHaveCount(0);
+    expect(guesses.map(({ hintsUsed }) => hintsUsed)).toEqual([0, 1]);
   });
 });
 

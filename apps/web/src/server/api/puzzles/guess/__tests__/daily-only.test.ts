@@ -10,9 +10,6 @@ jest.mock("@/lib/auth-middleware", () => ({
   getAuthenticatedUser: jest.fn().mockResolvedValue({ userId: "self" }),
 }));
 jest.mock("@/lib/auth", () => ({ updateUserStats: jest.fn() }));
-jest.mock("@/lib/achievements/service", () => ({
-  checkAndAwardAchievements: jest.fn().mockResolvedValue({ newlyUnlocked: [] }),
-}));
 jest.mock("@/server/request-scope", () => ({
   ...jest.requireActual("@/server/request-scope"),
   after: jest.fn(),

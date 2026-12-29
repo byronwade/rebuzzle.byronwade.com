@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, HelpCircle, Settings, Trophy, User, Zap } from "lucide-react";
+import { ChevronDown, HelpCircle, Medal, Settings, Trophy, User, Zap } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -126,6 +126,13 @@ export function UserMenu({ isAuthenticated }: UserMenuProps) {
           <DropdownMenuGroup>
             <DropdownMenuItem
               className="cursor-pointer gap-2"
+              onClick={() => router.push("/achievements")}
+            >
+              <Medal className="h-4 w-4" />
+              Medals
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              className="cursor-pointer gap-2"
               onClick={() => router.push("/settings")}
             >
               <Settings className="h-4 w-4" />
@@ -228,35 +235,23 @@ export function UserMenu({ isAuthenticated }: UserMenuProps) {
   }
 
   const avatarProps = generateAvatarProps(user.username);
-  const streak = (user as { streak?: number }).streak ?? 0;
-  const hasStreak = streak > 0;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           aria-label="Account menu"
-          className={cn(
-            "group h-8 gap-1.5 rounded-full border bg-card pr-2 pl-1 hover:bg-muted",
-            hasStreak ? "border-warning/40 hover:border-warning" : "border-border"
-          )}
+          className="group h-8 gap-1.5 rounded-full border border-border bg-card pr-2 pl-1 hover:bg-muted"
           size="sm"
           variant="ghost"
         >
-          <div className="relative">
-            <Avatar className="h-6 w-6 ring-0">
-              <AvatarFallback
-                className={cn(getAvatarClassName(avatarProps), "font-medium text-[10px]")}
-              >
-                {avatarProps.initials}
-              </AvatarFallback>
-            </Avatar>
-            {hasStreak && (
-              <div className="-bottom-0.5 -right-0.5 absolute flex h-3.5 w-3.5 items-center justify-center rounded-full bg-warning font-semibold text-[8px] text-background ring-2 ring-background">
-                {streak > 9 ? "9+" : streak}
-              </div>
-            )}
-          </div>
+          <Avatar className="h-6 w-6 ring-0">
+            <AvatarFallback
+              className={cn(getAvatarClassName(avatarProps), "font-medium text-[10px]")}
+            >
+              {avatarProps.initials}
+            </AvatarFallback>
+          </Avatar>
           <ChevronDown
             className="h-3.5 w-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
             data-icon="inline-end"
@@ -268,7 +263,6 @@ export function UserMenu({ isAuthenticated }: UserMenuProps) {
         onLogout={() => {
           void handleLogout();
         }}
-        streak={streak}
         username={user.username}
       />
     </DropdownMenu>

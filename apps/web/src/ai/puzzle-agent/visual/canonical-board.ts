@@ -1,12 +1,12 @@
 import { createHash } from "node:crypto";
 import sharp from "@/server/images";
+import { MAX_CANONICAL_BOARD_HEIGHT, validateCanonicalBoard } from "./canonical-contract";
 import {
-  CANONICAL_MAX_BYTES,
+  CANONICAL_MAX_URL_LENGTH,
+  CANONICAL_PNG_URL,
   type CanonicalBoard,
   canonicalBoardForProfile,
-  MAX_CANONICAL_BOARD_HEIGHT,
-  validateCanonicalBoard,
-} from "./canonical-contract";
+} from "./canonical-image";
 import { type PuzzleVisual, PuzzleVisualSchema } from "./composition";
 import { layoutLayersLocked } from "./layout-plan";
 import {
@@ -47,8 +47,8 @@ export async function compileCanonicalBoard(input: PuzzleVisual): Promise<Canoni
     if (layer.kind === "image") {
       if (
         !layer.src ||
-        !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(layer.src) ||
-        layer.src.length > 22 + 4 * Math.ceil(CANONICAL_MAX_BYTES / 3)
+        !CANONICAL_PNG_URL.test(layer.src) ||
+        layer.src.length > CANONICAL_MAX_URL_LENGTH
       )
         throw new Error("Canonical images must be bounded inline PNG");
       const bytes = Buffer.from(layer.src.slice(22), "base64");

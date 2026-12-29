@@ -19,21 +19,22 @@ jest.mock("@/lib/notifications/email-service", () => ({ sendSignupWelcomeEmail: 
 jest.mock("@/lib/password", () => ({ hashPassword: jest.fn() }));
 
 import { db } from "@/db";
+import { getCollection } from "@/db/mongodb";
+import { createOrUpdateUser } from "@/lib/auth";
 import { hashPassword } from "@/lib/password";
 import { POST } from "../route";
 
-it("rejects the reserved synthetic guest email domain before account creation", async () => {
-  const response = await POST(
+const signUp = (email: string) =>
+  POST(
     new Request("https://example.com/api/auth/signup", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({
-        username: "Hayley",
-        email: "Taken@Guest.Rebuzzle.Local",
-        password: "secure-password",
-      }),
+      body: JSON.stringify({ username: "Hayley", email, password: "secure-password" }),
     })
   );
+
+it("rejects the reserved synthetic guest email domain before account creation", async () => {
+  const response = await signUp("Taken@Guest.Rebuzzle.Local");
 
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({
@@ -41,4 +42,20 @@ it("rejects the reserved synthetic guest email domain before account creation", 
   });
   expect(db.userOps.findByEmail).not.toHaveBeenCalled();
   expect(hashPassword).not.toHaveBeenCalled();
+});
+
+it("links an earlier subscription without turning an unsubscribed address back on", async () => {
+  const findOne = jest.fn().mockResolvedValue({ email: "hayley@example.com", enabled: false });
+  const updateOne = jest.fn();
+  const insertOne = jest.fn();
+  jest.mocked(getCollection).mockReturnValue({ findOne, updateOne, insertOne } as never);
+  jest.mocked(createOrUpdateUser).mockResolvedValue(true as never);
+
+  expect((await signUp("Hayley@example.com")).status).toBe(200);
+
+  const [filter, { $set }] = updateOne.mock.calls[0];
+  expect(filter).toEqual({ email: "hayley@example.com" });
+  expect($set.userId).toEqual(expect.any(String));
+  expect($set).not.toHaveProperty("enabled");
+  expect(insertOne).not.toHaveBeenCalled();
 });

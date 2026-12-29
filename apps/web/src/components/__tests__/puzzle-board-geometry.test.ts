@@ -106,6 +106,8 @@ describe("PuzzleVisualBoard geometry", () => {
     expect(markup).toContain("container-name:rb-puzzle-board");
     expect(markup).toContain("font-family:Arial, Helvetica, sans-serif");
     expect(attributeValues(markup, "data-board-profile")).toEqual(["mobile-375", "desktop-768"]);
+    // The play page enlarges its stage, and the clue must not change size once it is measured.
+    expect(markup).toContain("max-width:calc(375px / var(--stage-scale, 1))");
     expect(markup).toContain("width:100%;height:100%");
     expect(markup).toContain("overflow:hidden");
     expect(markup).toContain("font-size:");
@@ -130,6 +132,39 @@ describe("PuzzleVisualBoard geometry", () => {
 
     expect(attributeValues(markup, "data-board-profile")).toEqual(["mobile-375", "desktop-768"]);
     expect(markup).not.toContain("Loading puzzle image");
+  });
+
+  it("has the puzzle in the first HTML even when a stored picture has to be checked first", () => {
+    const raster = {
+      pngDataUrl: "data:image/png;base64,checked-in-the-browser",
+      sha256: "0".repeat(64),
+      width: 375,
+      height: 104,
+    };
+    const visual: PuzzleVisual = {
+      ...visualWithLayout("row"),
+      canonicalBoard: {
+        version: 1,
+        ...raster,
+        sourceFingerprint: "0".repeat(64),
+        profileVariants: {
+          "compact-320": raster,
+          "mobile-375": raster,
+          "mobile-375-medium": raster,
+        },
+      },
+    };
+    const board = (size: "large" | "medium") =>
+      renderToStaticMarkup(
+        createElement(PuzzleVisualBoard, { visual, fallback: visual.unicodeFallback, size })
+      );
+
+    expect(attributeValues(board("large"), "data-board-profile")).toEqual([
+      "mobile-375",
+      "desktop-768",
+    ]);
+    // Smaller boards always show the picture, and never before it is checked.
+    expect(board("medium")).toContain("Loading puzzle image");
   });
 
   it("uses the server-recognized medium mobile profile for medium player boards", () => {

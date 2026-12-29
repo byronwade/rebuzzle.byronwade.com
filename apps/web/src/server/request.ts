@@ -1,10 +1,13 @@
 import {
   deleteCookie,
   getCookie,
+  getRequest,
   getRequestHeaders,
   setCookie,
 } from "@tanstack/react-start/server";
 import type { CookieOptions } from "@/lib/http/response";
+
+export { getRequest };
 export async function cookies() {
   return {
     get: (name: string) => {

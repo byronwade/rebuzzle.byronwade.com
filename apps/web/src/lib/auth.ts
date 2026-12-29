@@ -7,6 +7,7 @@
 
 import { db } from "@/db";
 import type { UserStats } from "@/db/models";
+import type { LeaderboardTimeframe } from "@/db/operations";
 import { getAchievementDifficultyCategory } from "@/lib/difficulty";
 import { getLocalPuzzleDate } from "@/lib/game/daily-lock";
 import {
@@ -16,7 +17,7 @@ import {
   recordRecentPlayDate,
   resolveCurrentStreak,
 } from "@/lib/game/retention-stats";
-import { calculateGamePoints, calculateLevel } from "@/lib/gameSettings";
+import { calculateGamePoints } from "@/lib/gameSettings";
 
 export type AuthUser = {
   id: string;
@@ -33,9 +34,10 @@ export type UserStatsData = {
   totalGames: number;
   wins: number;
   level: number;
+  /** Total XP. Missing until the player's progress has been counted once. */
+  xp?: number;
   dailyChallengeStreak: number;
   lastPlayDate?: Date;
-  completionRate?: number; // Optional completion rate from analytics
   streakFreezes?: number;
   streakShields?: number;
   guessDistribution?: number[];
@@ -77,6 +79,7 @@ export async function getUserWithStats(userId: string): Promise<{
             totalGames: stats.totalGames,
             wins: stats.wins,
             level: stats.level,
+            xp: stats.xp,
             dailyChallengeStreak: stats.dailyChallengeStreak,
             lastPlayDate: stats.lastPlayDate || undefined,
             streakFreezes: stats.streakFreezes,
@@ -103,17 +106,9 @@ export async function getUserWithStats(userId: string): Promise<{
  * 2. Accuracy Matters - Fewer attempts = higher score
  * 3. Streak Multiplier - Build streaks for bonus points
  * 4. Difficulty Bonus - Harder puzzles = bigger rewards
+ * 5. Hints - Each one costs a few points, as the game tells the player
  */
-function calculatePointsEarned(
-  gameResult: {
-    won: boolean;
-    attempts: number;
-    timeSpent?: number;
-    difficulty?: number;
-    pointsMultiplier?: number;
-  },
-  currentStreak: number
-): number {
+function calculatePointsEarned(gameResult: GameResultInput, currentStreak: number): number {
   if (!gameResult.won) {
     return 0;
   }
@@ -122,7 +117,8 @@ function calculatePointsEarned(
     gameResult.attempts,
     gameResult.timeSpent,
     currentStreak,
-    gameResult.difficulty
+    gameResult.difficulty,
+    gameResult.hintsUsed
   );
   const multiplier =
     typeof gameResult.pointsMultiplier === "number" && Number.isFinite(gameResult.pointsMultiplier)
@@ -198,7 +194,6 @@ function buildStatsPatch(currentStats: UserStats | null, gameResult: GameResultI
   const newPoints = (currentStats?.points || 0) + pointsEarned;
   const newWins = (currentStats?.wins || 0) + (gameResult.won ? 1 : 0);
   const newTotalGames = (currentStats?.totalGames || 0) + 1;
-  const newLevel = calculateLevel(newPoints);
 
   const maxAttempts = gameResult.maxAttempts ?? 3;
   const isPerfectSolve = gameResult.won && gameResult.attempts === 1;
@@ -261,7 +256,6 @@ function buildStatsPatch(currentStats: UserStats | null, gameResult: GameResultI
     maxStreak,
     totalGames: newTotalGames,
     wins: newWins,
-    level: newLevel,
     dailyChallengeStreak: newDailyStreak,
     // Archive plays must not count as a daily play, or today's daily would
     // look like a same-day replay and never add a streak day.
@@ -298,7 +292,7 @@ function buildStatsPatch(currentStats: UserStats | null, gameResult: GameResultI
       gameResult.won,
       Math.min(3, Math.max(1, maxAttempts))
     ),
-    recentPlayDates: recordRecentPlayDate(currentStats?.recentPlayDates, now, countsAsPlayDay),
+    recentPlayDates: recordRecentPlayDate(currentStats?.recentPlayDates, todayKey, countsAsPlayDay),
     _meta: {
       pointsEarned,
       streakFrozen: protection.streakFrozen,
@@ -400,6 +394,7 @@ export async function updateUserStats(
       await db.userStatsOps.create({
         id: crypto.randomUUID(),
         userId,
+        level: 1,
         ...stats,
         ...(idempotencyKey ? { appliedStatsEventIds: [idempotencyKey] } : {}),
         createdAt: new Date(),
@@ -455,11 +450,11 @@ function toLeaderboardEntry(entry: LeaderboardRow, now: Date) {
 }
 
 /**
- * Get leaderboard data
+ * Get leaderboard data. A failed read throws: an empty board means nobody has played.
  */
 export async function getLeaderboard(
   limit = 10,
-  timeframe?: "today" | "week" | "month" | "allTime"
+  timeframe?: LeaderboardTimeframe
 ): Promise<
   Array<{
     rank: number;
@@ -467,19 +462,13 @@ export async function getLeaderboard(
     stats: UserStatsData;
   }>
 > {
-  try {
-    const leaderboardData = await db.userStatsOps.getLeaderboard(limit, timeframe);
-    const now = new Date();
+  const leaderboardData = await db.userStatsOps.getLeaderboard(limit, timeframe);
+  const now = new Date();
 
-    return leaderboardData.map((entry, index) => ({
-      rank: index + 1,
-      ...toLeaderboardEntry(entry, now),
-    }));
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error("Error getting leaderboard:", error);
-    return [];
-  }
+  return leaderboardData.map((entry, index) => ({
+    rank: index + 1,
+    ...toLeaderboardEntry(entry, now),
+  }));
 }
 
 /**
@@ -487,7 +476,7 @@ export async function getLeaderboard(
  */
 export async function getUserRank(
   userId: string,
-  timeframe?: "today" | "week" | "month" | "allTime"
+  timeframe?: LeaderboardTimeframe
 ): Promise<number | null> {
   try {
     return await db.userStatsOps.getUserRank(userId, timeframe);
@@ -509,36 +498,30 @@ export async function getStreakLeaderboard(limit = 25): Promise<
     stats: UserStatsData;
   }>
 > {
-  try {
-    // Stored streaks can have lapsed, and that check needs each player's
-    // calendar, so page through candidates until the board is full.
-    const pageSize = Math.max(limit * 2, 50);
-    const now = new Date();
-    const active: ReturnType<typeof toLeaderboardEntry>[] = [];
-    for (let skip = 0; active.length < limit && skip < 5000; skip += pageSize) {
-      const page = await db.userStatsOps.getStreakLeaderboard(pageSize, skip);
-      for (const row of page) {
-        if (!row.user) continue;
-        const entry = toLeaderboardEntry(row, now);
-        if (entry.stats.streak > 0) active.push(entry);
-      }
-      if (page.length < pageSize) break;
+  // Stored streaks can have lapsed, and that check needs each player's
+  // calendar, so page through candidates until the board is full.
+  const pageSize = Math.max(limit * 2, 50);
+  const now = new Date();
+  const active: ReturnType<typeof toLeaderboardEntry>[] = [];
+  for (let skip = 0; active.length < limit && skip < 5000; skip += pageSize) {
+    const page = await db.userStatsOps.getStreakLeaderboard(pageSize, skip);
+    for (const row of page) {
+      if (!row.user) continue;
+      const entry = toLeaderboardEntry(row, now);
+      if (entry.stats.streak > 0) active.push(entry);
     }
-
-    return active
-      .sort(
-        (a, b) =>
-          b.stats.streak - a.stats.streak ||
-          (b.stats.maxStreak ?? 0) - (a.stats.maxStreak ?? 0) ||
-          b.stats.points - a.stats.points
-      )
-      .slice(0, limit)
-      .map((entry, index) => ({ rank: index + 1, ...entry }));
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error("Error getting streak leaderboard:", error);
-    return [];
+    if (page.length < pageSize) break;
   }
+
+  return active
+    .sort(
+      (a, b) =>
+        b.stats.streak - a.stats.streak ||
+        (b.stats.maxStreak ?? 0) - (a.stats.maxStreak ?? 0) ||
+        b.stats.points - a.stats.points
+    )
+    .slice(0, limit)
+    .map((entry, index) => ({ rank: index + 1, ...entry }));
 }
 
 /**

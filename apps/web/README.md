@@ -148,10 +148,10 @@ The scheduled handler dispatches internally to the existing routes with `CRON_SE
 
 | UTC schedule | Route |
 | --- | --- |
+| `0 * * * *` | `/api/cron/send-notifications?channel=browser`, plus `/api/cron/send-notifications` at 16:00 |
 | `0 0 * * *` | `/api/cron/generate-puzzles` |
 | `0 2 * * *` | `/api/cron/reconcile-journey-progress` |
 | `0 8 * * *` | `/api/cron/send-blog-emails` |
-| `0 16 * * *` | `/api/cron/send-notifications` |
 | `0 20 * * *` | `/api/cron/generate-blog`, `/api/cron/streak-reminder` |
 
 Keep one production scheduler active at cutover. Scheduled execution defaults to disabled; the lead enables `REBUZZLE_CRON_ENABLED=true` after verifying the intended origin and disabling the previous scheduler. Build and preview do not execute these jobs. Review Worker CPU and scheduled-event limits against generation workloads before production activation. Long operations remain awaited; short deferred tasks use the Worker request lifetime.

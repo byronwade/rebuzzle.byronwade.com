@@ -21,6 +21,7 @@ import { EnhancedShareButton } from "@/components/EnhancedShareButton";
 import Layout from "@/components/Layout";
 import { StatusPage } from "@/components/StatusPage";
 import { Button } from "@/components/ui/button";
+import { getLocalPuzzleDate } from "@/lib/game/daily-lock";
 import { consumeJustSolvedSessionFlag } from "@/lib/game/game-over-href";
 import { calculateGamePoints, gameSettings } from "@/lib/gameSettings";
 import { haptics } from "@/lib/haptics";
@@ -250,13 +251,12 @@ export default function GameOverClient({ gameData, searchParams: params }: GameO
         const raw =
           localStorage.getItem("lastGameSolution:v1") ?? localStorage.getItem("lastGameSolution");
         if (!raw) return null;
-        const todayKey = new Date().toISOString().slice(0, 10);
         const parsed = JSON.parse(raw) as {
           answer?: string;
           explanation?: string;
           puzzleDate?: string;
         };
-        if (parsed.answer && (!parsed.puzzleDate || parsed.puzzleDate === todayKey)) {
+        if (parsed.answer && (!parsed.puzzleDate || parsed.puzzleDate === getLocalPuzzleDate())) {
           return stableSnapshot("solution", {
             answer: parsed.answer,
             explanation: parsed.explanation || "",
@@ -440,8 +440,10 @@ export default function GameOverClient({ gameData, searchParams: params }: GameO
     void submitQualityVote("dislike", next);
   }
 
+  // A stored zero is a real score: a solve after the third guess earns no points.
   const finalScore = success
-    ? completionData?.score || calculateGamePoints(attempts, timeTaken ?? 0, streak, difficulty)
+    ? (completionData?.score ??
+      calculateGamePoints(attempts, timeTaken ?? 0, streak, difficulty, completionData?.usedHints))
     : 0;
 
   // Animate score counter; skip confetti/haptics if we just celebrated in-thread
@@ -627,12 +629,9 @@ export default function GameOverClient({ gameData, searchParams: params }: GameO
 
         <div className="space-y-2">
           <EnhancedShareButton
-            answer={solution.answer}
             attempts={attempts}
             className="w-full"
-            difficulty={gameData.difficulty}
             maxAttempts={gameSettings.maxAttempts}
-            puzzleType={gameData.puzzleType || gameData.metadata?.puzzleType}
             size="lg"
             streak={streak}
             success={success}

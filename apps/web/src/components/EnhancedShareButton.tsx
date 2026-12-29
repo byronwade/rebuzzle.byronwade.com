@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { formatDateKey, getLocalPuzzleDate } from "@/lib/game/daily-lock";
 import { beatMeShareLine, buildBeatMeUrl, buildShareSquares } from "@/lib/game/share-challenge";
 import { haptics } from "@/lib/haptics";
 import { useIsClient } from "@/lib/hooks/use-is-client";
@@ -26,9 +27,8 @@ interface EnhancedShareButtonProps {
   maxAttempts: number;
   lateSolve?: boolean;
   streak?: number;
-  difficulty?: number;
-  answer?: string;
-  puzzleType?: string;
+  /** The puzzle's own day as YYYY-MM-DD. Without one, today where the player is. */
+  puzzleDate?: string;
   /** Player brushed a close miss before solving / on loss. */
   nearMiss?: boolean;
   className?: string;
@@ -42,6 +42,7 @@ export function EnhancedShareButton({
   maxAttempts,
   lateSolve = false,
   streak = 0,
+  puzzleDate,
   nearMiss = false,
   className,
   size = "sm",
@@ -59,14 +60,6 @@ export function EnhancedShareButton({
     hasTrackedShare.current = true;
 
     try {
-      await fetch("/api/user/achievements", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          manualAward: { achievementId: "share_first" },
-        }),
-      });
-
       await fetch("/api/user/update-stats", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -88,21 +81,20 @@ export function EnhancedShareButton({
 
   const generateShareUrl = () => buildBeatMeUrl(getBaseUrl());
 
+  const puzzleDay = () =>
+    formatDateKey(puzzleDate ?? getLocalPuzzleDate(), { month: "short", day: "numeric" });
+
   const generateShareText = () => {
     const url = generateShareUrl();
-    const today = new Date().toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    });
+    const day = puzzleDay();
 
     const squares = lateSolve
       ? buildShareSquares(false, maxAttempts, maxAttempts)
       : buildShareSquares(success, attempts, maxAttempts);
 
     let message = lateSolve
-      ? `Rebuzzle ${today} · solved after score lock\n\n${squares}\n\n`
-      : `Rebuzzle ${today} · ${success ? attempts : "X"}/${maxAttempts}\n\n${squares}\n\n`;
+      ? `Rebuzzle ${day} · solved after score lock\n\n${squares}\n\n`
+      : `Rebuzzle ${day} · ${success ? attempts : "X"}/${maxAttempts}\n\n${squares}\n\n`;
 
     if (success) {
       if (lateSolve) {
@@ -130,18 +122,14 @@ export function EnhancedShareButton({
 
   const generateTwitterText = () => {
     const url = generateShareUrl();
-    const today = new Date().toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-    });
+    const day = puzzleDay();
     const squares = lateSolve
       ? buildShareSquares(false, maxAttempts, maxAttempts)
       : buildShareSquares(success, attempts, maxAttempts);
 
     let tweet = lateSolve
-      ? `Rebuzzle ${today} solved after score lock\n\n${squares}\n\n`
-      : `Rebuzzle ${today} ${success ? attempts : "X"}/${maxAttempts}\n\n${squares}\n\n`;
+      ? `Rebuzzle ${day} solved after score lock\n\n${squares}\n\n`
+      : `Rebuzzle ${day} ${success ? attempts : "X"}/${maxAttempts}\n\n${squares}\n\n`;
     if (success) {
       if (lateSolve) tweet += `Solved after the scored round. `;
       else if (attempts === 1) tweet += `First guess. `;

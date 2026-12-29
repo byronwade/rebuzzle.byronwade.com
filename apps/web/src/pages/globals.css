@@ -448,7 +448,7 @@
   }
 
   .hud-segment {
-    @apply flex items-center gap-1.5 px-2.5;
+    @apply flex items-center gap-1.5 px-2.5 max-[375px]:px-2;
   }
 
   .hud-segment + .hud-segment,
@@ -502,6 +502,22 @@
 
   .rail-item[aria-current="page"] .rail-item-icon {
     @apply bg-brand text-brand-foreground;
+  }
+
+  /* The next page is on its way. Waits first, so a quick one never shows it. */
+  .page-progress {
+    @apply pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] origin-left bg-brand;
+    animation: page-progress 12s cubic-bezier(0.1, 0.8, 0.2, 1) 250ms both;
+  }
+
+  @keyframes page-progress {
+    from {
+      transform: scaleX(0);
+    }
+
+    to {
+      transform: scaleX(0.92);
+    }
   }
 
   /* Tab bar (phones): the bottom menu every mobile game has. */
@@ -945,6 +961,30 @@
   animation: dock-in 280ms var(--ease) both;
 }
 
+/* While something waits to be opened, the clock is one line under its button. */
+.dock-reveal:not(:empty) + .dock-clock {
+  justify-content: center;
+  margin-top: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+
+  & svg,
+  & a {
+    display: none;
+  }
+
+  & .dock-time {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+  }
+
+  & .dock-time > div {
+    font-size: 0.75rem;
+  }
+}
+
 @keyframes dock-in {
   from {
     opacity: 0;
@@ -1355,31 +1395,6 @@
   animation: lock-seat 280ms var(--ease) both;
 }
 
-/* Near-level flicker — only when within ~15% of the next level. */
-.level-rim {
-  position: relative;
-  overflow: hidden;
-}
-
-.level-rim::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--level-progress, 85%);
-  background: hsl(var(--warning) / 0.75);
-  animation: level-flicker 1.4s var(--ease) infinite;
-}
-
-@keyframes level-flicker {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-
-  50% {
-    opacity: 1;
-  }
-}
 
 @keyframes lock-seat {
   from {
@@ -1399,8 +1414,7 @@
   .reaction-heat-bubble,
   .heart-fragile,
   .streak-lock-in,
-  .chat-lock-icon,
-  .level-rim::after {
+  .chat-lock-icon {
     animation: none !important;
   }
 }
@@ -1659,6 +1673,12 @@
   background-image: radial-gradient(circle, rgb(255 255 255 / 0.075) 0.8px, transparent 1px);
   background-size: 18px 18px;
 }
+/* The day is over, so its answer and rewards get the room. */
+.daily-board[data-finished] .puzzle-stage[data-state="hero"]:not([data-expanded]) {
+  --stage-min:clamp(96px,16vh,150px);
+  --stage-pad:1rem;
+  --stage-scale:0.95;
+}
 .daily-board .puzzle-stage-glow { display:none; }
 .daily-board .puzzle-stage-caption {
   margin-top:1rem;
@@ -1753,15 +1773,23 @@
 }
 
 /* The play screen uses the same solid tile shapes and colors as the iOS game. */
-.play-chrome, .daily-board, .tab-bar {
+.play-chrome, .daily-board, .tab-bar, .medals {
   --play-outline:#252a3c;
   --play-tint:#ecf0ff;
   --play-blue:#264fc5;
   --play-edge:#142976;
+  --play-bar:#264fc5;
+  --play-accent:#264fc5;
+  --medal-outline:var(--play-outline);
+  --medal-card:hsl(var(--card));
+  --medal-text:hsl(var(--foreground));
+  --medal-muted:hsl(var(--muted-foreground));
 }
-.dark :is(.play-chrome,.daily-board,.tab-bar) {
+.dark :is(.play-chrome,.daily-board,.tab-bar,.medals) {
   --play-outline:#9298ac;
   --play-tint:#242e49;
+  --play-bar:#4d76e8;
+  --play-accent:#a6beff;
 }
 .play-chrome .play-brand {
   font-family: "Arial Rounded MT Bold", var(--font-inter), sans-serif;
@@ -1804,6 +1832,8 @@
   color:hsl(var(--muted-foreground));
   font-weight:600;
 }
+/* Pixel letters are a full em wide, so five labels need smaller ones. */
+html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px); }
 .tab-bar .tab-bar-item[aria-current="page"] svg { color:white; }
 .tab-bar-item:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
 .daily-card {
@@ -1861,12 +1891,88 @@
   border-radius:0.75rem;
 }
 .daily-card .daily-hints:active { background:#ffe489; }
-.daily-board .solve-result-card {
+.daily-board .solve-result-card, .play-card {
   border:2px solid var(--play-outline);
   border-radius:1.25rem;
   background:hsl(var(--card));
   box-shadow:0 4px 0 var(--play-outline);
 }
+
+/* Levels, ranks and medals. The full screen has a stylesheet of its own. */
+@layer components {
+  .play-cta {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    min-height:3.25rem;
+    padding:.5rem 1.25rem;
+    border-radius:.875rem;
+    background:var(--play-blue);
+    box-shadow:0 4px 0 var(--play-edge);
+    margin-bottom:4px;
+    color:#fff;
+    font-weight:700;
+    touch-action:manipulation;
+  }
+  .play-cta:hover { background:#1f44ae; }
+  .play-cta:focus-visible { outline:3px solid hsl(var(--ring)); outline-offset:3px; }
+  .medal-art { display:block; flex:none; overflow:visible; stroke-linejoin:round; }
+  .medal-number {
+    font-family:"Arial Rounded MT Bold", var(--font-inter), sans-serif;
+    font-weight:800;
+    letter-spacing:-1.3px;
+  }
+  .play-display {
+    font-family:"Arial Rounded MT Bold", var(--font-inter), sans-serif;
+    font-weight:800;
+    letter-spacing:-.045em;
+  }
+  html[data-skin="8bit"] :is(.medal-number,.play-display) { font-family:var(--font-sans); font-weight:400; }
+  .level-bar {
+    height:.75rem;
+    overflow:hidden;
+    border-radius:99px;
+    background:var(--bar-track,hsl(var(--inset)));
+  }
+  .medal-details {
+    --bar-track:color-mix(in srgb,var(--play-bar) 18%,transparent);
+    background:var(--play-tint);
+  }
+  .level-bar > span {
+    display:block;
+    height:100%;
+    border-radius:inherit;
+    background:var(--play-bar);
+    transform:translateX(calc((var(--to) - 1) * 100%));
+  }
+  /* The nearly impossible medals hang in the dark, whichever theme is on. */
+  .medal-vault {
+    --foreground:0 0% 100%;
+    --muted-foreground:228 26% 77%;
+    --border:231 28% 27%;
+    --inset:231 35% 25%;
+    --play-bar:#ffc73d;
+    --medal-outline:#6b7394;
+    border:2px solid #04060f;
+    border-radius:1.25rem;
+    background:#121629;
+    box-shadow:0 4px 0 #04060f;
+    color:hsl(var(--foreground));
+  }
+  .dark .medal-vault { border-color:#4a5274; box-shadow:0 4px 0 #4a5274; }
+  /* The gap round it, in the page's own colour, keeps it apart from the rows passing behind. */
+  .own-place {
+    background:var(--play-blue);
+    box-shadow:0 4px 0 var(--play-edge), 0 0 0 5px hsl(var(--background)), 0 4px 0 5px hsl(var(--background));
+  }
+  /* Five lists have to fit side by side on the narrowest phone. */
+  .board-tab { font-size:clamp(.75rem,3.4vw,.875rem); }
+  html[data-skin="8bit"] .board-tab { font-size:clamp(6px,1.9vw,8px); }
+  html[data-skin="8bit"] .podium-name { font-size:10px; }
+}
+@keyframes level-fill { from { transform:translateX(calc((var(--from) - 1) * 100%)); } }
+@keyframes podium-rise { from { transform:translateY(100%); } }
 .daily-board .answer-bar { border:1.5px solid hsl(var(--foreground) / 0.48); }
 .daily-board .answer-send:enabled {
   background:var(--play-blue);
@@ -1894,6 +2000,10 @@
 }
 @media(prefers-reduced-motion:no-preference) {
   .play-chrome .play-key:active {transform:translateY(2px);}
+  .play-cta:active { transform:translateY(3px); box-shadow:0 1px 0 var(--play-edge); }
+  .level-bar > [data-grow] { animation:level-fill 700ms var(--ease) 200ms backwards; }
+  /* Third place comes up first. */
+  .podium-block { animation:podium-rise 420ms var(--ease) calc((4 - var(--place)) * 80ms) backwards; }
   .play-chrome .play-brand:hover svg { transform:rotate(4deg); }
   .play-chrome .play-brand svg { transition:transform 160ms ease-out; }
 }

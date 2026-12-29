@@ -20,9 +20,6 @@ function applyShellGeometry(el: HTMLElement) {
 
   // Prefer transform for the iOS pan offset (compositor-friendly). Height still
   // tracks the visible band. Width stays 100% to avoid sub-pixel horizontal jitter.
-  el.style.top = "0px";
-  el.style.left = "0px";
-  el.style.width = "100%";
   el.style.height = height > 0 ? `${height}px` : "100dvh";
   el.style.transform = top > 0 ? `translate3d(0, ${top}px, 0)` : "none";
   el.style.setProperty("--vv-height", height > 0 ? `${height}px` : "100dvh");
@@ -47,9 +44,6 @@ export function VisualViewportShell({ children, className }: VisualViewportShell
     const el = ref.current;
     if (!el) return;
 
-    el.style.position = "fixed";
-    el.style.right = "auto";
-    el.style.bottom = "auto";
     el.style.willChange = "transform, height";
 
     applyShellGeometry(el);
@@ -62,7 +56,8 @@ export function VisualViewportShell({ children, className }: VisualViewportShell
     <div
       ref={ref}
       className={cn(
-        "visual-viewport-shell flex flex-col overflow-hidden bg-background",
+        // Full height from the first HTML, or the board jumps when the script starts.
+        "visual-viewport-shell fixed top-0 left-0 flex h-dvh w-full flex-col overflow-hidden bg-background",
         frame.isLayoutCompact && "keyboard-open",
         className
       )}
