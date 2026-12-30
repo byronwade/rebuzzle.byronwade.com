@@ -43,6 +43,37 @@ extension PuzzleVisual {
     }
 }
 
+/// A board can be opened again while its previous save is still in flight.
+struct StudioDraftState {
+    let selection = UUID()
+    var draftID: String?
+    var error: String?
+    var statusBanner: String?
+    var grade: StudioGrade?
+    var review: StudioEveReview?
+
+    mutating func finish(_ response: Result<StudioSaveResponse, Error>, for selection: UUID, submitted: Bool) {
+        guard selection == self.selection else { return }
+        switch response {
+        case .failure(let failure):
+            error = failure.localizedDescription
+        case .success(let result):
+            grade = result.grade
+            review = result.review
+            if let saved = result.submission { draftID = saved.id }
+            if let message = result.error {
+                error = message
+            } else if submitted {
+                statusBanner = result.grade?.ok == false
+                    ? "Saved, but Eve found items to revise."
+                    : "Submitted! Eve approved your board."
+            } else {
+                statusBanner = "Draft saved to your account."
+            }
+        }
+    }
+}
+
 struct StudioView: View {
     @Environment(AppModel.self) private var model
     @State private var step = 1
@@ -50,13 +81,9 @@ struct StudioView: View {
     @State private var submissions: [StudioSubmission] = []
     @State private var loading = false
     @State private var saving = false
-    @State private var error: String?
-    @State private var statusBanner: String?
-    @State private var lastGrade: StudioGrade?
-    @State private var lastReview: StudioEveReview?
 
     // Draft fields
-    @State private var draftID: String?
+    @State private var draft = StudioDraftState()
     @State private var layout = "row"
     @State private var freeCanvasHeight: Int?
     @State private var caption: String?
@@ -120,8 +147,8 @@ struct StudioView: View {
                     }
                 }
 
-                if let error { Notice(message: error) }
-                if let statusBanner {
+                if let error = draft.error { Notice(message: error) }
+                if let statusBanner = draft.statusBanner {
                     Label(statusBanner, systemImage: "checkmark.seal.fill")
                         .font(Theme.font(14, weight: .medium))
                         .foregroundStyle(Theme.success)
@@ -411,7 +438,7 @@ struct StudioView: View {
                 .accessibilityIdentifier("studioSubmitReview")
             }
 
-            if let grade = lastGrade {
+            if let grade = draft.grade {
                 VStack(alignment: .leading, spacing: 8) {
                     Eyebrow(text: "EVE STUDIO CHECK")
                     Text(grade.ok ? "Board passed Studio checks" : "Needs another pass")
@@ -422,7 +449,7 @@ struct StudioView: View {
                             .font(Theme.font(13)).monospacedDigit()
                             .foregroundStyle(Theme.secondary)
                     }
-                    if let summary = lastReview?.summary {
+                    if let summary = draft.review?.summary {
                         Text(summary).font(Theme.font(14))
                     }
                     ForEach(grade.issues ?? [], id: \.self) { issue in
@@ -507,7 +534,7 @@ struct StudioView: View {
     }
 
     private func loadSubmissionIntoEditor(_ sub: StudioSubmission) {
-        draftID = sub.id
+        draft = StudioDraftState(draftID: sub.id)
         title = sub.title ?? ""
         answer = sub.answer
         explanation = sub.explanation
@@ -525,7 +552,7 @@ struct StudioView: View {
 
     @MainActor private func loadStudio() async {
         loading = true
-        error = nil
+        draft.error = nil
         defer { loading = false }
         do {
             async let cat = model.api.fetchStudioCatalog()
@@ -537,7 +564,7 @@ struct StudioView: View {
                 techniqueID = first.id
             }
         } catch {
-            self.error = error.localizedDescription
+            draft.error = error.localizedDescription
         }
     }
 
@@ -546,11 +573,11 @@ struct StudioView: View {
         let trimmedAnswer = answer.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedExplanation = explanation.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !pieces.isEmpty, !trimmedAnswer.isEmpty else {
-            error = "Add at least one clue piece and an answer first."
+            draft.error = "Add at least one clue piece and an answer first."
             return
         }
         if submitForReview && trimmedExplanation.count < 24 {
-            error = "Add at least 24 characters explaining how the board clicks before submitting."
+            draft.error = "Add at least 24 characters explaining how the board clicks before submitting."
             return
         }
         let chosenTechnique = techniqueID.isEmpty ? (catalog?.techniques.first?.id ?? "compound_rebus") : techniqueID
@@ -558,13 +585,14 @@ struct StudioView: View {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
         if submitForReview && hints.count < 3 {
-            error = "Add three progressive hints in Step 2 before submitting to Eve."
+            draft.error = "Add three progressive hints in Step 2 before submitting to Eve."
             return
         }
 
         saving = true
-        error = nil
-        statusBanner = nil
+        let selection = draft.selection
+        draft.error = nil
+        draft.statusBanner = nil
         defer { saving = false }
 
         var payload: [String: Any] = [
@@ -575,7 +603,7 @@ struct StudioView: View {
             "difficulty": difficulty,
             "submit": submitForReview,
         ]
-        if let draftID { payload["id"] = draftID }
+        if let draftID = draft.draftID { payload["id"] = draftID }
         if !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             payload["title"] = title.trimmingCharacters(in: .whitespacesAndNewlines)
         }
@@ -583,27 +611,17 @@ struct StudioView: View {
         do {
             payload.merge(try previewVisual.studioFields()) { _, visual in visual }
             let result = try await model.api.saveStudioSubmission(body: payload)
-            lastGrade = result.grade
-            lastReview = result.review
+            // The library still owns the saved row even if another board is now open.
             if let saved = result.submission {
-                draftID = saved.id
                 if let idx = submissions.firstIndex(where: { $0.id == saved.id }) {
                     submissions[idx] = saved
                 } else {
                     submissions.insert(saved, at: 0)
                 }
             }
-            if let err = result.error {
-                error = err
-            } else if submitForReview {
-                statusBanner = result.grade?.ok == false
-                    ? "Saved, but Eve found items to revise."
-                    : "Submitted! Eve approved your board."
-            } else {
-                statusBanner = "Draft saved to your account."
-            }
+            draft.finish(.success(result), for: selection, submitted: submitForReview)
         } catch {
-            self.error = error.localizedDescription
+            draft.finish(.failure(error), for: selection, submitted: submitForReview)
         }
     }
 }

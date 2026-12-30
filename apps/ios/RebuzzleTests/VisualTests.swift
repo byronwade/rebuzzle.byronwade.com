@@ -3,6 +3,35 @@ import RebuzzleCore
 @testable import Rebuzzle
 
 final class VisualTests: XCTestCase {
+    func testStudioSaveBelongsToTheEditorThatStartedIt() throws {
+        let json = #"""
+        {"submission":{"id":"a","slug":"a","status":"draft","answer":"sunflower","explanation":"Sun plus flower.",
+          "hints":[],"techniqueId":"compound_rebus","difficulty":5,"rebusPuzzle":"SUN + FLOWER"},
+         "grade":{"ok":true,"score":92},"review":{"summary":"Nice clue."}}
+        """#
+        let response = try JSONDecoder().decode(StudioSaveResponse.self, from: Data(json.utf8))
+        var draft = StudioDraftState()
+        let original = draft.selection
+        draft.finish(.success(response), for: original, submitted: false)
+        XCTAssertEqual(draft.draftID, "a", "First save must adopt its assigned ID")
+        XCTAssertNotNil(draft.statusBanner)
+
+        draft = StudioDraftState(draftID: "b")
+        draft.finish(.success(response), for: original, submitted: true)
+        XCTAssertEqual(draft.draftID, "b", "The next save must still target board B")
+        XCTAssertNil(draft.statusBanner)
+        XCTAssertNil(draft.grade)
+        XCTAssertNil(draft.review)
+
+        draft = StudioDraftState(draftID: "a")
+        draft.finish(.failure(URLError(.timedOut)), for: original, submitted: true)
+        XCTAssertNil(draft.error, "Reopening A must not restore an earlier request’s error")
+        let current = draft.selection
+        draft.finish(.success(response), for: current, submitted: true)
+        XCTAssertEqual(draft.grade?.score, 92)
+        XCTAssertEqual(draft.review?.summary, "Nice clue.")
+    }
+
     func testEditorRetainsWebCanvasWhenOnlyTheAnswerChanges() throws {
         let json = #"""
         {"layout":"free","freeCanvasHeight":876,"caption":"Study the gaps","layers":[
