@@ -20,19 +20,14 @@ import { PuzzleDisplay } from "@/components/PuzzleDisplay";
 import { Button } from "@/components/ui/button";
 import {
   exportJournalText,
+  type JournalNoteConflict,
   type LocalJournalEntry,
   readLocalJournal,
+  reconcileJournalEntries,
   recordLocalJournalEntry,
   updateLocalJournalNote,
 } from "@/lib/game/local-journal";
 import { getPuzzleTypeName } from "@/lib/puzzleUtils";
-
-interface NoteConflict {
-  puzzleId: string;
-  localNote: string;
-  accountNote: string;
-  accountRevision: number;
-}
 
 export default function JournalClient() {
   const { userId, isGuest, isLoading: authLoading } = useAuth();
@@ -40,7 +35,7 @@ export default function JournalClient() {
   const [hasPlus, setHasPlus] = useState(false);
   const [syncState, setSyncState] = useState<"local" | "syncing" | "synced" | "offline">("local");
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [conflict, setConflict] = useState<NoteConflict | null>(null);
+  const [conflictsById, setConflictsById] = useState<Record<string, JournalNoteConflict>>({});
 
   const loadJournal = useCallback(async () => {
     const local = readLocalJournal(userId);
@@ -97,52 +92,13 @@ export default function JournalClient() {
         cursor = next;
       }
 
-      const byId = new Map<string, LocalJournalEntry>();
-      for (const item of local) byId.set(item.puzzleId, item);
-      const pendingUploads: Array<{ puzzleId: string; note: string; expectedRevision: number }> =
-        [];
-
-      for (const item of cloud) {
-        const prev = byId.get(item.puzzleId);
-        const cloudRev = item.noteRevision ?? 0;
-        const localRev = prev?.noteRevision ?? 0;
-        let resolvedNote = item.note ?? "";
-        let resolvedRev = cloudRev;
-
-        if (prev) {
-          if (cloudRev > localRev) {
-            // Cloud is newer (including empty "" deletion tombstones).
-            resolvedNote = item.note ?? "";
-            resolvedRev = cloudRev;
-          } else if (localRev > cloudRev) {
-            resolvedNote = prev.note;
-            resolvedRev = localRev;
-          } else if (localRev === 0 && prev.note.trim().length > 0 && !resolvedNote.trim()) {
-            // Unsynced local note written before Plus sync: preserve and upload.
-            resolvedNote = prev.note;
-            resolvedRev = 0;
-            pendingUploads.push({ puzzleId: item.puzzleId, note: prev.note, expectedRevision: 0 });
-          } else if (localRev > 0 && prev.note !== resolvedNote) {
-            resolvedNote = prev.note;
-            resolvedRev = localRev;
-            pendingUploads.push({
-              puzzleId: item.puzzleId,
-              note: prev.note,
-              expectedRevision: localRev,
-            });
-          }
-        }
-
-        const reconciled: LocalJournalEntry = {
-          ...item,
-          note: resolvedNote,
-          noteRevision: resolvedRev,
-        };
-        byId.set(item.puzzleId, reconciled);
-        recordLocalJournalEntry(userId, reconciled);
+      const { merged, pendingUploads, conflicts } = reconcileJournalEntries(local, cloud);
+      for (const item of merged) {
+        recordLocalJournalEntry(userId, { ...item, noteDirty: item.noteDirty });
       }
-
-      const merged = [...byId.values()].sort((a, b) => b.puzzleDate.localeCompare(a.puzzleDate));
+      const nextConflicts: Record<string, JournalNoteConflict> = {};
+      for (const item of conflicts) nextConflicts[item.puzzleId] = item;
+      setConflictsById(nextConflicts);
       setEntries(merged);
       setSyncState("synced");
 
@@ -154,12 +110,40 @@ export default function JournalClient() {
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(upload),
           });
-          if (res.ok) {
-            const saved = (await res.json()) as { note: string; revision: number };
-            setEntries(updateLocalJournalNote(userId, upload.puzzleId, saved.note, saved.revision));
+          if (res.status === 409) {
+            const data = (await res.json()) as {
+              currentNote?: string;
+              currentRevision?: number;
+            };
+            setConflictsById((prev) => ({
+              ...prev,
+              [upload.puzzleId]: {
+                puzzleId: upload.puzzleId,
+                localNote: upload.note,
+                accountNote: data.currentNote ?? "",
+                accountRevision: data.currentRevision ?? 0,
+              },
+            }));
+            continue;
           }
+          if (!res.ok) {
+            setSyncState("offline");
+            continue;
+          }
+          const saved = (await res.json()) as { note: string; revision: number };
+          setEntries(
+            updateLocalJournalNote(userId, upload.puzzleId, saved.note, saved.revision, {
+              dirty: false,
+            })
+          );
+          setConflictsById((prev) => {
+            if (!(upload.puzzleId in prev)) return prev;
+            const next = { ...prev };
+            delete next[upload.puzzleId];
+            return next;
+          });
         } catch {
-          // Will retry on next open.
+          setSyncState("offline");
         }
       }
     } catch {
@@ -198,12 +182,15 @@ export default function JournalClient() {
             currentNote?: string;
             currentRevision?: number;
           };
-          setConflict({
-            puzzleId,
-            localNote: note,
-            accountNote: data.currentNote ?? "",
-            accountRevision: data.currentRevision ?? 0,
-          });
+          setConflictsById((prev) => ({
+            ...prev,
+            [puzzleId]: {
+              puzzleId,
+              localNote: note,
+              accountNote: data.currentNote ?? "",
+              accountRevision: data.currentRevision ?? 0,
+            },
+          }));
           return;
         }
         if (!res.ok) {
@@ -211,8 +198,16 @@ export default function JournalClient() {
           return;
         }
         const saved = (await res.json()) as { note: string; revision: number };
-        const updated = updateLocalJournalNote(userId, puzzleId, saved.note, saved.revision);
+        const updated = updateLocalJournalNote(userId, puzzleId, saved.note, saved.revision, {
+          dirty: false,
+        });
         setEntries(updated);
+        setConflictsById((prev) => {
+          if (!(puzzleId in prev)) return prev;
+          const next = { ...prev };
+          delete next[puzzleId];
+          return next;
+        });
         setSyncState("synced");
       } catch {
         setSyncState("offline");
@@ -227,7 +222,7 @@ export default function JournalClient() {
     return (
       <Layout>
         <JournalStudyView
-          conflict={conflict?.puzzleId === selectedEntry.puzzleId ? conflict : null}
+          conflict={conflictsById[selectedEntry.puzzleId] ?? null}
           entry={selectedEntry}
           hasPlus={hasPlus && !isGuest}
           onBack={() => setSelectedId(null)}
@@ -237,40 +232,53 @@ export default function JournalClient() {
               userId,
               selectedEntry.puzzleId,
               clipped,
-              selectedEntry.noteRevision
+              selectedEntry.noteRevision,
+              { dirty: true }
             );
             setEntries(updated);
           }}
-          onNoteCommit={(nextNote) =>
+          onNoteCommit={(nextNote) => {
+            if (conflictsById[selectedEntry.puzzleId]) return;
             void saveNoteToServer(
               selectedEntry.puzzleId,
               nextNote.slice(0, 10_000),
               selectedEntry.noteRevision
-            )
-          }
-          onResolveConflict={(choice) => {
-            if (!conflict) return;
-            const resolvedNote =
-              choice === "account"
-                ? conflict.accountNote
-                : choice === "combine"
-                  ? [conflict.localNote, conflict.accountNote]
-                      .filter((part) => part.trim().length > 0)
-                      .join("\n\n")
-                      .slice(0, 10_000)
-                  : conflict.localNote;
-            const baseRev = conflict.accountRevision;
-            setConflict(null);
-            const updated = updateLocalJournalNote(
-              userId,
-              conflict.puzzleId,
-              resolvedNote,
-              baseRev
             );
-            setEntries(updated);
-            if (choice !== "account") {
-              void saveNoteToServer(conflict.puzzleId, resolvedNote, baseRev);
+          }}
+          onResolveConflict={(choice) => {
+            const activeConflict = conflictsById[selectedEntry.puzzleId];
+            if (!activeConflict) return;
+            setConflictsById((prev) => {
+              const next = { ...prev };
+              delete next[activeConflict.puzzleId];
+              return next;
+            });
+            if (choice === "account") {
+              setEntries(
+                updateLocalJournalNote(
+                  userId,
+                  activeConflict.puzzleId,
+                  activeConflict.accountNote,
+                  activeConflict.accountRevision,
+                  { dirty: false }
+                )
+              );
+              return;
             }
+            const resolvedNote =
+              choice === "combine"
+                ? [activeConflict.localNote, activeConflict.accountNote]
+                    .filter((part) => part.trim().length > 0)
+                    .join("\n\n")
+                    .slice(0, 10_000)
+                : activeConflict.localNote;
+            const baseRev = activeConflict.accountRevision;
+            setEntries(
+              updateLocalJournalNote(userId, activeConflict.puzzleId, resolvedNote, baseRev, {
+                dirty: true,
+              })
+            );
+            void saveNoteToServer(activeConflict.puzzleId, resolvedNote, baseRev);
           }}
         />
       </Layout>
@@ -379,6 +387,9 @@ export default function JournalClient() {
                     <p className="truncate text-muted-foreground text-xs">
                       {entry.attempts} {entry.attempts === 1 ? "guess" : "guesses"} · Study again
                       {entry.note.trim() ? " · Note saved" : ""}
+                      {conflictsById[entry.puzzleId] ? (
+                        <span className="text-warning"> · Sync conflict</span>
+                      ) : null}
                     </p>
                   </div>
                   <ChevronRight aria-hidden className="size-4 shrink-0 text-subtle" />
@@ -403,7 +414,7 @@ function JournalStudyView({
 }: {
   entry: LocalJournalEntry;
   hasPlus: boolean;
-  conflict: NoteConflict | null;
+  conflict: JournalNoteConflict | null;
   onBack: () => void;
   onNoteChange: (note: string) => void;
   onNoteCommit: (note: string) => void;
@@ -499,7 +510,7 @@ function JournalStudyView({
       {answerRevealed ? (
         <div className="space-y-6">
           <section className="rounded-xl border border-border bg-card p-5">
-            <p className="eyebrow">THE ANSWER</p>
+            <p className="eyebrow">The answer</p>
             <p
               className="mt-1.5 font-semibold text-2xl text-foreground tracking-[-0.03em]"
               data-testid="journalStudyAnswer"
@@ -525,7 +536,13 @@ function JournalStudyView({
               data-testid="journalNote"
               id="journal-note"
               maxLength={10_000}
-              onBlur={(event) => onNoteCommit(event.target.value)}
+              onBlur={(event) => {
+                if (debounceTimer.current !== null) {
+                  window.clearTimeout(debounceTimer.current);
+                  debounceTimer.current = null;
+                }
+                onNoteCommit(event.target.value);
+              }}
               onChange={(event) => {
                 const value = event.target.value;
                 onNoteChange(value);
@@ -552,13 +569,13 @@ function JournalStudyView({
               </h3>
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="rounded-lg bg-inset p-3">
-                  <p className="eyebrow">THIS BROWSER</p>
+                  <p className="eyebrow">This browser</p>
                   <p className="mt-1 line-clamp-4 text-muted-foreground text-xs">
                     {conflict.localNote || "No note"}
                   </p>
                 </div>
                 <div className="rounded-lg bg-inset p-3">
-                  <p className="eyebrow">YOUR ACCOUNT</p>
+                  <p className="eyebrow">Your account</p>
                   <p className="mt-1 line-clamp-4 text-muted-foreground text-xs">
                     {conflict.accountNote || "No note"}
                   </p>

@@ -14,6 +14,20 @@ export interface LocalJournalEntry {
   hints: string[];
   note: string;
   noteRevision: number;
+  noteDirty?: boolean;
+}
+
+export interface JournalNoteConflict {
+  puzzleId: string;
+  localNote: string;
+  accountNote: string;
+  accountRevision: number;
+}
+
+export interface PendingJournalNoteUpload {
+  puzzleId: string;
+  note: string;
+  expectedRevision: number;
 }
 
 const MAX_THOUGHT_LENGTH = 600;
@@ -47,9 +61,10 @@ export function readLocalJournal(userId: string | null | undefined): LocalJourna
 
 export function recordLocalJournalEntry(
   userId: string | null | undefined,
-  entry: Omit<LocalJournalEntry, "note" | "noteRevision"> & {
+  entry: Omit<LocalJournalEntry, "note" | "noteRevision" | "noteDirty"> & {
     note?: string;
     noteRevision?: number;
+    noteDirty?: boolean;
   }
 ): void {
   if (typeof window === "undefined" || !entry.puzzleId || !entry.answer) return;
@@ -60,6 +75,7 @@ export function recordLocalJournalEntry(
       ...entry,
       note: entry.note ?? existing?.note ?? "",
       noteRevision: entry.noteRevision ?? existing?.noteRevision ?? 0,
+      noteDirty: entry.noteDirty ?? existing?.noteDirty ?? false,
     };
     const next = [merged, ...current.filter((item) => item.puzzleId !== entry.puzzleId)]
       .sort((a, b) => b.puzzleDate.localeCompare(a.puzzleDate))
@@ -74,11 +90,14 @@ export function updateLocalJournalNote(
   userId: string | null | undefined,
   puzzleId: string,
   note: string,
-  noteRevision = 0
+  noteRevision = 0,
+  options?: { dirty?: boolean }
 ): LocalJournalEntry[] {
   const current = readLocalJournal(userId);
   const next = current.map((item) =>
-    item.puzzleId === puzzleId ? { ...item, note, noteRevision } : item
+    item.puzzleId === puzzleId
+      ? { ...item, note, noteRevision, noteDirty: options?.dirty ?? false }
+      : item
   );
   if (typeof window !== "undefined") {
     try {
@@ -86,6 +105,96 @@ export function updateLocalJournalNote(
     } catch {}
   }
   return next;
+}
+
+export function reconcileJournalEntries(
+  local: readonly LocalJournalEntry[],
+  cloud: readonly LocalJournalEntry[]
+): {
+  merged: LocalJournalEntry[];
+  pendingUploads: PendingJournalNoteUpload[];
+  conflicts: JournalNoteConflict[];
+} {
+  const byId = new Map<string, LocalJournalEntry>();
+  for (const item of local) byId.set(item.puzzleId, item);
+  const pendingUploads: PendingJournalNoteUpload[] = [];
+  const conflicts: JournalNoteConflict[] = [];
+
+  for (const item of cloud) {
+    const prev = byId.get(item.puzzleId);
+    const cloudNote = item.note ?? "";
+    const cloudRev = item.noteRevision ?? 0;
+
+    if (!prev) {
+      byId.set(item.puzzleId, {
+        ...item,
+        note: cloudNote,
+        noteRevision: cloudRev,
+        noteDirty: false,
+      });
+      continue;
+    }
+
+    const localNote = prev.note ?? "";
+    const localRev = prev.noteRevision ?? 0;
+    const localDirty = Boolean(prev.noteDirty || (localRev === 0 && localNote.trim().length > 0));
+
+    if (localDirty && localNote !== cloudNote) {
+      if (cloudRev > localRev || (localRev === 0 && cloudNote.trim().length > 0)) {
+        conflicts.push({
+          puzzleId: item.puzzleId,
+          localNote,
+          accountNote: cloudNote,
+          accountRevision: cloudRev,
+        });
+        byId.set(item.puzzleId, {
+          ...item,
+          note: localNote,
+          noteRevision: localRev,
+          noteDirty: true,
+        });
+      } else {
+        pendingUploads.push({
+          puzzleId: item.puzzleId,
+          note: localNote,
+          expectedRevision: localRev,
+        });
+        byId.set(item.puzzleId, {
+          ...item,
+          note: localNote,
+          noteRevision: localRev,
+          noteDirty: true,
+        });
+      }
+    } else if (localDirty && localNote === cloudNote) {
+      byId.set(item.puzzleId, {
+        ...item,
+        note: cloudNote,
+        noteRevision: Math.max(cloudRev, localRev),
+        noteDirty: false,
+      });
+    } else if (cloudRev >= localRev) {
+      byId.set(item.puzzleId, {
+        ...item,
+        note: cloudNote,
+        noteRevision: cloudRev,
+        noteDirty: false,
+      });
+    } else {
+      byId.set(item.puzzleId, {
+        ...item,
+        note: localNote,
+        noteRevision: localRev,
+        noteDirty: false,
+      });
+    }
+  }
+
+  return {
+    merged: [...byId.values()].sort((a, b) => b.puzzleDate.localeCompare(a.puzzleDate)),
+    pendingUploads,
+    conflicts,
+  };
 }
 
 export function exportJournalText(entries: readonly LocalJournalEntry[]): string {
