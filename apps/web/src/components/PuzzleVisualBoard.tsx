@@ -458,7 +458,7 @@ export function PuzzleVisualBoard({
         style={{
           width: "100%",
           minWidth: 0,
-          color: surface.ink,
+          // Plain clues inherit the color of their actual card or daily stage.
           fontSize: dims.fontSize,
           fontWeight: puzzleBoardTextWeight("normal"),
           letterSpacing: `${puzzleBoardLetterSpacingEm("normal")}em`,
@@ -470,13 +470,18 @@ export function PuzzleVisualBoard({
     );
   }
 
+  // In a preview or a player-made puzzle, the surrounding card can use either
+  // theme. Keep authored art with its canvas and let simple text follow the card.
+  const needsCanvas =
+    surface.usesMeaningColors ||
+    layers.some((layer) => layer.kind === "pictogram" || layer.kind === "image");
   const boardStyle = {
-    "--rb-ink": surface.ink,
+    "--rb-ink": needsCanvas ? surface.ink : "currentColor",
     "--rb-canvas": surface.canvas,
     "--rb-mist": INK_PICTOGRAM_PALETTE.mist,
     "--rb-accent": INK_PICTOGRAM_PALETTE.accent,
     "--rb-strike": INK_PICTOGRAM_PALETTE.strike,
-    color: surface.ink,
+    color: needsCanvas ? surface.ink : "inherit",
   } as CSSProperties;
   const layoutLock =
     visual.layout === "free"
@@ -487,7 +492,11 @@ export function PuzzleVisualBoard({
 
   return (
     <div
-      className={cn("puzzle-visual-board w-full max-w-full", className)}
+      className={cn(
+        "puzzle-visual-board w-full max-w-full",
+        needsCanvas && "puzzle-artwork",
+        className
+      )}
       data-layout-lock={layoutLock}
       ref={containerRef}
       data-responsive-profile={unmeasured ? "large" : undefined}

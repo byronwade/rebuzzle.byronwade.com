@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, type Route, test } from "@playwright/test";
 import { live } from "./live";
 import { signIn } from "./sign-in";
 
@@ -10,7 +10,7 @@ import { signIn } from "./sign-in";
 test.describe("Studio UGC public surfaces", () => {
   test("studio page loads guest CTA with brand-first Studio signal", async ({ page }) => {
     await page.goto("/studio");
-    await expect(page.getByText("Studio", { exact: true }).first()).toBeVisible();
+    await expect(page.getByRole("main").getByText("Studio", { exact: true })).toBeVisible();
     await expect(
       page.getByRole("link", { name: /create a free account|log in to open studio/i })
     ).toBeVisible();
@@ -27,21 +27,21 @@ test.describe("Studio UGC public surfaces", () => {
     ).toBeVisible();
   });
 
-  test("the Studio key clears the phone tabs and presses without motion when requested", async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto("/studio");
-    await live(page);
-    const key = page.getByRole("link", { name: /log in to open studio|create a free account/i });
-    const bottomKey = page.getByRole("link", { name: /browse player puzzles/i });
-    await expect(bottomKey).toBeVisible();
-    await page.evaluate(() => document.fonts.ready);
-    const tabs = await page.getByRole("navigation", { name: "Game menu" }).boundingBox();
-    const bottom = await bottomKey.boundingBox();
-    expect(bottom!.y + bottom!.height).toBeLessThanOrEqual(tabs!.y);
-    for (const reducedMotion of ["no-preference", "reduce"] as const) {
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`the Studio key clears the phone tabs and presses with motion set to ${reducedMotion}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
       await page.emulateMedia({ reducedMotion });
+      await page.goto("/studio");
+      await live(page);
+      const key = page.getByRole("link", { name: /log in to open studio|create a free account/i });
+      const bottomKey = page.getByRole("link", { name: /browse player puzzles/i });
+      await expect(bottomKey).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      const tabs = await page.getByRole("navigation", { name: "Game menu" }).boundingBox();
+      const bottom = await bottomKey.boundingBox();
+      expect(bottom!.y + bottom!.height).toBeLessThanOrEqual(tabs!.y);
       await key.hover();
       await expect(key).toHaveCSS("box-shadow", /0px 3px 0px/);
       await page.mouse.down();
@@ -56,10 +56,22 @@ test.describe("Studio UGC public surfaces", () => {
         await page.mouse.move(2, 2);
         await page.mouse.up();
       }
-    }
+      await expect(key).toHaveCSS("box-shadow", /0px 3px 0px/);
+    });
+  }
+
+  test("Studio is reachable from the Community tab on phones", async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/");
+    await live(page);
+    const menu = page.getByRole("navigation", { name: "Game menu" });
+    await menu.getByRole("link", { name: "Community", exact: true }).click();
+    await page.getByRole("link", { name: /open studio|make a puzzle/i }).click();
+    await expect(page).toHaveURL(/\/studio/);
   });
 
-  test("studio is linked from the site chrome", async ({ page }) => {
+  test("Studio is linked from the desktop navigation", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto("/");
     const studio = page.getByRole("link", { name: /^studio$/i }).first();
     await expect(studio).toBeVisible({ timeout: 15_000 });
@@ -69,8 +81,10 @@ test.describe("Studio UGC public surfaces", () => {
 });
 
 test.describe("Playing a community puzzle", () => {
-  test("says so when it is solved, and closes the board", async ({ context, page }) => {
-    await signIn(context);
+  test.use({ hasTouch: true });
+
+  async function openBoard(page: Page, baseURL: string | undefined, fallback = false) {
+    await signIn(page.context(), baseURL);
     const puzzle = {
       id: "submission-1",
       puzzleId: "puzzle-1",
@@ -81,12 +95,14 @@ test.describe("Playing a community puzzle", () => {
       rebusPuzzle: "SUN FLOWER",
       visual: {
         styleId: "ink-pictogram-v1",
-        mode: "composed",
+        mode: fallback ? "unicode" : "composed",
         layout: "row",
-        layers: [
-          { kind: "text", content: "SUN" },
-          { kind: "text", content: "FLOWER" },
-        ],
+        layers: fallback
+          ? []
+          : [
+              { kind: "text", content: "SUN" },
+              { kind: "text", content: "FLOWER" },
+            ],
         unicodeFallback: "SUN FLOWER",
       },
       hints: ["It grows"],
@@ -97,6 +113,15 @@ test.describe("Playing a community puzzle", () => {
         json: { result: { puzzles: [puzzle], submission: puzzle }, context: {} },
       })
     );
+
+    // Moving inside the app asks for page data over the route mocked above.
+    await page.goto("/terms");
+    await live(page);
+    await page.getByRole("link", { name: "Community", exact: true }).first().click();
+    await page.getByRole("link", { name: /In the garden/ }).click();
+  }
+
+  test("says so when it is solved, and closes the board", async ({ page, baseURL }) => {
     const guesses: { hintsUsed: number }[] = [];
     await page.route("**/api/puzzles/guess", async (route) => {
       const body = route.request().postDataJSON() as { guess: string; hintsUsed: number };
@@ -113,12 +138,7 @@ test.describe("Playing a community puzzle", () => {
       });
     });
 
-    // Moving inside the app asks for page data over the route mocked above.
-    await page.goto("/terms");
-    await live(page);
-    await page.getByRole("link", { name: "Community", exact: true }).first().click();
-    await page.getByRole("link", { name: /In the garden/ }).click();
-
+    await openBoard(page, baseURL);
     const answer = page.getByRole("textbox", { name: "Your answer" });
     await answer.fill("tulip");
     await answer.press("Control+Enter");
@@ -133,6 +153,64 @@ test.describe("Playing a community puzzle", () => {
     await expect(page.getByRole("button", { name: "Guess" })).toBeDisabled();
     await expect(page.getByText(/attempts? left/)).toHaveCount(0);
     expect(guesses.map(({ hintsUsed }) => hintsUsed)).toEqual([0, 1]);
+  });
+
+  test("the raised Guess key keeps focus and a newer draft while checking a player board", async ({
+    page,
+    baseURL,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await openBoard(page, baseURL, true);
+    const clue = page.getByText("SUN FLOWER", { exact: true }).first();
+    await expect(clue).toBeVisible();
+    for (const dark of [false, true]) {
+      await page.evaluate(
+        (enabled) => document.documentElement.classList.toggle("dark", enabled),
+        dark
+      );
+      const ink = await page.locator("body").evaluate((body) => getComputedStyle(body).color);
+      await expect(clue).toHaveCSS("color", ink);
+    }
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(async () => {
+      document.documentElement.dataset.skin = "8bit";
+      await document.fonts.ready;
+    });
+    const answer = page.getByRole("textbox", { name: "Your answer" });
+    const key = page.getByRole("button", { name: "Guess" });
+    await expect(answer).toHaveCSS("font-size", "16px");
+    for (const target of [answer, key, page.getByRole("button", { name: /^Hint/ })]) {
+      const box = await target.boundingBox();
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+    }
+
+    let pending!: Route;
+    const guesses: string[] = [];
+    await page.route("**/api/puzzles/guess", (route) => {
+      guesses.push(route.request().postDataJSON().guess);
+      pending = route;
+    });
+    await answer.fill("daisy");
+    await expect(key).toHaveCSS("box-shadow", /0px 3px 0px/);
+    await key.tap();
+    await expect.poll(() => guesses.length).toBe(1);
+    try {
+      await expect(key).toBeDisabled();
+      await expect(key).toHaveAttribute("aria-busy", "true");
+      await expect(key).toHaveText("Guess");
+      await expect(answer).toBeFocused();
+      await expect(answer).toBeEditable();
+      await answer.fill("rose");
+      await answer.press("Enter");
+    } finally {
+      await pending.fulfill({ json: { correct: false, gameOver: false, attemptsLeft: 2 } });
+    }
+    await expect(page.getByText("2 attempts left")).toBeVisible();
+    await expect(answer).toHaveValue("rose");
+    await expect(answer).toBeFocused();
+    expect(guesses).toEqual(["daisy"]);
   });
 });
 

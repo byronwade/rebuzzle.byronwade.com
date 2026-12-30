@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
+import { SingleLineAnswer } from "@/components/SingleLineAnswer";
 import { Button } from "@/components/ui/button";
 import { haptics } from "@/lib/haptics";
 import { playInterfaceSound } from "@/lib/interface-sounds";
@@ -18,7 +19,6 @@ export function CommunityPuzzlePlay({
   techniqueLabel: string;
 }) {
   const { isAuthenticated, isGuest } = useAuth();
-  const [guess, setGuess] = useState("");
   const [hintsUsed, setHintsUsed] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const [result, setResult] = useState<"solved" | "missed" | null>(null);
@@ -26,8 +26,12 @@ export function CommunityPuzzlePlay({
   const [busy, setBusy] = useState(false);
   const [attemptsLeft, setAttemptsLeft] = useState<number | null>(null);
 
-  async function submitGuess() {
-    if (!guess.trim() || busy || result) return;
+  async function submitGuess(guess: string) {
+    if (busy || result) return false;
+    if (!guess) {
+      setMessage("Write your answer first, then check it.");
+      return false;
+    }
     setBusy(true);
     setMessage(null);
     try {
@@ -37,7 +41,7 @@ export function CommunityPuzzlePlay({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           puzzleId,
-          guess: guess.trim(),
+          guess,
           hintsUsed,
           timeSpentSeconds: Math.round((Date.now() - openedAt) / 1000),
         }),
@@ -57,7 +61,7 @@ export function CommunityPuzzlePlay({
         setMessage(
           data.gameOver ? "You’ve already played this puzzle." : data.error || "Guess failed"
         );
-        return;
+        return false;
       }
       if (data.correct) {
         setResult("solved");
@@ -75,12 +79,14 @@ export function CommunityPuzzlePlay({
         void playInterfaceSound("failure");
       } else {
         setMessage("Not quite — try another angle.");
-        setGuess("");
         haptics.error();
         void playInterfaceSound("incorrect");
+        return true;
       }
+      return false;
     } catch {
       setMessage("Network error — try again.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -110,28 +116,15 @@ export function CommunityPuzzlePlay({
           </p>
         ) : null}
       </div>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <input
-          aria-label="Your answer"
-          className="rounded-md border border-border bg-card px-3 py-2.5 text-base focus-ring transition-[border-color,box-shadow] focus-visible:border-ring sm:flex-1 md:text-sm"
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+        <SingleLineAnswer
+          busy={busy}
           disabled={Boolean(result)}
-          onChange={(e) => setGuess(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") void submitGuess();
-          }}
-          placeholder="Type your answer…"
-          // Read-only rather than disabled while checking, so focus stays put for the next guess.
-          readOnly={busy}
-          value={guess}
+          mode="community"
+          onGuess={submitGuess}
         />
         <Button
-          disabled={busy || Boolean(result) || !guess.trim()}
-          onClick={() => void submitGuess()}
-          type="button"
-        >
-          Guess
-        </Button>
-        <Button
+          className="min-h-[44px]"
           disabled={hintsUsed >= hints.length || Boolean(result)}
           onClick={() => setHintsUsed((n) => Math.min(hints.length, n + 1))}
           type="button"

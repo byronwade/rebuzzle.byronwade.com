@@ -1646,6 +1646,13 @@ html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
   line-height: 1.3;
 }
 
+/* The daily stage already paints the selected canvas. Inside standalone cards
+   (Community, Studio, practice and study), art needs the same ink/canvas pair. */
+.puzzle-artwork:not(.puzzle-stage *) {
+  background-color: var(--rb-canvas);
+  border-radius: var(--radius);
+}
+
 /* Generative Ink Pictogram tiles — scale SVG to the board slot */
 .puzzle-pictogram svg {
   width: 100%;

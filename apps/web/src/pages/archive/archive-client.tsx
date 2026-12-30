@@ -10,13 +10,14 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
 import Layout from "@/components/Layout";
 import { PageHeader } from "@/components/PageHeader";
 import { PuzzleDisplay } from "@/components/PuzzleDisplay";
+import { SingleLineAnswer } from "@/components/SingleLineAnswer";
 import { Button } from "@/components/ui/button";
 import type { GuessReaction } from "@/lib/game/reactions";
 import type { PuzzleVisual } from "@/lib/gameSettings";
@@ -353,9 +354,6 @@ function PracticeRoundView({
   onBack: () => void;
   onRestart: () => void;
 }) {
-  const [draft, setDraft] = useState("");
-  const input = useRef<HTMLInputElement>(null);
-  const draftRevision = useRef(0);
   const [turns, setTurns] = useState<PracticeGuessTurn[]>([]);
   const [roundToken, setRoundToken] = useState<string | undefined>(undefined);
   const [revealedHintCount, setRevealedHintCount] = useState(0);
@@ -408,20 +406,18 @@ function PracticeRoundView({
     }
   };
 
-  const submitGuess = async () => {
-    const guess = draft.trim();
-    if (busy || outOfSync || state !== "playing") return;
+  const submitGuess = async (guess: string) => {
+    if (busy || outOfSync || state !== "playing") return false;
     if (!guess) {
       setError("Write your answer first, then check it.");
-      return;
+      return false;
     }
     if (guess.length > 200) {
       setError("Keep your answer to 200 characters or fewer.");
-      return;
+      return false;
     }
 
     const attemptNumber = turns.length + 1;
-    const submittedRevision = draftRevision.current;
     setBusy(true);
     setError(null);
     try {
@@ -441,7 +437,7 @@ function PracticeRoundView({
         setError(
           "This practice round fell out of sync. Start the round again to continue practicing."
         );
-        return;
+        return false;
       }
       const json = (await res.json()) as {
         success?: boolean;
@@ -456,7 +452,7 @@ function PracticeRoundView({
       };
       if (!res.ok || !json.success) {
         setError(json.error || "Unable to check this guess.");
-        return;
+        return false;
       }
 
       const confirmedAttempt = json.attemptNumber ?? attemptNumber;
@@ -469,7 +465,6 @@ function PracticeRoundView({
           reaction: json.reaction,
         },
       ]);
-      if (draftRevision.current === submittedRevision) setDraft("");
       setRoundToken(json.roundToken);
 
       if (json.correct) {
@@ -485,8 +480,10 @@ function PracticeRoundView({
       if (json.reaction?.tier) {
         void streamPracticeQuip(confirmedAttempt, guess, json.reaction.tier);
       }
+      return true;
     } catch {
       setError("Network error while checking your practice guess.");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -644,49 +641,12 @@ function PracticeRoundView({
         ) : null}
 
         {state === "playing" && !outOfSync ? (
-          <form
-            className="flex gap-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              void submitGuess();
-            }}
-          >
-            <input
-              aria-label="Practice answer"
-              className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3.5 text-base text-foreground focus-ring md:text-sm"
-              data-testid="practiceAnswerField"
-              maxLength={200}
-              onChange={(event) => {
-                draftRevision.current++;
-                setDraft(event.target.value);
-              }}
-              placeholder="Write your guess…"
-              ref={input}
-              type="text"
-              value={draft}
-            />
-            <Button
-              aria-busy={busy}
-              aria-label="Check"
-              className="min-h-11 min-w-24 px-5"
-              data-testid="checkPracticeAnswer"
-              disabled={busy}
-              onMouseDown={(event) => {
-                if (document.activeElement === input.current) event.preventDefault();
-              }}
-              type="submit"
-            >
-              {busy ? (
-                <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
-              ) : (
-                "Check"
-              )}
-            </Button>
-          </form>
+          <SingleLineAnswer busy={busy} mode="practice" onGuess={submitGuess} />
         ) : null}
 
         {outOfSync ? (
           <Button
+            className="min-h-[44px]"
             data-testid="restartOutOfSyncPracticeRound"
             onClick={onRestart}
             size="sm"
@@ -701,6 +661,7 @@ function PracticeRoundView({
           {state === "outOfGuesses" ? (
             <Button
               aria-busy={busy}
+              className="min-h-[44px]"
               data-testid="revealPracticeSolution"
               disabled={busy}
               onClick={() => void revealSolution()}
@@ -719,6 +680,7 @@ function PracticeRoundView({
           ) : null}
           {state !== "playing" ? (
             <Button
+              className="min-h-[44px]"
               data-testid="restartPracticeRound"
               onClick={onRestart}
               type="button"
@@ -763,7 +725,7 @@ function PracticeRoundView({
 
             {revealedHintCount < hints.length ? (
               <Button
-                className="w-full"
+                className="min-h-[44px] w-full"
                 data-testid="revealPracticeHint"
                 onClick={() => setRevealedHintCount((count) => Math.min(hints.length, count + 1))}
                 type="button"

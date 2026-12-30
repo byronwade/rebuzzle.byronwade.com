@@ -110,10 +110,15 @@ test("a pending practice check keeps the field editable and the next guess intac
   const field = page.getByTestId("practiceAnswerField");
   const check = page.getByTestId("checkPracticeAnswer");
   await field.fill("first");
+  await expect(check).toHaveCSS("box-shadow", /0px 3px 0px/);
+  const size = await check.boundingBox();
   await check.tap();
   await expect.poll(() => pending?.request().postDataJSON()?.guess).toBe("first");
   try {
     await expect(check).toBeDisabled();
+    await expect(check).toHaveText("Check");
+    await expect(check).toHaveAttribute("aria-busy", "true");
+    expect((await check.boundingBox())!.width).toBe(size!.width);
     await expect(field).toBeFocused();
     await expect(field).toBeEditable();
     await field.fill("next");
