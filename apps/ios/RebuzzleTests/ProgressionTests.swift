@@ -8,7 +8,7 @@ private final class ProgressServer: URLProtocol, @unchecked Sendable {
     typealias Answer = (URLRequest) -> (status: Int, body: String)
     private static let lock = NSLock()
     nonisolated(unsafe) private static var answer: Answer = { _ in (404, "{}") }
-    nonisolated(unsafe) private static var holding = false
+    nonisolated(unsafe) private static var heldPath: String?
     nonisolated(unsafe) private static var held: [ProgressServer] = []
     nonisolated(unsafe) private static var received: [String] = []
     nonisolated(unsafe) private static var lastBody: Data?
@@ -16,14 +16,16 @@ private final class ProgressServer: URLProtocol, @unchecked Sendable {
     static func start(_ answer: @escaping Answer) {
         lock.withLock {
             Self.answer = answer
-            holding = false
+            heldPath = nil
             held = []
             received = []
             lastBody = nil
         }
     }
     static func change(_ answer: @escaping Answer) { lock.withLock { Self.answer = answer } }
-    static func hold(_ value: Bool) { lock.withLock { holding = value } }
+    static func hold(_ value: Bool, path: String = "/api/user/progress") {
+        lock.withLock { heldPath = value ? path : nil }
+    }
     static func release() {
         let waiting = lock.withLock {
             defer { held = [] }
@@ -46,7 +48,7 @@ private final class ProgressServer: URLProtocol, @unchecked Sendable {
             response = Self.answer(request)
             Self.received.append("\(request.httpMethod ?? "GET") \(path)")
             Self.lastBody = body
-            guard Self.holding, path == "/api/user/progress" else { return false }
+            guard path == Self.heldPath else { return false }
             Self.held.append(self)
             return true
         }
@@ -116,6 +118,74 @@ private let patchProgress = "PATCH /api/user/progress"
     private func waitForRequest(_ call: String) async throws {
         for _ in 0..<500 where ProgressServer.count(call) == 0 { try await Task.sleep(for: .milliseconds(10)) }
         XCTAssertEqual(ProgressServer.count(call), 1, call)
+    }
+
+    func testLatePlusDoesNotFollowSignOutAndSignInToTheSameAccount() async throws {
+        ProgressServer.start { request in
+            (200, request.url!.path == "/api/user/plus"
+                ? #"{"success":true,"hasPlus":true,"linkedAccount":true}"#
+                : #"{"success":true}"#)
+        }
+        ProgressServer.hold(true, path: "/api/user/plus")
+        let model = try makeModel()
+        let player = model.player
+        let refresh = Task { await model.syncAccountPlusStatus() }
+        try await waitForRequest("GET /api/user/plus")
+        await model.signOut()
+        XCTAssertNil(model.player)
+        // Even a reused bearer for the same ID belongs to a new session.
+        model.api.token = "alice-token"
+        model.player = player
+        ProgressServer.release()
+        await refresh.value
+        XCTAssertFalse(model.accountHasPlus)
+        await model.syncJournal()
+        XCTAssertEqual(ProgressServer.count("GET /api/user/journal"), 0)
+    }
+
+    func testPlusIsKeptOfflineOnlyForTheCurrentPlayer() async throws {
+        ProgressServer.start { _ in (200, #"{"success":true,"hasPlus":true,"linkedAccount":true}"#) }
+        let model = try makeModel()
+        await model.syncAccountPlusStatus()
+        XCTAssertTrue(model.accountHasPlus)
+        ProgressServer.change { _ in (503, "{}") }
+        await model.syncAccountPlusStatus()
+        XCTAssertTrue(model.accountHasPlus)
+
+        model.api.token = "bob-token"
+        model.player = try JSONDecoder().decode(Player.self, from: Data(#"{"id":"bob","username":"Bob","isGuest":false}"#.utf8))
+        XCTAssertFalse(model.accountHasPlus)
+        await model.syncAccountPlusStatus()
+        XCTAssertFalse(model.accountHasPlus)
+        await model.syncJournal()
+        XCTAssertEqual(ProgressServer.count("GET /api/user/journal"), 0)
+    }
+
+    func testLatePlusDoesNotFollowAChangedBearer() async throws {
+        ProgressServer.start { _ in (200, #"{"success":true,"hasPlus":true,"linkedAccount":true}"#) }
+        ProgressServer.hold(true, path: "/api/user/plus")
+        let model = try makeModel()
+        let refresh = Task { await model.syncAccountPlusStatus() }
+        try await waitForRequest("GET /api/user/plus")
+        model.api.token = "rotated-token"
+        ProgressServer.release()
+        await refresh.value
+        XCTAssertFalse(model.accountHasPlus)
+    }
+
+    func testNewerPlusStatusTakesPrecedenceOverASlowRefresh() async throws {
+        ProgressServer.start { _ in (200, #"{"success":true,"hasPlus":true,"linkedAccount":true}"#) }
+        ProgressServer.hold(true, path: "/api/user/plus")
+        let model = try makeModel()
+        let refresh = Task { await model.syncAccountPlusStatus() }
+        try await waitForRequest("GET /api/user/plus")
+        ProgressServer.hold(false)
+        ProgressServer.change { _ in (200, #"{"success":true,"hasPlus":false,"linkedAccount":true}"#) }
+        await model.syncAccountPlusStatus()
+        ProgressServer.release()
+        await refresh.value
+        XCTAssertEqual(ProgressServer.count("GET /api/user/plus"), 2)
+        XCTAssertFalse(model.accountHasPlus)
     }
 
     func testAnOlderResponseIsNotSavedOverANewerOne() async throws {

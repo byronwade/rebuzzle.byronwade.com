@@ -52,7 +52,14 @@ enum JournalSyncStatus: Equatable {
     }
     var daily: DailyResponse?
     var game: GameSession?
-    var player: Player?
+    var player: Player? {
+        didSet {
+            if player?.id != oldValue?.id || player?.guest != oldValue?.guest {
+                plusRefreshGeneration += 1
+                accountHasPlus = false
+            }
+        }
+    }
     var journal = Journal()
     var journalSyncStatus: JournalSyncStatus = .onDevice
     var journalSyncConflicts: [JournalSyncConflict] {
@@ -97,7 +104,10 @@ enum JournalSyncStatus: Equatable {
     @ObservationIgnored private var dailyThoughtExpiryTask: Task<Void, Never>?
     @ObservationIgnored private let journalPlusEntitlementProvider: @MainActor () -> Bool
     var hintsShown = 0
-    var accountHasPlus = false
+    @ObservationIgnored private var plusRefreshGeneration = 0
+    private(set) var accountHasPlus = false {
+        didSet { accountPlusBox.value = accountHasPlus }
+    }
     var effectiveHasPlus: Bool { purchases.hasPlus || accountHasPlus }
     private(set) var nudgeReveals: [DailyNudgeReveal] = []
     let eve: EveReplyStore
@@ -765,19 +775,24 @@ enum JournalSyncStatus: Equatable {
         } catch { accountError = error.localizedDescription; return false }
     }
     func syncAccountPlusStatus() async {
-        guard let player, !player.guest, api.token != nil else {
+        plusRefreshGeneration += 1
+        guard let player, !player.guest, let token = api.token else {
             accountHasPlus = false
-            accountPlusBox.value = false
             return
         }
+        let refresh = plusRefreshGeneration
+        let session = generation
         do {
             let status = purchases.plusTransactionJWS != nil
                 ? try await api.syncAccountPlus()
                 : try await api.fetchAccountPlus()
+            // Restore can finish after sign-out, a token rotation or a newer refresh.
+            guard status.success, !Task.isCancelled,
+                  refresh == plusRefreshGeneration, session == generation,
+                  self.player?.id == player.id, api.token == token else { return }
             accountHasPlus = status.hasPlus
-            accountPlusBox.value = status.hasPlus
         } catch {
-            // Keep prior entitlement state if offline.
+            // Keep this player's last verified status while offline.
         }
     }
     func signUp(username: String, email: String, password: String) async -> Bool {
@@ -916,7 +931,6 @@ enum JournalSyncStatus: Equatable {
         eve.reset()
         generation += 1; api.token = nil; player = nil; game = nil; stats = nil
         completedStreakRefreshState = .idle
-        accountHasPlus = false; accountPlusBox.value = false
         journeyRefreshGeneration += 1; journeyIdentityID = nil; journeySnapshot = nil; journeySyncError = nil; journeySyncing = false
         journeyCheckedFor = nil; heroMoment = nil; progressionSeenThrough = nil
         draft = ""; dailyThought = ""; dailyThoughtAvailable = false; journal = Journal(); journalSyncCheckpoint = JournalSyncCheckpoint(); journalSyncStatus = .onDevice; journalHistoryComplete = true; journalWritable = false; hintsShown = 0; nudgeReveals = []; sessionReady = false; error = nil
