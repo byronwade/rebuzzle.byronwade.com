@@ -38,7 +38,11 @@ export default function AccountDropdown({
       });
 
       if (response.ok) {
-        localStorage.removeItem("guestMode");
+        try {
+          localStorage.removeItem("guestMode");
+        } catch {
+          // The server already signed out this player.
+        }
         window.location.href = "/";
       } else {
         console.error("Logout failed:", await response.text());

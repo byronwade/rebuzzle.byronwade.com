@@ -41,6 +41,29 @@ describe("app settings", () => {
     expect(readAppSettings(createStorage("{not-json"))).toEqual(createDefaultAppSettings());
   });
 
+  it("keeps mute in tab memory until storage becomes writable again", () => {
+    const original = Object.getOwnPropertyDescriptor(globalThis, "window");
+    const storage = createStorage(JSON.stringify({ sound: true }));
+    const settings = { ...createDefaultAppSettings(), sound: false };
+    try {
+      Object.defineProperty(globalThis, "window", {
+        configurable: true,
+        value: { localStorage: storage },
+      });
+      storage.setItem.mockImplementationOnce(() => {
+        throw new Error("quota");
+      });
+      expect(writeAppSettings(settings)).toBe(false);
+      expect(readAppSettings().sound).toBe(false);
+      expect(readAppSettings(storage).sound).toBe(true);
+      expect(writeAppSettings(createDefaultAppSettings())).toBe(true);
+      expect(readAppSettings().sound).toBe(true);
+    } finally {
+      if (original) Object.defineProperty(globalThis, "window", original);
+      else Reflect.deleteProperty(globalThis, "window");
+    }
+  });
+
   it("writes the normalized settings payload under the stable storage key", () => {
     const storage = createStorage();
     const settings = { ...createDefaultAppSettings(), sound: false };

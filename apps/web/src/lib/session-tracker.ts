@@ -1,13 +1,11 @@
 /**
- * Session Tracker
- *
- * Client-side session management and returning user detection
+ * Optional browser analytics. A player can still open the board and submit a
+ * guess when site storage is denied or out of space.
  */
-
 const SESSION_ID_KEY = "analytics_session_id";
 const LAST_VISIT_KEY = "analytics_last_visit";
 const SESSION_START_KEY = "analytics_session_start";
-const SESSION_TIMEOUT = 30 * 60 * 1000; // 30 minutes
+const SESSION_TIMEOUT = 30 * 60 * 1000;
 
 export interface SessionData {
   sessionId: string;
@@ -16,194 +14,86 @@ export interface SessionData {
   userId?: string;
 }
 
-/**
- * Get or create session ID
- */
-export function getSessionId(): string {
-  if (typeof window === "undefined") {
-    return `session_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-  }
-
-  const stored = localStorage.getItem(SESSION_ID_KEY);
-  if (stored) {
-    return stored;
-  }
-
-  const sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-  localStorage.setItem(SESSION_ID_KEY, sessionId);
-  return sessionId;
-}
-
-/**
- * Initialize or get current session
- */
-export function initializeSession(userId?: string): SessionData {
-  if (typeof window === "undefined") {
-    return {
-      sessionId: getSessionId(),
-      startTime: Date.now(),
-      isReturningUser: false,
-      userId,
-    };
-  }
-
-  const now = Date.now();
-  const lastVisit = localStorage.getItem(LAST_VISIT_KEY);
-  const sessionStart = localStorage.getItem(SESSION_START_KEY);
-
-  // Check if we need a new session (timeout or first visit)
-  let isNewSession = true;
-  let isReturningUser = false;
-
-  if (lastVisit) {
-    const _timeSinceLastVisit = now - Number.parseInt(lastVisit, 10);
-    isReturningUser = true;
-
-    if (sessionStart) {
-      const sessionAge = now - Number.parseInt(sessionStart, 10);
-      // Session is still active if less than timeout
-      if (sessionAge < SESSION_TIMEOUT) {
-        isNewSession = false;
-      }
-    }
-  }
-
-  const sessionId = getSessionId();
-
-  if (isNewSession) {
-    localStorage.setItem(SESSION_START_KEY, now.toString());
-    localStorage.setItem(LAST_VISIT_KEY, now.toString());
-  }
-
-  return {
-    sessionId,
-    startTime: isNewSession ? now : Number.parseInt(sessionStart || now.toString(), 10),
-    isReturningUser,
-    userId,
-  };
-}
-
-/**
- * End current session
- */
-export function endSession(): void {
-  if (typeof window === "undefined") {
+export function getSessionId(): string | undefined {
+  if (typeof window === "undefined") return;
+  try {
+    const stored = window.localStorage.getItem(SESSION_ID_KEY);
+    if (stored) return stored;
+    const id = `session_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+    window.localStorage.setItem(SESSION_ID_KEY, id);
+    return id;
+  } catch {
+    // Don't invent a fallback identity when the player blocks storage.
     return;
   }
+}
 
-  const sessionStart = localStorage.getItem(SESSION_START_KEY);
-  if (sessionStart) {
-    const startTime = Number.parseInt(sessionStart, 10);
-    const duration = Date.now() - startTime;
+export function initializeSession(userId?: string): SessionData | undefined {
+  const sessionId = getSessionId();
+  if (!sessionId) return;
+  try {
+    const storage = window.localStorage;
+    const now = Date.now();
+    const lastVisit = storage.getItem(LAST_VISIT_KEY);
+    const start = Number(storage.getItem(SESSION_START_KEY));
+    const active = !!lastVisit && start > 0 && now - start < SESSION_TIMEOUT;
+    if (!active) {
+      storage.setItem(SESSION_START_KEY, String(now));
+      storage.setItem(LAST_VISIT_KEY, String(now));
+    }
+    return { sessionId, startTime: active ? start : now, isReturningUser: !!lastVisit, userId };
+  } catch {
+    return;
+  }
+}
 
-    // Send session end event (non-blocking)
-    fetch("/api/analytics/events", {
+export function endSession(): void {
+  if (typeof window === "undefined") return;
+  try {
+    const storage = window.localStorage;
+    const sessionId = storage.getItem(SESSION_ID_KEY);
+    const start = Number(storage.getItem(SESSION_START_KEY));
+    if (!sessionId || !(start > 0)) return;
+    storage.removeItem(SESSION_START_KEY);
+    // A normal fetch is cancelled as the document leaves, especially on WebKit.
+    void fetch("/api/analytics/events", {
       method: "POST",
+      keepalive: true,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         eventType: "SESSION_END",
-        sessionId: getSessionId(),
-        metadata: { duration },
+        sessionId,
+        metadata: { duration: Date.now() - start },
       }),
-    }).catch(() => {
-      // Silently fail
-    });
-  }
-
-  // Clear session start (but keep session ID and last visit for continuity)
-  localStorage.removeItem(SESSION_START_KEY);
-}
-
-/**
- * Update session with user ID (when user logs in)
- */
-function updateSessionUserId(userId: string): void {
-  if (typeof window === "undefined") {
-    return;
-  }
-
-  const _sessionData = initializeSession(userId);
-  // Session is already initialized, just update the stored user context
-  // The session ID remains the same
-}
-
-/**
- * Get current session data
- */
-function getCurrentSession(): SessionData | null {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  const sessionId = getSessionId();
-  const sessionStart = localStorage.getItem(SESSION_START_KEY);
-  const lastVisit = localStorage.getItem(LAST_VISIT_KEY);
-
-  if (!sessionStart) {
-    return null;
-  }
-
-  let userId: string | undefined;
-  try {
-    const userStr = localStorage.getItem("user");
-    if (userStr) {
-      const user = JSON.parse(userStr);
-      userId = user.id;
-    }
+    }).catch(() => {});
   } catch {
-    // Ignore parse errors
+    // Losing access mid-session must never interrupt navigation.
   }
-
-  return {
-    sessionId,
-    startTime: Number.parseInt(sessionStart, 10),
-    isReturningUser: !!lastVisit,
-    userId,
-  };
 }
 
-/**
- * Check if user is returning (has visited before)
- */
 export function isReturningUser(): boolean {
-  if (typeof window === "undefined") {
+  try {
+    return typeof window !== "undefined" && !!window.localStorage.getItem(LAST_VISIT_KEY);
+  } catch {
     return false;
   }
-
-  const lastVisit = localStorage.getItem(LAST_VISIT_KEY);
-  return !!lastVisit;
 }
 
-/**
- * Setup session tracking on page load
- * Call this when the app initializes
- */
-export function setupSessionTracking(userId?: string): SessionData {
+function refreshVisibleSession() {
+  if (!document.hidden) initializeSession();
+}
+
+function handlePageHide(event: PageTransitionEvent) {
+  // Back/forward cache suspends a live board. Its session continues on return.
+  if (!event.persisted) endSession();
+}
+
+export function setupSessionTracking(userId?: string): SessionData | undefined {
   const session = initializeSession(userId);
-
-  // Track page visibility changes to detect session end
-  if (typeof window !== "undefined") {
-    document.addEventListener("visibilitychange", () => {
-      if (document.hidden) {
-        // Page is hidden, but don't end session yet (user might come back)
-      } else {
-        // Page is visible again - check if session expired
-        const sessionStart = localStorage.getItem(SESSION_START_KEY);
-        if (sessionStart) {
-          const sessionAge = Date.now() - Number.parseInt(sessionStart, 10);
-          if (sessionAge >= SESSION_TIMEOUT) {
-            // Session expired, start new one
-            initializeSession(userId);
-          }
-        }
-      }
-    });
-
-    // Track beforeunload to end session
-    window.addEventListener("beforeunload", () => {
-      endSession();
-    });
+  if (session) {
+    // Repeated auth checks reuse the same listener identities.
+    document.addEventListener("visibilitychange", refreshVisibleSession);
+    window.addEventListener("pagehide", handlePageHide);
   }
-
   return session;
 }

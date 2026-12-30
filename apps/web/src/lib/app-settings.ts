@@ -51,14 +51,25 @@ export function normalizeAppSettings(
   };
 }
 
+// Only device preferences may fall back to tab memory. Never cache player data
+// here, and never retain state on the server between requests.
+let temporarySettings: string | null = null;
+
+export function readAppSettingsRaw(): string | null {
+  if (typeof window === "undefined") return null;
+  try {
+    return temporarySettings ?? window.localStorage.getItem(APP_SETTINGS_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export function readAppSettings(
   storage?: Pick<Storage, "getItem">,
   defaults = createDefaultAppSettings()
 ): AppSettings {
   try {
-    const source = storage ?? (typeof window === "undefined" ? undefined : window.localStorage);
-    if (!source) return defaults;
-    const raw = source.getItem(APP_SETTINGS_STORAGE_KEY);
+    const raw = storage ? storage.getItem(APP_SETTINGS_STORAGE_KEY) : readAppSettingsRaw();
     return raw ? normalizeAppSettings(JSON.parse(raw), defaults) : defaults;
   } catch {
     return defaults;
@@ -67,7 +78,16 @@ export function readAppSettings(
 
 export function writeAppSettings(
   settings: AppSettings,
-  storage: Pick<Storage, "setItem"> = window.localStorage
-): void {
-  storage.setItem(APP_SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+  storage?: Pick<Storage, "setItem">
+): boolean {
+  if (!storage && typeof window === "undefined") return false;
+  const raw = JSON.stringify(settings);
+  try {
+    (storage ?? window.localStorage).setItem(APP_SETTINGS_STORAGE_KEY, raw);
+    if (!storage) temporarySettings = null;
+    return true;
+  } catch {
+    if (!storage) temporarySettings = raw;
+    return false;
+  }
 }

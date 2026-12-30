@@ -148,8 +148,7 @@ export default function LoginPage() {
   };
 
   const handleGuestPlay = () => {
-    // Set guest mode in localStorage
-    localStorage.setItem("guestMode", "true");
+    // Guest play uses the server cookie even when site storage is blocked.
     router.push("/");
   };
 

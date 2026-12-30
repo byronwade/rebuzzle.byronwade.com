@@ -30,6 +30,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { toast } from "@/hooks/use-toast";
 import { useProgression } from "@/hooks/useProgression";
 import {
   type AppSettings,
@@ -75,7 +76,7 @@ export default function YouClient() {
   }>({ hasPlus: false, linkedAccount: false });
 
   if (mounted && !hydrated) {
-    setSettings(readAppSettings(localStorage, createDefaultAppSettings(theme === "dark")));
+    setSettings(readAppSettings(undefined, createDefaultAppSettings(theme === "dark")));
     setHydrated(true);
   }
 
@@ -102,11 +103,9 @@ export default function YouClient() {
   }, [userId]);
 
   const updateSettings = (patch: Partial<AppSettings>) => {
-    setSettings((current) => {
-      const next = { ...current, ...patch };
-      writeAppSettings(next);
-      return next;
-    });
+    const next = { ...readAppSettings(undefined, settings), ...patch };
+    setSettings(next);
+    if (!writeAppSettings(next)) toast({ title: "Settings changed for this tab only" });
   };
 
   const isMember = Boolean(isAuthenticated && user && !isGuest);

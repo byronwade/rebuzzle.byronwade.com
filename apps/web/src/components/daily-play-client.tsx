@@ -15,6 +15,7 @@ import {
   APP_SETTINGS_STORAGE_KEY,
   normalizeAppSettings,
   readAppSettings,
+  readAppSettingsRaw,
   writeAppSettings,
 } from "@/lib/app-settings";
 import type { ReactionTier } from "@/lib/game/reactions";
@@ -73,23 +74,18 @@ export function DailyMasthead({ puzzleType }: { puzzleType?: string }) {
 }
 
 export function usePlayPreferences() {
-  return normalizeAppSettings(useLocalStorageJson<unknown>(APP_SETTINGS_STORAGE_KEY, null));
+  return normalizeAppSettings(
+    useLocalStorageJson<unknown>(APP_SETTINGS_STORAGE_KEY, null, readAppSettingsRaw)
+  );
 }
 
 function SoundSwitch({ enabled }: { enabled: boolean }) {
   const Icon = enabled ? Volume2 : VolumeX;
   const toggle = () => {
-    try {
-      const current = readAppSettings();
-      writeAppSettings({ ...current, sound: !enabled });
-      notifyLocalStorage(APP_SETTINGS_STORAGE_KEY);
-      if (!enabled) void playInterfaceSound("sound-on");
-    } catch {
-      toast({
-        title: "Settings couldn’t be saved",
-        description: "Allow site storage to remember your sound setting.",
-      });
-    }
+    const saved = writeAppSettings({ ...readAppSettings(), sound: !enabled });
+    notifyLocalStorage(APP_SETTINGS_STORAGE_KEY);
+    if (!enabled) void playInterfaceSound("sound-on");
+    if (!saved) toast({ title: "Sound changed for this tab only" });
   };
   return (
     <button

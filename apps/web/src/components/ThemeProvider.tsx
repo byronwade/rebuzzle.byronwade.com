@@ -13,22 +13,28 @@ const Context = createContext<ThemeState>({
   setTheme: () => {},
   themes: ["light", "dark", "system"],
 });
-export const THEME_BOOTSTRAP = `try{var t=localStorage.getItem('theme')||'system';document.documentElement.classList.toggle('dark',t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme:dark)').matches))}catch{}`;
+export const THEME_BOOTSTRAP = `(function(){var t;try{t=localStorage.getItem('theme')}catch{}document.documentElement.classList.toggle('dark',t==='dark'||(t!=='light'&&matchMedia('(prefers-color-scheme:dark)').matches))})();`;
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, updateTheme] = useState<Theme>("system");
   const [system, updateSystem] = useState("light");
   useEffect(() => {
     const query = matchMedia("(prefers-color-scheme: dark)");
-    const sync = () => {
-      updateSystem(query.matches ? "dark" : "light");
-      const stored = localStorage.getItem("theme");
-      updateTheme(stored === "light" || stored === "dark" ? stored : "system");
+    const followSystem = () => updateSystem(query.matches ? "dark" : "light");
+    const sync = (event?: StorageEvent) => {
+      if (event?.key && event.key !== "theme") return;
+      try {
+        const stored = localStorage.getItem("theme");
+        updateTheme(stored === "light" || stored === "dark" ? stored : "system");
+      } catch {
+        // Keep the current tab's selection when site storage is unavailable.
+      }
     };
+    followSystem();
     sync();
-    query.addEventListener("change", sync);
+    query.addEventListener("change", followSystem);
     window.addEventListener("storage", sync);
     return () => {
-      query.removeEventListener("change", sync);
+      query.removeEventListener("change", followSystem);
       window.removeEventListener("storage", sync);
     };
   }, []);
@@ -39,8 +45,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [resolvedTheme]);
   const setTheme = (value: string) => {
     const selected = value === "light" || value === "dark" ? value : "system";
-    localStorage.setItem("theme", selected);
     updateTheme(selected);
+    try {
+      localStorage.setItem("theme", selected);
+    } catch {
+      // A theme can apply to this tab even if it cannot be remembered.
+    }
   };
   return (
     <Context.Provider

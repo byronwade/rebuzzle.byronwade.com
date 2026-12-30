@@ -57,6 +57,41 @@ function wrongGuess(route: Route, line: string) {
   });
 }
 
+for (const condition of ["blocked", "full"] as const) {
+  test(`a player can mute and submit a guess when storage is ${condition}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.addInitScript((mode) => {
+      if (mode === "blocked") {
+        Object.defineProperty(window, "localStorage", {
+          configurable: true,
+          get() {
+            throw new DOMException("Storage blocked", "SecurityError");
+          },
+        });
+      } else {
+        Storage.prototype.setItem = () => {
+          throw new DOMException("Storage full", "QuotaExceededError");
+        };
+      }
+    }, condition);
+    await startDaily(page, { letters: true });
+    const field = page.getByRole("textbox", { name: "Your answer" });
+    const sound = page.getByRole("button", { name: "Sound effects" });
+    await field.fill("first");
+    await sound.tap();
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    await expect(field).toHaveValue("first");
+    await page.route("**/api/puzzles/guess", (route) => wrongGuess(route, "Look at the gaps."));
+    await page.getByRole("button", { name: "Submit answer" }).tap();
+    await expect(page.getByText("Look at the gaps.")).toBeVisible();
+    await field.fill("second");
+    await expect(field).toHaveValue("second");
+    await expect(sound).toHaveAttribute("aria-pressed", "false");
+    expect(errors).toEqual([]);
+  });
+}
+
 // Desktop browser engines do not show an OS keyboard. Exercise both ways a mobile
 // keyboard changes the viewport, including a visual viewport that pans upward.
 async function visualBand(page: Page, height: number, offsetTop = 0, scale = 1) {

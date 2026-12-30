@@ -58,7 +58,7 @@ export default function SettingsPage() {
 
   // Hydrate from localStorage once after mount (no effect-driven setState)
   if (mounted && !hydrated) {
-    const initial = readAppSettings(localStorage, createDefaultAppSettings(theme === "dark"));
+    const initial = readAppSettings(undefined, createDefaultAppSettings(theme === "dark"));
     setSettings(initial);
     setDevMode(isDevModeEnabled());
     setHydrated(true);
@@ -74,11 +74,9 @@ export default function SettingsPage() {
 
   // Every control saves the moment it changes; there is no separate save step.
   const updateSettings = (patch: Partial<AppSettings>) => {
-    setSettings((current) => {
-      const next = { ...current, ...patch };
-      writeAppSettings(next);
-      return next;
-    });
+    const next = { ...readAppSettings(undefined, settings), ...patch };
+    setSettings(next);
+    if (!writeAppSettings(next)) toast({ title: "Settings changed for this tab only" });
   };
 
   // Password change state
@@ -147,11 +145,13 @@ export default function SettingsPage() {
     if (confirm("Reset every setting to its default?")) {
       const defaultSettings = createDefaultAppSettings();
       setSettings(defaultSettings);
-      writeAppSettings(defaultSettings);
+      const saved = writeAppSettings(defaultSettings);
       void playInterfaceSound("sound-on", { ignorePreference: true });
       toast({
         title: "Settings reset",
-        description: "Everything is back to the defaults.",
+        description: saved
+          ? "Everything is back to the defaults."
+          : "This reset applies to this tab only.",
       });
     }
   };
@@ -162,7 +162,15 @@ export default function SettingsPage() {
         "Clear this device? Your preferences here go back to normal. Your level, medals and streak stay with your account."
       )
     ) {
-      localStorage.clear();
+      try {
+        localStorage.clear();
+      } catch {
+        toast({
+          title: "Couldn’t clear this device",
+          description: "Allow site storage to try again.",
+        });
+        return;
+      }
       toast({
         title: "Device cleared",
         description: "Nothing from the game is saved on this device now.",
