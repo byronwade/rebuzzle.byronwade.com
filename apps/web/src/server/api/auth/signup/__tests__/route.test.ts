@@ -21,14 +21,16 @@ jest.mock("@/lib/password", () => ({ hashPassword: jest.fn() }));
 import { db } from "@/db";
 import { getCollection } from "@/db/mongodb";
 import { createOrUpdateUser } from "@/lib/auth";
+import { setAuthCookie } from "@/lib/cookies";
+import { signToken } from "@/lib/jwt";
 import { hashPassword } from "@/lib/password";
 import { POST } from "../route";
 
-const signUp = (email: string) =>
+const signUp = (email: string, headers: Record<string, string> = {}) =>
   POST(
     new Request("https://example.com/api/auth/signup", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       body: JSON.stringify({ username: "Hayley", email, password: "secure-password" }),
     })
   );
@@ -58,4 +60,30 @@ it("links an earlier subscription without turning an unsubscribed address back o
   expect($set.userId).toEqual(expect.any(String));
   expect($set).not.toHaveProperty("enabled");
   expect(insertOne).not.toHaveBeenCalled();
+});
+
+it.each([
+  { client: "iPhone", device: "native-test-device", bearer: true },
+  { client: "browser", device: undefined, bearer: false },
+  { client: "empty device", device: " ", bearer: false },
+])("returns the signup session for $client", async ({ device, bearer }) => {
+  jest.mocked(getCollection).mockReturnValue({
+    findOne: jest.fn().mockResolvedValue(null),
+    insertOne: jest.fn(),
+  } as never);
+  jest.mocked(createOrUpdateUser).mockResolvedValue(true as never);
+  jest.mocked(signToken).mockResolvedValue("issued-member-token");
+
+  const response = await signUp("new@example.com", device ? { "X-Device-Id": device } : {});
+  expect(response.status).toBe(200);
+  const body = await response.json();
+  expect(body).toMatchObject({
+    success: true,
+    user: { id: expect.any(String), email: "new@example.com", isGuest: false },
+  });
+  expect(signToken).toHaveBeenLastCalledWith(expect.objectContaining({ userId: body.user.id }));
+  expect(setAuthCookie).toHaveBeenLastCalledWith(response, "issued-member-token");
+  if (bearer) expect(body.token).toBe("issued-member-token");
+  else expect(body).not.toHaveProperty("token");
+  expect(response.headers.get("Cache-Control")).toContain("no-store");
 });

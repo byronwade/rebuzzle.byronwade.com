@@ -250,9 +250,12 @@ export async function POST(request: Request) {
       isGuest: false,
     });
 
-    // Create response with cookies
+    // Native clients send a device ID and disable cookie storage. It only
+    // selects the response format. The new account above owns this session.
+    const nativeClient = request.headers.get("X-Device-Id")?.trim();
     const response = HttpResponse.json({
       success: true,
+      ...(nativeClient ? { token: jwt } : {}),
       user: {
         id: userId,
         username,
@@ -264,6 +267,7 @@ export async function POST(request: Request) {
         : "Account created successfully!",
       convertedFromGuest,
     });
+    response.headers.set("Cache-Control", "private, no-store");
 
     // Set canonical auth cookie (also clears legacy auth_token)
     setAuthCookie(response, jwt);
