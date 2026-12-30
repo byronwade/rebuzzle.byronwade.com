@@ -10,7 +10,7 @@ import {
   RotateCcw,
   Sparkles,
 } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
 import { DifficultyBadge } from "@/components/DifficultyBadge";
@@ -54,6 +54,9 @@ export default function ArchiveClient() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Each replay owns its answers, reveal and streaming replies. A delayed
+  // response can only update the instance that requested it.
+  const [roundNumber, setRoundNumber] = useState(0);
   const [activePuzzle, setActivePuzzle] = useState<{
     puzzle: ArchivePuzzle;
     isFreeSample: boolean;
@@ -150,7 +153,9 @@ export default function ArchiveClient() {
         <PracticeRoundView
           hasPlus={hasPlus}
           isFreeSample={activePuzzle.isFreeSample}
+          key={roundNumber}
           onBack={() => setActivePuzzle(null)}
+          onRestart={() => setRoundNumber((round) => round + 1)}
           puzzle={activePuzzle.puzzle}
         />
       </Layout>
@@ -340,13 +345,17 @@ function PracticeRoundView({
   isFreeSample,
   hasPlus,
   onBack,
+  onRestart,
 }: {
   puzzle: ArchivePuzzle;
   isFreeSample: boolean;
   hasPlus: boolean;
   onBack: () => void;
+  onRestart: () => void;
 }) {
   const [draft, setDraft] = useState("");
+  const input = useRef<HTMLInputElement>(null);
+  const draftRevision = useRef(0);
   const [turns, setTurns] = useState<PracticeGuessTurn[]>([]);
   const [roundToken, setRoundToken] = useState<string | undefined>(undefined);
   const [revealedHintCount, setRevealedHintCount] = useState(0);
@@ -412,6 +421,7 @@ function PracticeRoundView({
     }
 
     const attemptNumber = turns.length + 1;
+    const submittedRevision = draftRevision.current;
     setBusy(true);
     setError(null);
     try {
@@ -459,7 +469,7 @@ function PracticeRoundView({
           reaction: json.reaction,
         },
       ]);
-      setDraft("");
+      if (draftRevision.current === submittedRevision) setDraft("");
       setRoundToken(json.roundToken);
 
       if (json.correct) {
@@ -511,17 +521,6 @@ function PracticeRoundView({
     } finally {
       setBusy(false);
     }
-  };
-
-  const restartRound = () => {
-    setTurns([]);
-    setRoundToken(undefined);
-    setRevealedHintCount(0);
-    setState("playing");
-    setSolution(null);
-    setDraft("");
-    setError(null);
-    setOutOfSync(false);
   };
 
   return (
@@ -654,22 +653,34 @@ function PracticeRoundView({
           >
             <input
               aria-label="Practice answer"
-              className="min-h-11 flex-1 rounded-xl border border-border bg-card px-3.5 text-base text-foreground focus-ring md:text-sm"
+              className="min-h-11 min-w-0 flex-1 rounded-xl border border-border bg-card px-3.5 text-base text-foreground focus-ring md:text-sm"
               data-testid="practiceAnswerField"
-              disabled={busy}
               maxLength={200}
-              onChange={(event) => setDraft(event.target.value)}
+              onChange={(event) => {
+                draftRevision.current++;
+                setDraft(event.target.value);
+              }}
               placeholder="Write your guess…"
+              ref={input}
               type="text"
               value={draft}
             />
             <Button
-              className="min-h-11 px-5"
+              aria-busy={busy}
+              aria-label="Check"
+              className="min-h-11 min-w-24 px-5"
               data-testid="checkPracticeAnswer"
               disabled={busy}
+              onMouseDown={(event) => {
+                if (document.activeElement === input.current) event.preventDefault();
+              }}
               type="submit"
             >
-              {busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : "Check"}
+              {busy ? (
+                <Loader2 aria-hidden className="size-4 animate-spin motion-reduce:animate-none" />
+              ) : (
+                "Check"
+              )}
             </Button>
           </form>
         ) : null}
@@ -677,7 +688,7 @@ function PracticeRoundView({
         {outOfSync ? (
           <Button
             data-testid="restartOutOfSyncPracticeRound"
-            onClick={restartRound}
+            onClick={onRestart}
             size="sm"
             type="button"
           >
@@ -689,19 +700,27 @@ function PracticeRoundView({
         <div className="flex flex-wrap gap-2">
           {state === "outOfGuesses" ? (
             <Button
+              aria-busy={busy}
               data-testid="revealPracticeSolution"
               disabled={busy}
               onClick={() => void revealSolution()}
               type="button"
             >
-              <Eye aria-hidden className="mr-1.5 size-4" />
+              {busy ? (
+                <Loader2
+                  aria-hidden
+                  className="mr-1.5 size-4 animate-spin motion-reduce:animate-none"
+                />
+              ) : (
+                <Eye aria-hidden className="mr-1.5 size-4" />
+              )}
               Show the solution
             </Button>
           ) : null}
           {state !== "playing" ? (
             <Button
               data-testid="restartPracticeRound"
-              onClick={restartRound}
+              onClick={onRestart}
               type="button"
               variant="outline"
             >
