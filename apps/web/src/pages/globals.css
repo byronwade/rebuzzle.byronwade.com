@@ -5,15 +5,12 @@
 
 /* ============================================================
    REBUZZLE × THORBIS DESIGN SYSTEM
-   https://design.thorbis.com — quiet chrome, precise work.
+   https://design.thorbis.com
 
-   Cream type on a near-black void (dark); warm ink on cream (light —
-   a retune, not an invert). The sheet is brighter than the canvas,
-   a field is a recessed well, a commit is ink, chips are pills and
-   icon-only controls are circles. One accent: electric blue, used as
-   a pointer (focus, links, the live mark) — never 10% of the screen.
-   No gradients, no ornamental blur. Game delight lives in motion
-   and feedback, not in costume.
+   Cream on near-black in dark mode, warm ink on cream in light mode.
+   Panels sit above the canvas, with recessed fields and raised keys.
+   Electric blue marks game actions and focus. Ink is for account actions.
+   Keep game feedback legible when the player reduces motion.
    ============================================================ */
 
 @layer base {
@@ -103,7 +100,7 @@
     --shadow-field: inset 0 0 0 1px hsl(var(--foreground) / 0.1),
       inset 0 1px 1px hsl(33 22% 10% / 0.06);
     --shadow-commit: inset 0 0 0 1px hsl(var(--background) / 0.2),
-      0 1px 0 hsl(var(--background) / 0.24) inset, 0 1px 1px hsl(0 0% 0% / 0.2);
+      0 3px 0 hsl(var(--foreground) / 0.3);
     --shadow-accent: 0 8px 24px hsl(var(--brand) / 0.22), inset 0 1px hsl(0 0% 100% / 0.2);
 
     /* — Geometry — 10px controls, 14px sheets, pills and circles — */
@@ -599,8 +596,7 @@
 
   /* Showcase commit: ink, 44px touch, 10px radius with the commit rim. */
   .cta-pill {
-    @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-foreground px-5 font-medium text-[15px] text-background transition-[background-color,transform] duration-fast active:scale-[0.98];
-    box-shadow: var(--shadow-commit);
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-foreground px-5 font-medium text-[15px] text-background transition-[background-color,transform,box-shadow] duration-fast;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -1989,13 +1985,12 @@ html[data-skin="8bit"] .daily-card .daily-hints {
 @media (max-width:360px) {
   html[data-skin="8bit"] .play-chrome .play-brand { font-size:10px; }
 }
-.play-action {
-  box-shadow:0 3px 0 var(--play-edge);
-  touch-action:manipulation;
-}
-.play-action:active { box-shadow:none; }
+.play-action { box-shadow:0 3px 0 var(--play-edge); }
+.ink-action, .cta-pill { box-shadow:var(--shadow-commit); }
+:is(.play-action, .ink-action, .cta-pill) { touch-action:manipulation; }
+:is(.play-action, .ink-action, .cta-pill):is(:active, :disabled, [aria-disabled="true"]) { box-shadow:none; }
 /* Keep the focus indicator separate from the key's shadow, even while pressed. */
-:is(.tab-bar-item, .play-action, .play-link, .rail-item, .daily-hints, .answer-send, .puzzle-stage-tool):focus-visible {
+:is(.tab-bar-item, .play-action, .ink-action, .cta-pill, .play-link, .rail-item, .daily-hints, .answer-send, .puzzle-stage-tool):focus-visible {
   outline:2px solid hsl(var(--ring));
   outline-offset:2px;
 }
@@ -2206,7 +2201,8 @@ html[data-skin="8bit"] .daily-card .daily-hints {
     transition:transform 100ms var(--ease), background-color 120ms ease, box-shadow 100ms ease;
   }
   .play-chrome :is(.play-key, .play-link):active, .game-rail :is(.play-key, .rail-item):active, .tab-bar .tab-bar-item:active,
-  .daily-card .daily-hints:active, .puzzle-stage-tool:active, .play-action:active { transform:translateY(2px); }
+  .daily-card .daily-hints:active, .puzzle-stage-tool:active,
+  :is(.play-action, .ink-action, .cta-pill):active { transform:translateY(2px); }
   .play-cta:active { transform:translateY(3px); }
   .level-bar > [data-grow] { animation:level-fill 700ms var(--ease) 200ms backwards; }
   /* Third place comes up first. */

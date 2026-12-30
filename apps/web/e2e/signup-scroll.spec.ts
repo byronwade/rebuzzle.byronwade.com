@@ -59,6 +59,38 @@ test.describe("Signup and scrolling pages", () => {
     });
   }
 
+  for (const reducedMotion of ["no-preference", "reduce"] as const) {
+    test(`the ink login key keeps focus and shows a press with motion set to ${reducedMotion}`, async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.emulateMedia({ reducedMotion });
+      await page.goto("/login");
+      const key = page.locator('form button[type="submit"]');
+      await expect(key).toBeEnabled();
+      await page.keyboard.press("Tab");
+      await key.focus();
+      await expect(key).toBeFocused();
+      await expect(key).toHaveCSS("outline-style", "solid");
+      await expect(key).toHaveCSS("box-shadow", /0px 3px 0px/);
+      await key.hover();
+      await page.mouse.down();
+      try {
+        await expect(key).toHaveCSS("box-shadow", "none");
+        await expect(key).toHaveCSS("scale", /^(none|1)$/);
+        if (reducedMotion === "reduce") {
+          await expect(key).toHaveCSS("transform", "none");
+        } else {
+          await expect(key).toHaveCSS("transform", /matrix\(1, 0, 0, 1, 0, 2\)/);
+        }
+      } finally {
+        await page.mouse.move(2, 2);
+        await page.mouse.up();
+      }
+      await expect(key).toHaveCSS("box-shadow", /0px 3px 0px/);
+    });
+  }
+
   test("create account page scrolls on a narrow viewport", async ({
     page,
     browserName,

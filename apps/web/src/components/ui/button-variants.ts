@@ -7,7 +7,7 @@ import { cva, type VariantProps } from "class-variance-authority";
  * - `brand` is the electric-blue action — one per view, for the move that
  *   starts play (Play, Submit guess, Share result).
  * - Utilities stay quiet (outline / secondary / ghost). Icon-only is a circle.
- * - A primary game action has a raised lower edge that recedes on press.
+ * - Game and account actions share a raised edge and a two-pixel press.
  *
  * Peers in one action neighbourhood share height and radius (D-023).
  */
@@ -16,8 +16,7 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default:
-          "bg-foreground text-background shadow-[var(--shadow-commit)] hover:bg-foreground/85",
+        default: "ink-action bg-foreground text-background hover:bg-foreground/85 active:scale-100",
         brand:
           "play-action min-h-[44px] bg-brand font-semibold text-brand-foreground hover:bg-brand-hover active:scale-100",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
@@ -27,7 +26,7 @@ export const buttonVariants = cva(
         ghost: "text-muted-foreground hover:bg-muted hover:text-foreground",
         link: "text-link underline-offset-4 active:scale-100 hover:underline",
         // Showcase scale — same ink commit with a pill silhouette.
-        pill: "rounded-pill bg-foreground px-5 text-background shadow-[var(--shadow-commit)] hover:bg-foreground/85",
+        pill: "ink-action rounded-pill bg-foreground px-5 text-background hover:bg-foreground/85 active:scale-100",
         "pill-outline":
           "rounded-pill border border-border bg-card px-5 text-foreground hover:bg-muted",
       },
