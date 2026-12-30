@@ -77,34 +77,29 @@ export function recordLocalJournalEntry(
       noteRevision: entry.noteRevision ?? existing?.noteRevision ?? 0,
       noteDirty: entry.noteDirty ?? existing?.noteDirty ?? false,
     };
-    const next = [merged, ...current.filter((item) => item.puzzleId !== entry.puzzleId)]
-      .sort((a, b) => b.puzzleDate.localeCompare(a.puzzleDate))
-      .slice(0, 365);
-    window.localStorage.setItem(journalStorageKey(userId), JSON.stringify(next));
+    writeLocalJournal(
+      userId,
+      [merged, ...current.filter((item) => item.puzzleId !== entry.puzzleId)].sort((a, b) =>
+        b.puzzleDate.localeCompare(a.puzzleDate)
+      )
+    );
   } catch {
     // Storage quota or privacy mode must never interrupt gameplay.
   }
 }
 
-export function updateLocalJournalNote(
+/** Keep all outstanding edits even when an account has more than a year of puzzles. */
+export function writeLocalJournal(
   userId: string | null | undefined,
-  puzzleId: string,
-  note: string,
-  noteRevision = 0,
-  options?: { dirty?: boolean }
-): LocalJournalEntry[] {
-  const current = readLocalJournal(userId);
-  const next = current.map((item) =>
-    item.puzzleId === puzzleId
-      ? { ...item, note, noteRevision, noteDirty: options?.dirty ?? false }
-      : item
-  );
-  if (typeof window !== "undefined") {
-    try {
-      window.localStorage.setItem(journalStorageKey(userId), JSON.stringify(next));
-    } catch {}
+  entries: readonly LocalJournalEntry[]
+): boolean {
+  try {
+    const recent = entries.filter((entry, index) => index < 365 || entry.noteDirty);
+    window.localStorage.setItem(journalStorageKey(userId), JSON.stringify(recent));
+    return true;
+  } catch {
+    return false;
   }
-  return next;
 }
 
 export function reconcileJournalEntries(

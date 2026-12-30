@@ -11,7 +11,7 @@ import {
   RefreshCw,
   Smartphone,
 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
 import Layout from "@/components/Layout";
@@ -22,139 +22,39 @@ import {
   exportJournalText,
   type JournalNoteConflict,
   type LocalJournalEntry,
-  readLocalJournal,
-  reconcileJournalEntries,
-  recordLocalJournalEntry,
-  updateLocalJournalNote,
 } from "@/lib/game/local-journal";
 import { getPuzzleTypeName } from "@/lib/puzzleUtils";
+import { combineNotes, createJournalSync, emptyJournal } from "./journal-sync";
 
 export default function JournalClient() {
   const { userId, isGuest, isLoading: authLoading } = useAuth();
-  const [entries, setEntries] = useState<LocalJournalEntry[]>([]);
-  const [hasPlus, setHasPlus] = useState(false);
-  const [syncState, setSyncState] = useState<"local" | "syncing" | "synced" | "offline">("local");
+  if (authLoading)
+    return (
+      <Layout>
+        <p role="status" className="mx-auto max-w-3xl p-6">
+          Loading journal…
+        </p>
+      </Layout>
+    );
+  return (
+    <PlayerJournal key={JSON.stringify([userId, isGuest])} userId={userId} isGuest={isGuest} />
+  );
+}
+
+function PlayerJournal({ userId, isGuest }: { userId: string | null; isGuest: boolean }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [conflictsById, setConflictsById] = useState<Record<string, JournalNoteConflict>>({});
-
-  const loadJournal = useCallback(async () => {
-    const local = readLocalJournal(userId);
-    setEntries(local);
-
-    if (!userId || isGuest) {
-      setHasPlus(false);
-      setSyncState("local");
-      return;
-    }
-
-    try {
-      const plusRes = await fetch("/api/user/plus", {
-        credentials: "include",
-        cache: "no-store",
-      });
-      const plusJson = plusRes.ok
-        ? ((await plusRes.json()) as { hasPlus?: boolean })
-        : { hasPlus: false };
-      const plusActive = Boolean(plusJson.hasPlus);
-      setHasPlus(plusActive);
-
-      if (!plusActive) {
-        setSyncState("local");
-        return;
-      }
-
-      setSyncState("syncing");
-      const cloud: LocalJournalEntry[] = [];
-      const seenCursors = new Set<string>();
-      let cursor: string | null = null;
-      while (true) {
-        const params = new URLSearchParams({ limit: "100" });
-        if (cursor) params.set("before", cursor);
-        const journalRes = await fetch(`/api/user/journal?${params.toString()}`, {
-          credentials: "include",
-          cache: "no-store",
-        });
-        if (!journalRes.ok) {
-          setSyncState("offline");
-          return;
-        }
-        const journalJson = (await journalRes.json()) as {
-          success?: boolean;
-          entries?: LocalJournalEntry[];
-          nextCursor?: string | null;
-        };
-        if (Array.isArray(journalJson.entries)) {
-          cloud.push(...journalJson.entries);
-        }
-        const next = journalJson.nextCursor ?? null;
-        if (!next || seenCursors.has(next)) break;
-        seenCursors.add(next);
-        cursor = next;
-      }
-
-      const { merged, pendingUploads, conflicts } = reconcileJournalEntries(local, cloud);
-      for (const item of merged) {
-        recordLocalJournalEntry(userId, { ...item, noteDirty: item.noteDirty });
-      }
-      const nextConflicts: Record<string, JournalNoteConflict> = {};
-      for (const item of conflicts) nextConflicts[item.puzzleId] = item;
-      setConflictsById(nextConflicts);
-      setEntries(merged);
-      setSyncState("synced");
-
-      for (const upload of pendingUploads) {
-        try {
-          const res = await fetch("/api/user/journal/note", {
-            method: "PUT",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(upload),
-          });
-          if (res.status === 409) {
-            const data = (await res.json()) as {
-              currentNote?: string;
-              currentRevision?: number;
-            };
-            setConflictsById((prev) => ({
-              ...prev,
-              [upload.puzzleId]: {
-                puzzleId: upload.puzzleId,
-                localNote: upload.note,
-                accountNote: data.currentNote ?? "",
-                accountRevision: data.currentRevision ?? 0,
-              },
-            }));
-            continue;
-          }
-          if (!res.ok) {
-            setSyncState("offline");
-            continue;
-          }
-          const saved = (await res.json()) as { note: string; revision: number };
-          setEntries(
-            updateLocalJournalNote(userId, upload.puzzleId, saved.note, saved.revision, {
-              dirty: false,
-            })
-          );
-          setConflictsById((prev) => {
-            if (!(upload.puzzleId in prev)) return prev;
-            const next = { ...prev };
-            delete next[upload.puzzleId];
-            return next;
-          });
-        } catch {
-          setSyncState("offline");
-        }
-      }
-    } catch {
-      setSyncState("offline");
-    }
-  }, [isGuest, userId]);
-
+  const [{ entries, hasPlus, syncState, conflicts, storageFailed }, setJournal] =
+    useState(emptyJournal);
+  const journal = useRef<ReturnType<typeof createJournalSync> | null>(null);
   useEffect(() => {
-    if (authLoading) return;
-    void loadJournal();
-  }, [authLoading, loadJournal]);
+    const editor = createJournalSync(userId, isGuest, setJournal);
+    journal.current = editor;
+    void editor.load();
+    return () => {
+      editor.dispose();
+      journal.current = null;
+    };
+  }, [userId, isGuest]);
 
   const handleExport = () => {
     const text = exportJournalText(entries);
@@ -167,119 +67,24 @@ export default function JournalClient() {
     URL.revokeObjectURL(url);
   };
 
-  const saveNoteToServer = useCallback(
-    async (puzzleId: string, note: string, expectedRevision: number) => {
-      if (!hasPlus || !userId || isGuest) return;
-      try {
-        const res = await fetch("/api/user/journal/note", {
-          method: "PUT",
-          credentials: "include",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ puzzleId, note, expectedRevision }),
-        });
-        if (res.status === 409) {
-          const data = (await res.json()) as {
-            currentNote?: string;
-            currentRevision?: number;
-          };
-          setConflictsById((prev) => ({
-            ...prev,
-            [puzzleId]: {
-              puzzleId,
-              localNote: note,
-              accountNote: data.currentNote ?? "",
-              accountRevision: data.currentRevision ?? 0,
-            },
-          }));
-          return;
-        }
-        if (!res.ok) {
-          setSyncState("offline");
-          return;
-        }
-        const saved = (await res.json()) as { note: string; revision: number };
-        const updated = updateLocalJournalNote(userId, puzzleId, saved.note, saved.revision, {
-          dirty: false,
-        });
-        setEntries(updated);
-        setConflictsById((prev) => {
-          if (!(puzzleId in prev)) return prev;
-          const next = { ...prev };
-          delete next[puzzleId];
-          return next;
-        });
-        setSyncState("synced");
-      } catch {
-        setSyncState("offline");
-      }
-    },
-    [hasPlus, isGuest, userId]
-  );
-
   const selectedEntry = entries.find((item) => item.puzzleId === selectedId) ?? null;
 
   if (selectedEntry) {
     return (
       <Layout>
         <JournalStudyView
-          conflict={conflictsById[selectedEntry.puzzleId] ?? null}
+          conflict={conflicts.get(selectedEntry.puzzleId) ?? null}
           entry={selectedEntry}
           hasPlus={hasPlus && !isGuest}
-          onBack={() => setSelectedId(null)}
-          onNoteChange={(nextNote) => {
-            const clipped = nextNote.slice(0, 10_000);
-            const updated = updateLocalJournalNote(
-              userId,
-              selectedEntry.puzzleId,
-              clipped,
-              selectedEntry.noteRevision,
-              { dirty: true }
-            );
-            setEntries(updated);
+          storageFailed={storageFailed}
+          offline={syncState === "offline"}
+          onBack={() => {
+            journal.current?.commit(selectedEntry.puzzleId);
+            setSelectedId(null);
           }}
-          onNoteCommit={(nextNote) => {
-            if (conflictsById[selectedEntry.puzzleId]) return;
-            void saveNoteToServer(
-              selectedEntry.puzzleId,
-              nextNote.slice(0, 10_000),
-              selectedEntry.noteRevision
-            );
-          }}
-          onResolveConflict={(choice) => {
-            const activeConflict = conflictsById[selectedEntry.puzzleId];
-            if (!activeConflict) return;
-            setConflictsById((prev) => {
-              const next = { ...prev };
-              delete next[activeConflict.puzzleId];
-              return next;
-            });
-            if (choice === "account") {
-              setEntries(
-                updateLocalJournalNote(
-                  userId,
-                  activeConflict.puzzleId,
-                  activeConflict.accountNote,
-                  activeConflict.accountRevision,
-                  { dirty: false }
-                )
-              );
-              return;
-            }
-            const resolvedNote =
-              choice === "combine"
-                ? [activeConflict.localNote, activeConflict.accountNote]
-                    .filter((part) => part.trim().length > 0)
-                    .join("\n\n")
-                    .slice(0, 10_000)
-                : activeConflict.localNote;
-            const baseRev = activeConflict.accountRevision;
-            setEntries(
-              updateLocalJournalNote(userId, activeConflict.puzzleId, resolvedNote, baseRev, {
-                dirty: true,
-              })
-            );
-            void saveNoteToServer(activeConflict.puzzleId, resolvedNote, baseRev);
-          }}
+          onNoteChange={(value) => journal.current?.edit(selectedEntry.puzzleId, value)}
+          onNoteCommit={() => journal.current?.commit(selectedEntry.puzzleId)}
+          onResolveConflict={(choice) => journal.current?.resolve(selectedEntry.puzzleId, choice)}
         />
       </Layout>
     );
@@ -300,7 +105,13 @@ export default function JournalClient() {
           data-testid="journalSyncStatus"
         >
           <div className="flex items-center gap-2.5 text-muted-foreground text-xs">
-            {syncState === "synced" ? (
+            {storageFailed ? (
+              <span>Browser storage is unavailable. Export your journal before leaving.</span>
+            ) : syncState === "syncing" ? (
+              <span>Syncing notes…</span>
+            ) : conflicts.size ? (
+              <span>Open notes marked “Sync conflict” to choose which version to keep.</span>
+            ) : syncState === "synced" ? (
               <>
                 <Cloud aria-hidden className="size-4 shrink-0 text-success" />
                 <span>Synced with your Rebuzzle Plus account across Web and iOS.</span>
@@ -325,7 +136,7 @@ export default function JournalClient() {
             {syncState === "offline" ? (
               <Button
                 data-testid="retryJournalSync"
-                onClick={() => void loadJournal()}
+                onClick={() => void journal.current?.load()}
                 size="sm"
                 type="button"
                 variant="outline"
@@ -358,7 +169,7 @@ export default function JournalClient() {
               Complete today’s puzzle to start your journal. Every connection has a place here,
               solved or revealed.
             </p>
-            <Button asChild className="mt-5" size="sm">
+            <Button asChild className="mt-5" variant="brand">
               <Link href="/">Play today’s puzzle</Link>
             </Button>
           </div>
@@ -387,7 +198,7 @@ export default function JournalClient() {
                     <p className="truncate text-muted-foreground text-xs">
                       {entry.attempts} {entry.attempts === 1 ? "guess" : "guesses"} · Study again
                       {entry.note.trim() ? " · Note saved" : ""}
-                      {conflictsById[entry.puzzleId] ? (
+                      {conflicts.has(entry.puzzleId) ? (
                         <span className="text-warning"> · Sync conflict</span>
                       ) : null}
                     </p>
@@ -407,6 +218,8 @@ function JournalStudyView({
   entry,
   hasPlus,
   conflict,
+  storageFailed,
+  offline,
   onBack,
   onNoteChange,
   onNoteCommit,
@@ -415,14 +228,18 @@ function JournalStudyView({
   entry: LocalJournalEntry;
   hasPlus: boolean;
   conflict: JournalNoteConflict | null;
+  storageFailed: boolean;
+  offline: boolean;
   onBack: () => void;
   onNoteChange: (note: string) => void;
-  onNoteCommit: (note: string) => void;
+  onNoteCommit: () => void;
   onResolveConflict: (choice: "device" | "account" | "combine") => void;
 }) {
   const [revealedHintCount, setRevealedHintCount] = useState(0);
   const [answerRevealed, setAnswerRevealed] = useState(false);
   const debounceTimer = useRef<number | null>(null);
+  const combinedTooLong =
+    conflict && combineNotes(entry.note, conflict.accountNote).length > 10_000;
   const hints = (entry.hints ?? []).filter((hint) => hint.trim().length > 0);
 
   useEffect(() => {
@@ -432,10 +249,10 @@ function JournalStudyView({
   }, []);
 
   return (
-    <div className="mx-auto max-w-2xl space-y-6 px-4 py-10 md:px-6 md:py-14">
+    <div className="mx-auto max-w-2xl space-y-4 px-4 py-5 md:space-y-6 md:px-6 md:py-14">
       <div>
         <button
-          className="focus-ring inline-flex min-h-10 items-center gap-1.5 rounded-lg px-2 font-medium text-muted-foreground text-sm transition-colors hover:bg-inset hover:text-foreground"
+          className="focus-ring inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2 font-medium text-muted-foreground text-sm transition-colors hover:bg-inset hover:text-foreground"
           onClick={onBack}
           type="button"
         >
@@ -452,7 +269,7 @@ function JournalStudyView({
         </p>
       </header>
 
-      <div className="flex min-h-56 items-center justify-center rounded-2xl border border-border bg-card p-6">
+      <div className="flex min-h-44 items-center justify-center rounded-2xl border border-border bg-card p-4 md:min-h-56 md:p-6">
         <PuzzleDisplay
           puzzle={entry.clue}
           puzzleType={entry.puzzleType}
@@ -536,26 +353,34 @@ function JournalStudyView({
               data-testid="journalNote"
               id="journal-note"
               maxLength={10_000}
-              onBlur={(event) => {
+              onBlur={() => {
                 if (debounceTimer.current !== null) {
                   window.clearTimeout(debounceTimer.current);
                   debounceTimer.current = null;
                 }
-                onNoteCommit(event.target.value);
+                onNoteCommit();
               }}
               onChange={(event) => {
                 const value = event.target.value;
                 onNoteChange(value);
                 if (debounceTimer.current !== null) window.clearTimeout(debounceTimer.current);
-                debounceTimer.current = window.setTimeout(() => onNoteCommit(value), 900);
+                debounceTimer.current = window.setTimeout(onNoteCommit, 900);
               }}
               placeholder="A thought to keep…"
               value={entry.note}
             />
             <p className="text-muted-foreground text-xs">
-              {hasPlus
-                ? "Saved on this browser and synced with your Rebuzzle Plus account."
-                : "Saved on this browser. Unlock account-linked Rebuzzle Plus to sync notes across devices."}
+              {storageFailed && (entry.noteDirty || !hasPlus)
+                ? "Browser storage is unavailable. Copy this draft before leaving."
+                : conflict
+                  ? "Choose which version to keep below."
+                  : offline
+                    ? "Saved in this browser. Retry sync from the journal."
+                    : hasPlus && entry.noteDirty
+                      ? "Saving changes…"
+                      : hasPlus
+                        ? "Synced with your Rebuzzle Plus account."
+                        : "Saved on this browser. Unlock account-linked Rebuzzle Plus to sync notes across devices."}
             </p>
           </section>
 
@@ -571,7 +396,7 @@ function JournalStudyView({
                 <div className="rounded-lg bg-inset p-3">
                   <p className="eyebrow">This browser</p>
                   <p className="mt-1 line-clamp-4 text-muted-foreground text-xs">
-                    {conflict.localNote || "No note"}
+                    {entry.note || "No note"}
                   </p>
                 </div>
                 <div className="rounded-lg bg-inset p-3">
@@ -598,15 +423,27 @@ function JournalStudyView({
                 >
                   Use account version
                 </Button>
-                <Button onClick={() => onResolveConflict("combine")} size="sm" type="button">
+                <Button
+                  disabled={Boolean(combinedTooLong)}
+                  onClick={() => onResolveConflict("combine")}
+                  size="sm"
+                  type="button"
+                >
                   Combine both notes
                 </Button>
+                {combinedTooLong && (
+                  <p className="text-sm">
+                    The combined note is over 10,000 characters. Shorten your draft to combine both
+                    notes.
+                  </p>
+                )}
               </div>
             </section>
           ) : null}
         </div>
       ) : (
         <Button
+          className="min-h-11 w-full whitespace-normal py-2 sm:w-auto"
           data-testid="revealJournalAnswer"
           onClick={() => setAnswerRevealed(true)}
           type="button"
