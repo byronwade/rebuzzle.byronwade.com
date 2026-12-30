@@ -722,6 +722,7 @@ import StoreKitTest
         XCTAssertTrue(app.staticTexts["journalStudyExplanation"].label.localizedCaseInsensitiveContains("Light + house"))
         let note = app.textFields["journalNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
+        assertStudyAnswerVisible(above: note)
         reveal(note)
         XCTAssertTrue(note.isEnabled)
         note.tap()
@@ -745,6 +746,7 @@ import StoreKitTest
         reveal(revealAgain)
         revealAgain.tap()
         XCTAssertTrue(note.waitForExistence(timeout: 5))
+        assertStudyAnswerVisible(above: note)
         XCTAssertEqual(note.value as? String, expectedNote, "Reopening the puzzle must restore the full note.")
         capture("Plus — purchased journal and note")
         selectTab("Journey")
@@ -778,6 +780,13 @@ import StoreKitTest
         capture("Plus — restored ownership")
     }
 
+    private func assertStudyAnswerVisible(above note: XCUIElement) {
+        let answer = app.staticTexts["journalStudyAnswer"]
+        XCTAssertTrue(answer.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(answer.frame.minY, app.navigationBars["Study puzzle"].frame.maxY)
+        XCTAssertLessThanOrEqual(answer.frame.maxY, note.frame.minY, "Reveal must show the answer without another swipe.")
+    }
+
     func testAccessibleStudyWithoutSavedHintsStillOffersAnswerReveal() throws {
         launchFixture(extraArguments: ["--ui-no-hints", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         submit("lighthouse")
@@ -799,6 +808,7 @@ import StoreKitTest
 
         let note = app.textFields["journalNote"]
         XCTAssertTrue(note.isHittable)
+        assertStudyAnswerVisible(above: note)
         note.tap()
         let thought = "Two pictures.\nOne word."
         note.typeText(thought)

@@ -187,8 +187,18 @@ struct JournalDetail: View {
         entry.hints.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
     var body: some View {
-        Page(inView: answerRevealed && !noteFocused ? "studyResult" : nil) {
+        Page {
             Eyebrow(text: entry.puzzleDate)
+            if answerRevealed {
+                VStack(alignment: .leading, spacing: 10) {
+                    Eyebrow(text: "THE ANSWER")
+                    Text(entry.answer).font(Theme.font(28, weight: .medium, relativeTo: .title2))
+                        .accessibilityIdentifier("journalStudyAnswer")
+                    Text(entry.explanation).font(Theme.font(16)).foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("journalStudyExplanation")
+                    if compactEditor { saveStatus }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
             PuzzleBoard(clue: entry.clue, visual: entry.visual).padding(20).background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 8) {
                 Label("Unscored study", systemImage: "book.closed")
@@ -229,17 +239,7 @@ struct JournalDetail: View {
                     }
                 }
             }
-            if answerRevealed {
-                VStack(alignment: .leading, spacing: 10) {
-                    Eyebrow(text: "THE ANSWER")
-                    Text(entry.answer).font(Theme.font(28, weight: .medium, relativeTo: .title2))
-                        .accessibilityIdentifier("journalStudyAnswer")
-                    Text(entry.explanation).font(Theme.font(16)).foregroundStyle(Theme.secondary)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("journalStudyExplanation")
-                    if compactEditor { saveStatus }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                .id("studyResult")
-            } else {
+            if !answerRevealed {
                 Button { revealAnswer() } label: {
                     Label("Reveal answer and explanation", systemImage: "eye")
                         .padding(.horizontal, 16).padding(.vertical, 8)
@@ -247,6 +247,9 @@ struct JournalDetail: View {
             }
             if let error = model.storageError { Notice(message: error) }
         }
+        // Start the revealed page at its answer, regardless of how far the hints
+        // were scrolled. The note dock can then resize without hiding the result.
+        .id(answerRevealed)
         // Keep the editor above Done even if the page is still scrolling when the keyboard opens.
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if answerRevealed { noteEditor }
