@@ -97,15 +97,21 @@ Use a Mongo deployment reachable from Workers over TLS. The app negotiates zlib.
 
 ## Performance and caching
 
-- Start splits page routes. Charts, admin tabs and development tools use React.lazy boundaries.
+- Start splits page routes. The home loader imports puzzle generation only when the published board is unavailable. Sitemap queries and Open Graph rendering load on their own routes.
+- The Play header renders its buttons on the server. Focusing or hovering over the account button warms the menu. The first activation opens it, and Escape returns focus. Results and toasts load on demand.
 - Self-hosted fonts remove a runtime font-service dependency.
 - Hashed `/assets/*` files use a one-year immutable policy. Brand assets use one week; `sw.js` revalidates.
 - The service-worker cache version changes at migration. API calls, Start RPCs and private responses bypass its cache.
 - Public informational, category and blog documents allow a 60-second shared cache with a 300-second stale window. Personalized responses remain private.
 - The bounded data cache stores settled values, never request-owned network promises. Daily/leaderboard reads live for 30 seconds and blog lists for 60 seconds.
+- The named Workers cache `rebuzzle-public-clue-v1` holds only the public clue for a published puzzle day. Its 30-second expiry is shared with the in-memory entry. Each request still checks the player's date, session, attempts and preview rights. Invalidation clears the local copy and requests deletion at the serving location. Other locations can see the old clue until expiry. A cache failure falls through to the database.
 - Missing records are never cached, so publication after a miss is immediately visible to a fresh read. Tag invalidation clears the current isolate’s cache. It does not perform a global CDN purge. Public documents can remain stale for the documented window.
 
 ## Verification
+
+For a startup comparison, run the production previews against the same published fixture in an isolated test database. Alternate fresh browser contexts between builds. Use a 390 × 844 viewport, 80 ms network latency, 10 Mbps download and 3× CPU slowdown. Compare median largest contentful paint, layout shift, initial JavaScript requests and the time until the answer accepts input. Record the sample count, runtime and transfer encoding. Keep local measurements separate from live Cloudflare timings.
+
+Run the keyboard, daily ritual and journal sync Playwright specs with the development fixture. Check light, dark and pixel themes, including 320 px screens. Verify that the selected tab icon contrasts with its face, all four keys fit across the top of the game, and opening the keyboard keeps the draft and Check button visible. Enter inserts a line break. Ctrl+Enter or ⌘+Enter submits a guess.
 
 ```sh
 pnpm --filter @rebuzzle/web typecheck
