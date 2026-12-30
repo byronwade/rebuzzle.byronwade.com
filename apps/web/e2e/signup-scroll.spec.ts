@@ -91,6 +91,36 @@ test.describe("Signup and scrolling pages", () => {
     });
   }
 
+  test("the login key clears the tabs before and after focus on a short phone", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/login");
+    const key = page.locator('form button[type="submit"]');
+    await expect(key).toBeEnabled();
+    await page.evaluate(() => document.fonts.ready);
+    const tabs = page.getByRole("navigation", { name: "Game menu" });
+    await expect(tabs).toBeVisible();
+    const checkPlacement = async () => {
+      const button = await key.boundingBox();
+      const menu = await tabs.boundingBox();
+      expect(button!.y + button!.height + 8).toBeLessThanOrEqual(menu!.y);
+      expect(
+        await key.evaluate((el) => {
+          const bounds = el.getBoundingClientRect();
+          return el.contains(
+            document.elementFromPoint(bounds.left + bounds.width / 2, bounds.top + bounds.height / 2)
+          );
+        })
+      ).toBe(true);
+    };
+    await checkPlacement();
+    await page.keyboard.press("Tab");
+    await key.focus();
+    await expect(key).toBeFocused();
+    await checkPlacement();
+  });
+
   test("create account page scrolls on a narrow viewport", async ({
     page,
     browserName,
