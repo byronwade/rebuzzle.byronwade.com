@@ -2,6 +2,19 @@ import Foundation
 import Observation
 import RebuzzleCore
 
+/// Ephemeral feedback trigger. Restoring progress never emits one.
+struct AcceptedTurn: Equatable {
+    let id = UUID()
+    let number: Int
+    let mark: ScoredMark
+}
+
+/// Kept in memory while a tab is unmounted. Never apply a choice to a new account or day.
+struct DailyChoice: Equatable {
+    let playerID: String
+    let puzzleID: String
+}
+
 enum CompletedStreakRefreshState: Equatable {
     case idle
     case refreshing(puzzleID: String, celebrates: Bool)
@@ -20,6 +33,13 @@ enum JournalSyncStatus: Equatable {
 
 @MainActor @Observable final class AppModel {
     var selectedTab: AppTab = .play
+    var continuedDaily: DailyChoice?
+    var dismissedReview: DailyChoice?
+
+    func dailyChoice(for puzzleID: String) -> DailyChoice? {
+        player.map { DailyChoice(playerID: $0.id, puzzleID: puzzleID) }
+    }
+
     var completedCurrentPuzzle: Bool {
         guard game?.gameOver == true, let raw = daily?.nextPuzzleTime,
               let expiry = DailyReturnTiming.deadline(raw) else { return false }
@@ -51,12 +71,19 @@ enum JournalSyncStatus: Equatable {
     var completedStreakRefreshState: CompletedStreakRefreshState = .idle
     var journeySnapshot: JourneyProgressSnapshot?
     var journeySyncError: String?
+    /// The finished puzzle, by date, that the last good answer already knew about.
+    private(set) var journeyCheckedFor: String?
     var journeySyncing = false
+    /// The full-screen moment the player opened, if any.
+    var heroMoment: HeroMoment?
+    /// `evaluatedAt` of the last progression reported as seen.
+    private(set) var progressionSeenThrough: String?
     var draft = ""
     var dailyThought = ""
     private(set) var dailyThoughtAvailable = false
     var busy = false
     var submitting = false
+    private(set) var acceptedTurn: AcceptedTurn?
     var error: String?
     var storageError: String?
     var accountError: String?
@@ -70,6 +97,8 @@ enum JournalSyncStatus: Equatable {
     @ObservationIgnored private var dailyThoughtExpiryTask: Task<Void, Never>?
     @ObservationIgnored private let journalPlusEntitlementProvider: @MainActor () -> Bool
     var hintsShown = 0
+    var accountHasPlus = false
+    var effectiveHasPlus: Bool { purchases.hasPlus || accountHasPlus }
     private(set) var nudgeReveals: [DailyNudgeReveal] = []
     let eve: EveReplyStore
     let purchases: PurchaseStore
@@ -82,7 +111,12 @@ enum JournalSyncStatus: Equatable {
     @ObservationIgnored private var journeyIdentityID: String?
     @ObservationIgnored private var journeyRefreshGeneration = 0
     @ObservationIgnored private var pendingEntrySource: DailyEntrySource?
+    @ObservationIgnored private let accountPlusBox = AccountPlusBox()
     @ObservationIgnored let api: APIClient
+
+    @MainActor private final class AccountPlusBox {
+        var value = false
+    }
 
     init(
         api: APIClient? = nil,
@@ -93,8 +127,9 @@ enum JournalSyncStatus: Equatable {
         self.storage = storage ?? LocalStore()
         self.credentials = credentials
         let purchaseStore = PurchaseStore()
+        let plusBox = accountPlusBox
         self.purchases = purchaseStore
-        self.journalPlusEntitlementProvider = journalPlusEntitlementProvider ?? { purchaseStore.hasPlus }
+        self.journalPlusEntitlementProvider = journalPlusEntitlementProvider ?? { purchaseStore.hasPlus || plusBox.value }
         var device = UUID().uuidString
         let secure = credentials
         do {
@@ -116,7 +151,10 @@ enum JournalSyncStatus: Equatable {
         }
         self.purchases.purchaseAccountIDProvider = { [weak self] in self?.player?.id }
         self.purchases.onPlusActivated = { [weak self] in
-            Task { @MainActor [weak self] in await self?.syncJournal() }
+            Task { @MainActor [weak self] in
+                await self?.syncAccountPlusStatus()
+                await self?.syncJournal()
+            }
         }
         self.purchases.onVerifiedPurchase = { [weak self] event, accountID in
             guard let self else { return false }
@@ -144,6 +182,7 @@ enum JournalSyncStatus: Equatable {
             try await authenticate()
             synchronizeDailyThoughtPuzzle(for: response.puzzle.id)
             purchases.retryPendingPurchaseAttribution()
+            await syncAccountPlusStatus()
             if !journalWritable { try loadJournal() }
             try await restore()
             if journalPlusEntitlementProvider() { await syncJournal() }
@@ -235,8 +274,11 @@ enum JournalSyncStatus: Equatable {
         journeyRefreshGeneration += 1
         journeyIdentityID = userID
         journeySnapshot = try? storage.load(JourneyProgressSnapshot.self, key: "journey:\(userID)")
+        journeyCheckedFor = nil
         journeySyncError = nil
         journeySyncing = false
+        heroMoment = nil
+        progressionSeenThrough = nil
     }
     private func scheduleJourneyRefresh() {
         guard player != nil else { return }
@@ -257,12 +299,17 @@ enum JournalSyncStatus: Equatable {
         guard let userID = player?.id else { return }
         journeyRefreshGeneration += 1
         let requestGeneration = journeyRefreshGeneration
+        let finishedPuzzle = game?.gameOver == true ? game?.puzzleDate : nil
         journeySyncing = true
         do {
             let snapshot = try await api.fetchJourneyProgress()
-            try? storage.save(snapshot, key: "journey:\(userID)")
             guard requestGeneration == journeyRefreshGeneration, player?.id == userID else { return }
-            journeySnapshot = snapshot
+            // The server leaves the summary out while it rebuilds a history. Keep the last good one until it returns.
+            if snapshot.summary != nil || journeySnapshot?.summary == nil {
+                journeySnapshot = snapshot
+                try? storage.save(snapshot, key: "journey:\(userID)")
+            }
+            if let finishedPuzzle { journeyCheckedFor = finishedPuzzle }
             journeySyncError = nil
             journeySyncing = false
         } catch {
@@ -271,6 +318,32 @@ enum JournalSyncStatus: Equatable {
             journeySyncing = false
         }
     }
+    /// Opens the full-screen moment, only ever from the player's own tap. Set `heroMoment` to nil to close it.
+    func openHeroMoment() {
+        guard let progression = journeySnapshot?.progression, let moment = HeroMoment(progression) else { return }
+        heroMoment = moment
+        markProgressionSeen()
+    }
+    /// Tells the server its news was seen, once per snapshot. The screen keeps showing it; only the saved copy goes quiet.
+    /// If this fails, the server offers the same news next time. The task is the model's own, so closing a view can't cancel it.
+    @discardableResult func markProgressionSeen() -> Task<Void, Never>? {
+        guard let userID = player?.id, let snapshot = journeySnapshot, let progression = snapshot.progression,
+              progression.hasNews, progressionSeenThrough != progression.evaluatedAt else { return nil }
+        progressionSeenThrough = progression.evaluatedAt
+        return Task {
+            guard player?.id == userID, (try? await api.markProgressSeen(through: progression.evaluatedAt)) != nil,
+                  player?.id == userID, journeySnapshot == snapshot else { return }
+            try? storage.save(snapshot.withoutNews(), key: "journey:\(userID)")
+        }
+    }
+    /// Why the answer can't be sent as it is.
+    var draftProblem: String? {
+        let guess = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        if guess.isEmpty { return "Write your answer first, then check it." }
+        if guess.count > 200 { return "Keep your answer to 200 characters or fewer." }
+        if game?.hasTried(guess) == true { return "Already tried. Your turns are unchanged." }
+        return nil
+    }
     func submit() async {
         guard !submitting, !busy, sessionReady, let daily, let player, game?.gameOver == false else { return }
         guard let expiry = ResultView.date(daily.nextPuzzleTime), expiry > Date() else {
@@ -278,10 +351,10 @@ enum JournalSyncStatus: Equatable {
             error = "A new daily puzzle is ready. Take a look before submitting."
             return
         }
+        error = draftProblem
+        guard error == nil else { return }
         let guess = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !guess.isEmpty else { error = "Write your answer first, then check it."; return }
-        guard guess.count <= 200 else { error = "Keep your answer to 200 characters or fewer."; return }
-        submitting = true; error = nil
+        submitting = true
         defer { submitting = false }
         let run = generation
         do {
@@ -292,16 +365,26 @@ enum JournalSyncStatus: Equatable {
             }
             let result: GuessResponse = try await api.request("/api/puzzles/guess", method: "POST", body: ["puzzleId": daily.puzzle.id, "guess": guess, "playMode": "extended", "hintsUsed": hintsShown, "consecutiveCold": game?.attempts.reversed().prefix(while: { $0.reaction?.tier == "cold" }).count ?? 0, "timeSpentSeconds": max(0, Int(Date().timeIntervalSince(started)))])
             guard run == generation else { return }
+            guard let confirmed = game?.apply(result, guess: guess) else {
+                needsReconciliation = true
+                error = "Refresh progress to check your saved guesses."
+                return
+            }
+            acceptedTurn = AcceptedTurn(number: confirmed.attemptNumber, mark: confirmed.mark)
             if result.gameOver {
+                journeySyncError = nil
                 completedStreakRefreshState = .refreshing(puzzleID: daily.puzzle.id, celebrates: true)
             }
-            game?.apply(result, guess: guess)
             game?.hintsUsed = hintsShown
             if game?.gameOver == true { clearDailyThought() }
             eve.activate(accountID: player.id, puzzleID: daily.puzzle.id)
-            if let confirmed = game?.attempts.last { eve.request(guess: confirmed) }
-            draft = ""
-            try storage.saveDraft("", account: player.id, puzzle: daily.puzzle.id)
+            eve.request(guess: confirmed)
+            // Words typed while this guess was checked are the start of the next one.
+            if game?.gameOver == true || draft.trimmingCharacters(in: .whitespacesAndNewlines) == guess {
+                draft = ""
+                do { try storage.saveDraft("", account: player.id, puzzle: daily.puzzle.id) }
+                catch { storageError = "Your guess is saved, but the draft couldn’t be cleared on this device." }
+            }
             recordCompletion()
             if game?.gameOver == true {
                 try? await reminders.schedule(completedToday: true)
@@ -340,6 +423,7 @@ enum JournalSyncStatus: Equatable {
             guard result.puzzleId == daily.puzzle.id else {
                 throw APIError(status: 0, message: "The puzzle changed. Refresh today’s progress before continuing.")
             }
+            journeySyncError = nil
             completedStreakRefreshState = .refreshing(puzzleID: daily.puzzle.id, celebrates: false)
             game?.applyReveal(result)
             game?.hintsUsed = hintsShown
@@ -673,11 +757,104 @@ enum JournalSyncStatus: Equatable {
             try? storage.save(response, key: "daily-cache")
             synchronizeDailyThoughtPuzzle(for: response.puzzle.id)
             purchases.retryPendingPurchaseAttribution()
+            await syncAccountPlusStatus()
             try await restore()
             if journalPlusEntitlementProvider() { await syncJournal() }
             await refreshStreakProgress()
             return true
         } catch { accountError = error.localizedDescription; return false }
+    }
+    func syncAccountPlusStatus() async {
+        guard let player, !player.guest, api.token != nil else {
+            accountHasPlus = false
+            accountPlusBox.value = false
+            return
+        }
+        do {
+            let status = purchases.plusTransactionJWS != nil
+                ? try await api.syncAccountPlus()
+                : try await api.fetchAccountPlus()
+            accountHasPlus = status.hasPlus
+            accountPlusBox.value = status.hasPlus
+        } catch {
+            // Keep prior entitlement state if offline.
+        }
+    }
+    func signUp(username: String, email: String, password: String) async -> Bool {
+        if player?.guest == true {
+            return await upgradeGuestAccount(username: username, email: email, password: password)
+        }
+        guard !busy, !submitting else { return false }
+        busy = true; accountError = nil; defer { busy = false }
+        do {
+            let auth: AuthResponse = try await api.request(
+                "/api/auth/signup",
+                method: "POST",
+                body: [
+                    "username": username.trimmingCharacters(in: .whitespacesAndNewlines),
+                    "email": email.trimmingCharacters(in: .whitespacesAndNewlines),
+                    "password": password,
+                ]
+            )
+            guard let token = auth.token, let user = auth.user else {
+                throw APIError(status: 400, message: "Account creation could not be completed.")
+            }
+            try credentials.write(token, key: "token")
+            try credentials.write("member", key: "identity-kind")
+            api.token = token
+            player = user
+            loadJourneyCache(for: user.id)
+            try loadJournal()
+            await syncAccountPlusStatus()
+            let response: DailyResponse = try await api.request("/api/puzzle/today")
+            daily = response
+            try await restore()
+            if journalPlusEntitlementProvider() { await syncJournal() }
+            await refreshStreakProgress()
+            return true
+        } catch {
+            accountError = error.localizedDescription
+            return false
+        }
+    }
+    func changePassword(currentPassword: String, newPassword: String) async -> Bool {
+        guard !busy, !submitting, player?.guest == false else { return false }
+        busy = true; accountError = nil; defer { busy = false }
+        struct PasswordChangeResponse: Decodable {
+            let success: Bool
+            let token: String?
+        }
+        do {
+            let res: PasswordChangeResponse = try await api.request(
+                "/api/auth/change-password",
+                method: "POST",
+                body: ["currentPassword": currentPassword, "newPassword": newPassword]
+            )
+            if let rotated = res.token, !rotated.isEmpty {
+                try credentials.write(rotated, key: "token")
+                api.token = rotated
+            }
+            return res.success
+        } catch {
+            accountError = error.localizedDescription
+            return false
+        }
+    }
+    func requestPasswordReset(email: String) async -> String? {
+        guard !busy, !submitting else { return nil }
+        busy = true; accountError = nil; defer { busy = false }
+        struct ResetResponse: Decodable { let message: String?; let success: Bool? }
+        do {
+            let res: ResetResponse = try await api.request(
+                "/api/auth/forgot-password",
+                method: "POST",
+                body: ["email": email.trimmingCharacters(in: .whitespacesAndNewlines)]
+            )
+            return res.message ?? "If an account exists for that email, a reset link is on its way."
+        } catch {
+            accountError = error.localizedDescription
+            return nil
+        }
     }
     func upgradeGuestAccount(username: String, email: String, password: String) async -> Bool {
         guard !busy, !submitting, let guest = player, guest.guest else { return false }
@@ -704,6 +881,7 @@ enum JournalSyncStatus: Equatable {
             player = user
             purchases.retryPendingPurchaseAttribution()
             try? credentials.write("member", key: "identity-kind")
+            await syncAccountPlusStatus()
             scheduleJourneyRefresh()
             if journalPlusEntitlementProvider() { await syncJournal() }
             return true
@@ -738,7 +916,9 @@ enum JournalSyncStatus: Equatable {
         eve.reset()
         generation += 1; api.token = nil; player = nil; game = nil; stats = nil
         completedStreakRefreshState = .idle
+        accountHasPlus = false; accountPlusBox.value = false
         journeyRefreshGeneration += 1; journeyIdentityID = nil; journeySnapshot = nil; journeySyncError = nil; journeySyncing = false
+        journeyCheckedFor = nil; heroMoment = nil; progressionSeenThrough = nil
         draft = ""; dailyThought = ""; dailyThoughtAvailable = false; journal = Journal(); journalSyncCheckpoint = JournalSyncCheckpoint(); journalSyncStatus = .onDevice; journalHistoryComplete = true; journalWritable = false; hintsShown = 0; nudgeReveals = []; sessionReady = false; error = nil
     }
 }

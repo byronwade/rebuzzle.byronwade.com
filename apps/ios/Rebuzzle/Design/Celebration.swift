@@ -15,12 +15,12 @@ struct DifficultyBadge: View {
 /// A short burst of confetti for the moment a puzzle clicks. Purely decorative:
 /// never intercepts touches, hidden from VoiceOver, and skipped with Reduce Motion.
 struct CelebrationBurst: View {
-    let isActive: Bool
+    let turn: AcceptedTurn?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var startedAt: Date?
 
-    private static let duration: TimeInterval = 1.9
-    private static let pieces: [ConfettiPiece] = (0..<42).map(ConfettiPiece.init(seed:))
+    private static let duration: TimeInterval = 1.25
+    private static let pieces: [ConfettiPiece] = (0..<24).map(ConfettiPiece.init(seed:))
 
     var body: some View {
         ZStack {
@@ -41,23 +41,22 @@ struct CelebrationBurst: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .onAppear { startIfNeeded() }
-        .onChange(of: isActive) { _, _ in startIfNeeded() }
+        .onChange(of: turn) { _, accepted in
+            if accepted?.mark == .solved && !reduceMotion { startedAt = .now }
+        }
+        .onChange(of: reduceMotion) { _, reduced in
+            if reduced { startedAt = nil }
+        }
         .task(id: startedAt) {
             guard startedAt != nil else { return }
-            try? await Task.sleep(for: .seconds(Self.duration))
+            do { try await Task.sleep(for: .seconds(Self.duration)) } catch { return }
             startedAt = nil
         }
         .onDisappear { startedAt = nil }
     }
-
-    private func startIfNeeded() {
-        guard isActive, !reduceMotion, startedAt == nil else { return }
-        startedAt = .now
-    }
 }
 
-private struct ConfettiPiece {
+struct ConfettiPiece {
     let angle: Double
     let speed: Double
     let spin: Double
@@ -82,15 +81,13 @@ private struct ConfettiPiece {
         delay = 0.12 * unit(7)
     }
 
-    private var color: Color {
-        [Theme.reward, Theme.accent, Theme.success, Theme.error][colorIndex]
-    }
-
-    func draw(in context: inout GraphicsContext, size: CGSize, elapsed: Double, duration: Double) {
+    /// Pieces burst out of `origin`, or from near the top when there is none.
+    func draw(in context: inout GraphicsContext, size: CGSize, elapsed: Double, duration: Double, origin: CGPoint? = nil,
+              colors: [Color] = [Theme.reward, Theme.accent, Theme.success, Theme.error]) {
         let t = elapsed - delay
         guard t > 0 else { return }
         let gravity = 720.0
-        let origin = CGPoint(x: size.width / 2, y: 90)
+        let origin = origin ?? CGPoint(x: size.width / 2, y: 90)
         let x = origin.x + cos(angle) * speed * t
         let y = origin.y + sin(angle) * speed * t + 0.5 * gravity * t * t
         let fade = max(0, min(1, (duration - elapsed) / (duration * 0.35)))
@@ -99,18 +96,6 @@ private struct ConfettiPiece {
         piece.translateBy(x: x, y: y)
         piece.rotate(by: .radians(spin * t))
         let rect = CGRect(x: -width / 2, y: -height / 2, width: width, height: height)
-        piece.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(color))
-    }
-}
-
-/// Horizontal shake for a wrong guess; each increment of `shakes` plays one shake.
-struct WrongGuessShake: GeometryEffect {
-    var shakes: CGFloat
-    var animatableData: CGFloat {
-        get { shakes }
-        set { shakes = newValue }
-    }
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        ProjectionTransform(CGAffineTransform(translationX: 7 * sin(shakes * .pi * 4), y: 0))
+        piece.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(colors[colorIndex % colors.count]))
     }
 }

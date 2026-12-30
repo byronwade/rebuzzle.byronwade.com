@@ -145,3 +145,41 @@ import Testing
     #expect(restored.entries.first?.visual?.layout == "row")
     #expect(restored.entries.first?.visual?.layers?.last?.symbol == "+")
 }
+
+@Test func acceptedTurnIsEmittedOnlyOnceAndUsesServerGrades() throws {
+    var session = GameSession(puzzleId: "a", puzzleDate: "2026-10-27")
+    let raw = #"{"success":true,"correct":false,"attemptsLeft":2,"maxAttempts":3,"gameOver":false,"attemptNumber":1,"similarity":74,"reaction":{"tier":"close","line":"Almost."}}"#
+    let result = try JSONDecoder().decode(GuessResponse.self, from: Data(raw.utf8))
+    #expect(session.scoredMarks == [.current, .open, .open])
+    let accepted = session.apply(result, guess: "home")
+    #expect(accepted?.attemptNumber == 1)
+    let replay = session.apply(result, guess: "home")
+    #expect(replay == nil)
+    #expect(session.scoredMarks == [.close, .current, .open])
+    let restored = try JSONDecoder().decode(GameSession.self, from: JSONEncoder().encode(session))
+    #expect(restored.scoredMarks == session.scoredMarks)
+    #expect(restored.attempts.count == 1)
+}
+
+@Test func freeContinuationCannotRewriteTheThreeMarks() {
+    var session = GameSession(puzzleId: "a", puzzleDate: "2026-10-27")
+    session.attempts = [
+        Guess(guess: "one", correct: false, attemptNumber: 1),
+        Guess(guess: "two", correct: false, attemptNumber: 2),
+        Guess(guess: "three", correct: false, attemptNumber: 3),
+        Guess(guess: "four", correct: true, attemptNumber: 4)
+    ]
+    session.scoreLocked = true
+    session.gameOver = true
+    #expect(session.scoredMarks == [.miss, .miss, .miss])
+    session.attempts = [Guess(guess: "one", correct: true, attemptNumber: 1)]
+    #expect(session.scoredMarks == [.solved, .open, .open])
+}
+
+@Test func repeatChecksIgnoreCaseAndSpacingButPreserveWordBoundariesAndSigns() {
+    var session = GameSession(puzzleId: "test", puzzleDate: "2026-11-15")
+    session.attempts = [Guess(guess: "Sun  Shine", correct: false, attemptNumber: 1)]
+    #expect(session.hasTried(" sun SHINE "))
+    #expect(!session.hasTried("sunshine"))
+    #expect(!session.hasTried("sun + shine"))
+}

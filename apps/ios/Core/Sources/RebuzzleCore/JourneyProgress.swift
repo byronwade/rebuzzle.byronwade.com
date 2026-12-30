@@ -30,29 +30,12 @@ public struct JourneyProgress: Sendable {
 
     public let totalXP: Int
     public let level: Int
-    public let levelXP: Int
     public let weeklyDays: Int
     public let badges: [Badge]
-
-    public var title: String {
-        switch level {
-        case 1: "Curious mind"
-        case 2...3: "Clue catcher"
-        case 4...6: "Pattern finder"
-        case 7...10: "Connection maker"
-        default: "Aha expert"
-        }
-    }
-
-    /// Used to preview the current game's reward; account totals still come from the server.
-    public static func points(won: Bool, attempts: Int, hintsUsed: Int) -> Int {
-        25 + (won ? 75 : 0) + (won && attempts == 1 ? 25 : 0) + (won && hintsUsed == 0 ? 25 : 0)
-    }
 
     public init(summary: JourneyProgressSummary) {
         totalXP = summary.totalXP
         level = summary.level
-        levelXP = summary.xpIntoLevel
         weeklyDays = min(summary.completedThisWeek, 3)
         let earnedBadges = Set(summary.badges)
         badges = [

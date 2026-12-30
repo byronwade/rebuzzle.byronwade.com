@@ -8,15 +8,15 @@ struct JournalView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Keep the moments when it clicked.")
                     .font(Theme.font(24, weight: .medium, relativeTo: .title2)).tracking(-0.5)
-                if model.purchases.hasPlus && !model.journal.entries.isEmpty {
+                if model.effectiveHasPlus && !model.journal.entries.isEmpty {
                     Text("\(model.journal.entries.count) connections in your journal")
                         .font(Theme.font(14)).foregroundStyle(Theme.secondary)
                 }
             }
-            if model.purchases.hasPlus {
+            if model.effectiveHasPlus {
                 journalSyncNotice
             }
-            if !model.purchases.hasPlus {
+            if !model.effectiveHasPlus {
                 VStack(alignment: .leading, spacing: 16) {
                     Image(systemName: "book.closed").font(.system(size: 32, weight: .light)).foregroundStyle(Theme.secondary)
                     VStack(alignment: .leading, spacing: 8) {
@@ -179,13 +179,14 @@ struct JournalDetail: View {
     let entry: JournalEntry
     let accountID: String?
     @State private var note = ""
+    @FocusState private var noteFocused: Bool
     @State private var revealedHintCount = 0
     @State private var answerRevealed = false
     private var studyHints: [String] {
         entry.hints.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
     var body: some View {
-        Page {
+        Page(holdsField: true) {
             Eyebrow(text: entry.puzzleDate)
             PuzzleBoard(clue: entry.clue, visual: entry.visual).padding(20).background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 8) {
@@ -241,9 +242,11 @@ struct JournalDetail: View {
                         "A thought to keep…",
                         text: Binding(get: { note }, set: { note = JournalNoteLimits.truncated($0) }),
                         axis: .vertical
-                    ).lineLimit(4...12).modifier(FieldStyle())
-                        .disabled(!model.purchases.hasPlus)
-                    Text(model.player?.guest == false && model.purchases.hasPlus
+                    ).lineLimit(4...12).focused($noteFocused)
+                        .modifier(NoteStyle(focused: noteFocused) { noteFocused = true })
+                        .disabled(!model.effectiveHasPlus)
+                        .accessibilityIdentifier("journalNote")
+                    Text(model.player?.guest == false && model.effectiveHasPlus
                          ? "Saved on this device and synced to your Rebuzzle account when you’re online."
                          : "Saved on this device and ready to sync when you sign in with Plus.")
                         .font(Theme.font(12)).foregroundStyle(Theme.secondary)
@@ -255,7 +258,8 @@ struct JournalDetail: View {
                 }.buttonStyle(CommitStyle()).accessibilityIdentifier("revealJournalAnswer")
             }
             if let error = model.storageError { Notice(message: error) }
-        }.navigationTitle("Study puzzle").navigationBarTitleDisplayMode(.inline)
+        }.doneKey(showing: noteFocused, identifier: "dismissJournalNoteKeyboard") { noteFocused = false }
+            .navigationTitle("Study puzzle").navigationBarTitleDisplayMode(.inline)
             .onAppear { note = storedNote ?? entry.note }
             // Every keystroke is written straight to the journal, so a stored note that
             // differs from the editor can only come from sync. Adopt it rather than
@@ -265,7 +269,7 @@ struct JournalDetail: View {
                 note = stored
             }
             .onChange(of: note) { _, value in
-                guard answerRevealed, model.player?.id == accountID, model.purchases.hasPlus,
+                guard answerRevealed, model.player?.id == accountID, model.effectiveHasPlus,
                       let index = model.journal.entries.firstIndex(where: { $0.id == entry.id }) else { return }
                 let truncated = JournalNoteLimits.truncated(value)
                 guard model.journal.entries[index].note != truncated else { return }

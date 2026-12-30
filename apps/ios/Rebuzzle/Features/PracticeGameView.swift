@@ -18,7 +18,9 @@ import RebuzzleCore
     /// Set when the server no longer recognizes this round's token, e.g. after an accepted guess
     /// whose response was lost. Practice is unscored, so a fresh round is always safe.
     @State private var roundOutOfSync = false
-    @FocusState private var answerFocused: Bool
+    @State private var answerFocus = AnswerFocus<Int>()
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     init(puzzle: Puzzle, api: APIClient, storage: LocalStore, accountID: String, isFreeSample: Bool = false) {
         self.puzzle = puzzle
@@ -33,7 +35,35 @@ import RebuzzleCore
     }
 
     var body: some View {
-        Page {
+        ScrollViewReader { scroll in
+            page
+                .onChange(of: session.guesses.count) { old, new in
+                    if new > old { show("practiceGuesses", anchor: .bottom, in: scroll) }
+                }
+                .onChange(of: session.revealedHintCount) { old, new in
+                    // A multiline hint can grow below the old button. Move only
+                    // as far as needed to read it above the answer controls.
+                    if new > old { show("practiceHint.\(new)", anchor: nil, in: scroll) }
+                }
+                .onChange(of: error) { _, error in
+                    if error != nil { show("practiceNotice", anchor: .bottom, in: scroll) }
+                }
+                .onChange(of: session.state) { _, state in
+                    if state != .playing { show("practiceSolution", anchor: .top, in: scroll) }
+                }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { answerBar }
+        .navigationTitle("Practice")
+        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            guard !accountID.isEmpty else { error = "Sign in or reconnect to start archive practice."; return }
+            try? storage.remove(key: practiceEveKey)
+            practiceEve.activate(accountID: accountID, puzzleID: puzzle.id, scope: .practice)
+        }
+    }
+
+    private var page: some View {
+        Page(inView: answerFocus.keptInView) {
             VStack(alignment: .leading, spacing: 8) {
                 Eyebrow(text: isFreeSample ? "FREE ARCHIVE SAMPLE" : (puzzle.date ?? "PAST DAILY"))
                 Text(session.state == .solved ? "Aha, again." : "A fresh look.")
@@ -71,41 +101,31 @@ import RebuzzleCore
                             .font(Theme.font(13, weight: .medium)).monospacedDigit().foregroundStyle(Theme.secondary)
                             .accessibilityIdentifier("practiceAttemptsRemaining")
                     }
-                    ForEach(session.guesses) { practiceGuessCard($0) }
-                    VStack(alignment: .leading, spacing: 12) {
-                        TextField("Your answer", text: $answerDraft, prompt: Text("Your answer…").foregroundStyle(Theme.secondary), axis: .horizontal)
-                            .lineLimit(1...3).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            .submitLabel(.go).focused($answerFocused).modifier(FieldStyle())
-                            // The padded box reads as the field, so a tap anywhere in it should focus.
-                            .contentShape(RoundedRectangle(cornerRadius: 10))
-                            .simultaneousGesture(TapGesture().onEnded { answerFocused = true })
-                            .accessibilityLabel("Your answer")
-                            .accessibilityIdentifier("practiceAnswerField")
-                            .onSubmit { dismissAnswerKeyboard(); Task { await submit() } }
-                        if let error { Notice(message: error) }
-                        if roundOutOfSync {
-                            Button {
-                                restartRound()
-                            } label: {
-                                Label("Start this round again", systemImage: "arrow.counterclockwise")
-                            }
-                            .buttonStyle(CommitStyle()).disabled(busy)
-                            .accessibilityIdentifier("restartOutOfSyncPracticeRound")
-                        } else {
-                            Button { Task { await submit() } } label: {
-                                HStack {
-                                    Text("Check answer")
-                                    if busy { ProgressView().tint(Theme.canvas) } else { Image(systemName: "arrow.right") }
-                                }
-                            }
-                            .buttonStyle(CommitStyle()).disabled(busy)
-                            .accessibilityIdentifier("checkPracticeAnswer")
+                    ForEach(session.guesses) { guess in
+                        practiceGuessCard(guess).id(guess.attemptNumber).onScrollVisibilityChange(threshold: 0.5) { visible in
+                            if guess.attemptNumber == session.guesses.last?.attemptNumber { answerFocus.newestInView = visible ? guess.attemptNumber : nil }
                         }
                     }
-                    .padding(14).background(Theme.field.opacity(0.55), in: RoundedRectangle(cornerRadius: 14))
+                    // The answer bar shows every other message.
+                    if let error, roundOutOfSync || typeSize.isAccessibilitySize {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Notice(message: error)
+                            if roundOutOfSync {
+                                Button {
+                                    restartRound()
+                                } label: {
+                                    Label("Start this round again", systemImage: "arrow.counterclockwise")
+                                }
+                                .buttonStyle(CommitStyle()).disabled(busy)
+                                .accessibilityIdentifier("restartOutOfSyncPracticeRound")
+                            }
+                        }
+                        .id("practiceNotice")
+                    }
                 }
+                .id("practiceGuesses")
             } else {
-                solutionCard
+                solutionCard.id("practiceSolution")
                 if !session.guesses.isEmpty {
                     VStack(alignment: .leading, spacing: 14) {
                         Text("Your guesses").font(Theme.font(17, weight: .medium))
@@ -155,22 +175,24 @@ import RebuzzleCore
             }
             if let error, session.state != .playing { Notice(message: error) }
         }
-        .navigationTitle("Practice")
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItemGroup(placement: .keyboard) {
-                Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down") { dismissAnswerKeyboard(forceResign: true) }
-                    .accessibilityIdentifier("dismissPracticeKeyboard")
-                Spacer()
-                Button("Check answer", systemImage: "arrow.right") { Task { await submit() } }
+    }
+
+    @ViewBuilder private var answerBar: some View {
+        if session.state == .playing, !roundOutOfSync {
+            AnswerBar(text: $answerDraft, focused: $answerFocus.focused, message: error,
+                      fieldIdentifier: "practiceAnswerField", hideIdentifier: "dismissPracticeKeyboard",
+                      submit: { Task { await submit() } }) {
+                AnswerKey(busy: busy) { Task { await submit() } }
                     .disabled(busy)
-                    .accessibilityIdentifier("checkPracticeAnswerFromKeyboard")
+                    .accessibilityIdentifier("checkPracticeAnswer")
             }
         }
-        .task {
-            guard !accountID.isEmpty else { error = "Sign in or reconnect to start archive practice."; return }
-            try? storage.remove(key: practiceEveKey)
-            practiceEve.activate(accountID: accountID, puzzleID: puzzle.id, scope: .practice)
+    }
+
+    private func show(_ id: String, anchor: UnitPoint?, in scroll: ScrollViewProxy) {
+        Task { @MainActor in
+            await Task.yield()
+            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { scroll.scrollTo(id, anchor: anchor) }
         }
     }
 
@@ -267,6 +289,7 @@ import RebuzzleCore
                             .accessibilityIdentifier("practiceHint.\(index + 1)")
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }.padding(14).background(Theme.panel, in: RoundedRectangle(cornerRadius: 12))
+                        .id("practiceHint.\(index + 1)")
                 }
                 if session.canRevealHint {
                     Button {
@@ -296,13 +319,6 @@ import RebuzzleCore
         Task { _ = await api.report(.plusOfferViewed(.freeSample)) }
     }
 
-    private func dismissAnswerKeyboard(forceResign: Bool = false) {
-        let shouldResign = answerFocused || forceResign
-        answerFocused = false
-        guard shouldResign else { return }
-        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
-    }
-
     private func submit() async {
         guard !busy, !roundOutOfSync else { return }
         var updated = session
@@ -310,17 +326,20 @@ import RebuzzleCore
             error = answerDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                 ? "Write your answer first, then check it."
                 : "Keep your answer to 200 characters or fewer."
+            // There is nothing to send yet, so the keyboard stays, or opens.
+            answerFocus.focused = true
             return
         }
         session = updated
-        dismissAnswerKeyboard()
+        answerFocus.focused = false
         busy = true
         error = nil
         defer { busy = false }
+        let guess = answerDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         do {
             let result = try await api.submitPracticeGuess(
                 puzzleID: puzzle.id,
-                guess: answerDraft.trimmingCharacters(in: .whitespacesAndNewlines),
+                guess: guess,
                 attemptNumber: attemptNumber,
                 roundToken: updated.roundToken
             )
@@ -332,7 +351,8 @@ import RebuzzleCore
                 return
             }
             session = updated
-            answerDraft = ""
+            // Words typed while this guess was checked are the start of the next one.
+            if answerDraft.trimmingCharacters(in: .whitespacesAndNewlines) == guess { answerDraft = "" }
             practiceEve.request(guess: Guess(
                 guess: updated.guesses.last?.text ?? "",
                 correct: result.correct,
@@ -359,7 +379,7 @@ import RebuzzleCore
         guard !busy, session.state == .outOfGuesses, let roundToken = session.roundToken else { return }
         busy = true
         error = nil
-        dismissAnswerKeyboard()
+        answerFocus.focused = false
         defer { busy = false }
         do {
             let solution = try await api.revealPracticeSolution(puzzleID: puzzle.id, roundToken: roundToken)

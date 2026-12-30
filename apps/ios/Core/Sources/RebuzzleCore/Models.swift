@@ -41,6 +41,19 @@ public struct PuzzleVisual: Codable, Sendable, Hashable {
     public let unicodeFallback: String?
     public let layers: [VisualLayer]?
     public let canonicalBoard: CanonicalBoard?
+    public init(
+        mode: String? = "composed",
+        layout: String? = "row",
+        unicodeFallback: String? = nil,
+        layers: [VisualLayer]? = nil,
+        canonicalBoard: CanonicalBoard? = nil
+    ) {
+        self.mode = mode
+        self.layout = layout
+        self.unicodeFallback = unicodeFallback
+        self.layers = layers
+        self.canonicalBoard = canonicalBoard
+    }
     enum CodingKeys: String, CodingKey { case mode, layout, unicodeFallback, layers, canonicalBoard }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -56,6 +69,8 @@ public struct VisualLayer: Codable, Sendable, Hashable {
     public let kind: String
     public let content: String?
     public let symbol: String?
+    public let concept: String?
+    public let assetId: String?
     public let emojiFallback: String?
     public let svg: String?
     public let src: String?
@@ -63,7 +78,34 @@ public struct VisualLayer: Codable, Sendable, Hashable {
     public let emphasis: String?
     public let x: Double?
     public let y: Double?
-    public var text: String { content ?? symbol ?? emojiFallback ?? alt ?? "" }
+    public init(
+        kind: String,
+        content: String? = nil,
+        symbol: String? = nil,
+        concept: String? = nil,
+        assetId: String? = nil,
+        emojiFallback: String? = nil,
+        svg: String? = nil,
+        src: String? = nil,
+        alt: String? = nil,
+        emphasis: String? = nil,
+        x: Double? = nil,
+        y: Double? = nil
+    ) {
+        self.kind = kind
+        self.content = content
+        self.symbol = symbol
+        self.concept = concept
+        self.assetId = assetId
+        self.emojiFallback = emojiFallback
+        self.svg = svg
+        self.src = src
+        self.alt = alt
+        self.emphasis = emphasis
+        self.x = x
+        self.y = y
+    }
+    public var text: String { content ?? symbol ?? emojiFallback ?? alt ?? concept ?? "" }
 }
 public struct Player: Codable, Sendable, Identifiable {
     public let id: String
@@ -146,4 +188,30 @@ public struct PlayerStats: Decodable, Sendable {
     public let streak: Int?
     public let maxStreak: Int?
     public let points: Int?
+    public let level: Int?
+    public let noHintStreak: Int?
+    public let streakFreezes: Int?
+    public let guessDistribution: [Int]?
+
+    public init(
+        totalGames: Int? = nil,
+        wins: Int? = nil,
+        streak: Int? = nil,
+        maxStreak: Int? = nil,
+        points: Int? = nil,
+        level: Int? = nil,
+        noHintStreak: Int? = nil,
+        streakFreezes: Int? = nil,
+        guessDistribution: [Int]? = nil
+    ) {
+        self.totalGames = totalGames
+        self.wins = wins
+        self.streak = streak
+        self.maxStreak = maxStreak
+        self.points = points
+        self.level = level
+        self.noHintStreak = noHintStreak
+        self.streakFreezes = streakFreezes
+        self.guessDistribution = guessDistribution
+    }
 }

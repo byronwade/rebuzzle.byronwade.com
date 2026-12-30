@@ -15,7 +15,6 @@ private func journeySnapshot(completedThisWeek: Int = 2) throws -> JourneyProgre
 
     #expect(progress.totalXP == 325)
     #expect(progress.level == 2)
-    #expect(progress.levelXP == 25)
     #expect(progress.weeklyDays == 2)
     #expect(progress.badges.filter(\.earned).map(\.id) == ["first-finish", "first-guess-solve"])
 }
@@ -28,10 +27,4 @@ private func journeySnapshot(completedThisWeek: Int = 2) throws -> JourneyProgre
 
     #expect(JourneyProgress(summary: emptySummary).weeklyDays == 0)
     #expect(JourneyProgress(summary: completeSummary).weeklyDays == 3)
-}
-
-@Test func perPuzzleRewardPreviewMatchesTheServerRewardRules() {
-    #expect(JourneyProgress.points(won: false, attempts: 3, hintsUsed: 0) == 25)
-    #expect(JourneyProgress.points(won: true, attempts: 2, hintsUsed: 1) == 100)
-    #expect(JourneyProgress.points(won: true, attempts: 2, hintsUsed: 0) == 125)
 }

@@ -84,7 +84,7 @@ import StoreKitTest
         app.buttons["dismissAnswerKeyboard"].tap()
 
         let progress = app.descendants(matching: .any)["dailyGuessProgress"].firstMatch
-        XCTAssertEqual(progress.value as? String, "3 guesses remaining")
+        XCTAssertEqual(progress.value as? String, "3 guesses remaining. Turn 1, up next. Turn 2, unused. Turn 3, unused")
         let saveThought = app.buttons["saveDailyThought"]
         for _ in 0..<5 where !saveThought.isHittable { app.swipeUp() }
         XCTAssertTrue(saveThought.waitForExistence(timeout: 5))
@@ -98,11 +98,11 @@ import StoreKitTest
         app.buttons["closeDailyThought"].tap()
 
         XCTAssertEqual(field.value as? String, "sun")
-        XCTAssertEqual(progress.value as? String, "3 guesses remaining")
+        XCTAssertEqual(progress.value as? String, "3 guesses remaining. Turn 1, up next. Turn 2, unused. Turn 3, unused")
         XCTAssertFalse(app.staticTexts["guessFeedback"].exists)
         saveThought.tap()
         XCTAssertEqual(editor.value as? String, "Maybe sunshine is hidden in the layout")
-        XCTAssertEqual(progress.value as? String, "3 guesses remaining")
+        XCTAssertEqual(progress.value as? String, "3 guesses remaining. Turn 1, up next. Turn 2, unused. Turn 3, unused")
         capture("Daily thought — saved privately while the puzzle stays in progress")
     }
 
@@ -122,7 +122,7 @@ import StoreKitTest
         XCTAssertTrue(editor.isHittable)
         capture("Daily thought editor — accessibility text size")
         app.buttons["closeDailyThought"].tap()
-        XCTAssertEqual(app.descendants(matching: .any)["dailyGuessProgress"].value as? String, "3 guesses remaining")
+        XCTAssertEqual(app.descendants(matching: .any)["dailyGuessProgress"].value as? String, "3 guesses remaining. Turn 1, up next. Turn 2, unused. Turn 3, unused")
         capture("Daily thought — accessibility text size")
     }
 
@@ -330,21 +330,20 @@ import StoreKitTest
         field.tap()
         field.typeText("sunshine")
 
-        let submit = app.buttons["checkAnswerFromKeyboard"]
+        let submit = app.buttons["checkAnswer"]
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
         submit.tap()
         XCTAssertTrue(app.staticTexts["We couldn’t confirm that response. Refresh progress before trying again."]
             .waitForExistence(timeout: 5))
 
         field.tap()
-        let unavailableSubmit = app.buttons["checkAnswerFromKeyboard"]
-        XCTAssertTrue(unavailableSubmit.waitForExistence(timeout: 5))
-        XCTAssertFalse(unavailableSubmit.isEnabled)
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["checkAnswer"].exists, "Another guess has to wait until progress is refreshed")
         let hide = app.buttons["dismissAnswerKeyboard"]
         XCTAssertTrue(hide.isHittable)
         hide.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Refresh progress"].exists)
+        XCTAssertTrue(app.buttons["Refresh progress"].isHittable)
     }
 
     private func verifyKeyboardDismissal(extraArguments: [String] = []) {
@@ -364,10 +363,10 @@ import StoreKitTest
         field.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
         field.typeText("shine")
-        let submitFromKeyboard = app.buttons["checkAnswerFromKeyboard"]
-        XCTAssertTrue(submitFromKeyboard.waitForExistence(timeout: 5))
-        XCTAssertTrue(submitFromKeyboard.isHittable)
-        submitFromKeyboard.tap()
+        let check = app.buttons["checkAnswer"]
+        XCTAssertTrue(check.waitForExistence(timeout: 5))
+        XCTAssertTrue(check.isHittable, "Check stays within reach while the keyboard is open")
+        check.tap()
         XCTAssertTrue(app.staticTexts["2 guesses remaining"].waitForExistence(timeout: 5))
     }
 
@@ -377,14 +376,15 @@ import StoreKitTest
         let guessProgress = app.descendants(matching: .any)["dailyGuessProgress"]
         XCTAssertTrue(guessProgress.waitForExistence(timeout: 5))
         XCTAssertEqual(guessProgress.label, "Guess progress")
-        XCTAssertEqual(guessProgress.value as? String, "3 guesses remaining")
+        XCTAssertEqual(guessProgress.value as? String, "3 guesses remaining. Turn 1, up next. Turn 2, unused. Turn 3, unused")
         capture("Today — ready")
         submit("sunshine")
         XCTAssertTrue(app.staticTexts["2 guesses remaining"].waitForExistence(timeout: 5))
-        XCTAssertEqual(guessProgress.value as? String, "2 guesses remaining")
+        XCTAssertEqual(guessProgress.value as? String, "2 guesses remaining. Turn 1, miss. Turn 2, up next. Turn 3, unused")
         XCTAssertFalse(app.staticTexts["lighthouse"].firstMatch.exists)
         XCTAssertTrue(app.staticTexts["guessFeedback"].exists)
         XCTAssertTrue(app.staticTexts["A fresh angle might help."].exists)
+        XCTAssertEqual(app.staticTexts["guessSimilarity-1"].label, "Similarity · 20%")
         let feedbackVisible = NSPredicate(format: "hittable == true")
         expectation(for: feedbackVisible, evaluatedWith: app.staticTexts["A fresh angle might help."])
         waitForExpectations(timeout: 3)
@@ -393,6 +393,8 @@ import StoreKitTest
         submit("lighthouse")
         XCTAssertTrue(app.staticTexts["You found it."].waitForExistence(timeout: 5))
         XCTAssertTrue(app.otherElements.matching(NSPredicate(format: "label == %@", "2 of 3 guesses, solved")).firstMatch.exists)
+        let receipt = app.descendants(matching: .any)["dailyResultMarks"].firstMatch
+        XCTAssertEqual(receipt.value as? String, "Turn 1, miss. Turn 2, solved. Turn 3, unused")
         XCTAssertTrue(app.staticTexts["lighthouse"].firstMatch.exists)
         XCTAssertFalse(app.buttons["checkAnswer"].exists)
         let streakCard = app.descendants(matching: .any)["dailyStreakCard"].firstMatch
@@ -402,12 +404,13 @@ import StoreKitTest
         waitForExpectations(timeout: 5)
         XCTAssertTrue(streakCard.label.contains("Best streak: 1 day"))
         XCTAssertTrue(streakCard.label.contains("2 days left to the 3-day mark"))
-        let earnedXP = app.staticTexts["earnedXP"]
-        XCTAssertTrue(earnedXP.exists)
-        XCTAssertLessThan(streakCard.frame.minY, earnedXP.frame.minY,
+        let rewards = app.buttons["viewJourney"]
+        XCTAssertTrue(rewards.exists)
+        XCTAssertLessThan(streakCard.frame.minY, rewards.frame.minY,
                           "The new streak reward should follow the solve before the XP summary")
-        let resultNavigationBar = app.navigationBars["Rebuzzle"]
-        let resultTabBar = app.tabBars.firstMatch
+        XCTAssertFalse(app.staticTexts["earnedXP"].exists, "Only the server says how much XP a puzzle earned.")
+        let resultNavigationBar = app.descendants(matching: .any)["gameHeader.Rebuzzle"].firstMatch
+        let resultTabBar = app.descendants(matching: .any)["gameNavigation"].firstMatch
         XCTAssertGreaterThanOrEqual(streakCard.frame.minY, resultNavigationBar.frame.maxY)
         XCTAssertLessThan(streakCard.frame.minY, resultTabBar.frame.minY,
                           "The streak reward should appear in the initial solve viewport")
@@ -419,6 +422,74 @@ import StoreKitTest
         XCTAssertTrue(app.staticTexts["Keep the moments when it clicked."].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Explore Rebuzzle Plus"].exists)
         capture("Journal — from result")
+    }
+
+    func testResultPracticeKeepsDailyScore() {
+        launchFixture()
+        submit("lighthouse")
+        let practice = app.buttons["resultPractice"]
+        XCTAssertTrue(practice.waitForExistence(timeout: 5))
+        reveal(practice)
+        practice.tap()
+        XCTAssertTrue(app.navigationBars["Puzzle archive"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["archiveFreeSample"].waitForExistence(timeout: 5))
+        app.navigationBars["Puzzle archive"].buttons.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts["You found it."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["dailyResultMarks"].firstMatch.exists)
+        XCTAssertFalse(app.buttons["checkAnswer"].exists)
+    }
+
+    func testPracticeSurvivesChangingTabsWithDraftAndHint() {
+        launchFixture()
+        submit("lighthouse")
+        let practice = app.buttons["resultPractice"]
+        XCTAssertTrue(practice.waitForExistence(timeout: 5))
+        reveal(practice)
+        practice.tap()
+        let sample = app.buttons["archiveFreeSample"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 5))
+        sample.tap()
+        XCTAssertTrue(app.navigationBars["Practice"].waitForExistence(timeout: 5))
+        let hint = app.buttons["revealPracticeHint"]
+        let input = app.textFields["practiceAnswerField"]
+        let dock = app.descendants(matching: .any)["gameNavigation"].firstMatch
+        XCTAssertTrue(input.waitForExistence(timeout: 5))
+        // A button can still be hittable through the spaces between the controls in the dock.
+        // Scroll the complete button above the fixed answer box before choosing it.
+        for _ in 0..<6 {
+            if hint.isHittable, hint.frame.maxY <= input.frame.minY - 8 { break }
+            app.swipeUp()
+        }
+        XCTAssertTrue(hint.isHittable)
+        XCTAssertGreaterThanOrEqual(hint.frame.minY, app.navigationBars["Practice"].frame.maxY)
+        XCTAssertLessThanOrEqual(hint.frame.maxY, dock.frame.minY)
+        XCTAssertLessThanOrEqual(hint.frame.maxY, input.frame.minY - 8)
+        hint.tap()
+        let revealed = app.staticTexts["practiceHint.1"]
+        XCTAssertTrue(revealed.waitForExistence(timeout: 5))
+        for _ in 0..<20 where revealed.frame.maxY > input.frame.minY - 8 {
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        XCTAssertLessThanOrEqual(revealed.frame.maxY, input.frame.minY - 8)
+        capture("Practice — hint above answer")
+        for _ in 0..<6 where !input.isHittable { app.swipeDown() }
+        submitPractice("sunshine")
+        let attempts = app.staticTexts["practiceAttemptsRemaining"]
+        let twoLeft = NSPredicate(format: "label CONTAINS '2 left'")
+        XCTAssertEqual(XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: twoLeft, object: attempts)], timeout: 8), .completed)
+        let field = app.textFields["practiceAnswerField"]
+        for _ in 0..<6 where !field.isHittable { app.swipeDown() }
+        field.tap()
+        field.typeText("harbor")
+        let hide = app.buttons["dismissPracticeKeyboard"]
+        if hide.waitForExistence(timeout: 3), hide.isHittable { hide.tap() }
+        selectTab("Journey")
+        selectTab("Play")
+        XCTAssertTrue(app.navigationBars["Practice"].waitForExistence(timeout: 5))
+        XCTAssertTrue(attempts.label.contains("2 left"))
+        XCTAssertTrue(app.staticTexts["practiceHint.1"].exists)
+        XCTAssertEqual(field.value as? String, "harbor")
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
     }
 
     func testScoreLockedDailyOffersContinueWithoutRevealingAnswer() {
@@ -464,6 +535,26 @@ import StoreKitTest
         app.buttons["reviewExpiredAnswer"].tap()
         XCTAssertTrue(app.staticTexts["expiredReviewAnswer"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["checkAnswer"].isHittable)
+    }
+
+    func testDismissedReviewStaysDismissedAfterSwitchingTabs() {
+        launchFixture(extraArguments: ["--ui-expired-review"])
+        let dismiss = app.buttons["dismissExpiredReview"]
+        XCTAssertTrue(dismiss.waitForExistence(timeout: 5))
+        dismiss.tap()
+        selectTab("Journey")
+        selectTab("Play")
+        XCTAssertTrue(app.buttons["checkAnswer"].waitForExistence(timeout: 5))
+        XCTAssertFalse(dismiss.exists)
+        XCTAssertFalse(app.buttons["reviewExpiredAnswer"].exists)
+    }
+
+    func testRepeatInRestoredClassicSessionIsFree() {
+        launchFixture(extraArguments: ["--ui-existing-install", "--ui-classic-session"])
+        submit("SUNRISE")
+        XCTAssertTrue(app.staticTexts["Already tried. Your turns are unchanged."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["2 guesses remaining"].exists)
+        XCTAssertEqual(app.textFields["answerField"].value as? String, "SUNRISE")
     }
 
     func testDailyResultShareOpensFromTheInitialResultViewport() {
@@ -529,7 +620,7 @@ import StoreKitTest
 
         app.buttons["uiSimulateShareLink"].tap()
 
-        XCTAssertTrue(app.navigationBars["Rebuzzle"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["gameHeader.Rebuzzle"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(app.navigationBars["Journal"].exists)
     }
 
@@ -543,7 +634,7 @@ import StoreKitTest
 
         app.buttons["uiSimulateIdentityChange"].tap()
 
-        XCTAssertTrue(app.navigationBars["Rebuzzle"].waitForExistence(timeout: 5), app.debugDescription)
+        XCTAssertTrue(app.descendants(matching: .any)["gameHeader.Rebuzzle"].firstMatch.waitForExistence(timeout: 5), app.debugDescription)
         XCTAssertFalse(app.navigationBars["Journal"].exists)
     }
 
@@ -572,7 +663,8 @@ import StoreKitTest
         XCTAssertTrue(scrollView.waitForExistence(timeout: 5))
         XCTAssertTrue(countdown.waitForExistence(timeout: 5))
         for _ in 0..<14 where !scrollView.frame.contains(countdown.frame) {
-            scrollView.swipeUp()
+            // A quick flick at the largest text can carry it straight past.
+            scrollView.swipeUp(velocity: .slow)
         }
         XCTAssertTrue(
             scrollView.frame.contains(countdown.frame),
@@ -634,6 +726,13 @@ import StoreKitTest
         XCTAssertTrue(note.isEnabled)
         note.tap()
         note.typeText("Light and house made the connection click.")
+        let noteDone = app.buttons["dismissJournalNoteKeyboard"]
+        XCTAssertTrue(noteDone.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(note.frame.maxY, noteDone.frame.minY)
+        XCTAssertLessThanOrEqual(noteDone.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        noteDone.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         entry.tap()
@@ -726,7 +825,7 @@ import StoreKitTest
     }
 
     private func revealTopWithinViewport(_ element: XCUIElement, below navigationBar: XCUIElement) {
-        let tabBar = app.tabBars.firstMatch
+        let tabBar = app.descendants(matching: .any)["gameNavigation"].firstMatch
         XCTAssertTrue(navigationBar.waitForExistence(timeout: 5))
         XCTAssertTrue(tabBar.waitForExistence(timeout: 5))
         for _ in 0..<8 {
@@ -775,7 +874,9 @@ import StoreKitTest
     func testFreeArchiveSampleOffersPlusOnlyAfterTheRoundEnds() {
         launchFixture()
         selectTab("You")
-        app.buttons["Rebuzzle Plus"].tap()
+        let plus = app.buttons["Rebuzzle Plus"]
+        reveal(plus)
+        plus.tap()
 
         let freeSampleLink = app.buttons["openFreeArchiveSample"]
         XCTAssertTrue(freeSampleLink.waitForExistence(timeout: 5))
@@ -819,7 +920,9 @@ import StoreKitTest
     func testPracticeEveFailureCanBeRetriedWithoutSubmittingAnotherGuess() {
         launchFixture(extraArguments: ["--ui-quip-fails-once"])
         selectTab("You")
-        app.buttons["Rebuzzle Plus"].tap()
+        let plus = app.buttons["Rebuzzle Plus"]
+        reveal(plus)
+        plus.tap()
 
         let freeSample = app.buttons["openFreeArchiveSample"]
         XCTAssertTrue(freeSample.waitForExistence(timeout: 5))
@@ -847,7 +950,9 @@ import StoreKitTest
     func testPracticeEveFailureRemainsRetryableAfterSolving() {
         launchFixture(extraArguments: ["--ui-quip-fails-once"])
         selectTab("You")
-        app.buttons["Rebuzzle Plus"].tap()
+        let plus = app.buttons["Rebuzzle Plus"]
+        reveal(plus)
+        plus.tap()
 
         let freeSample = app.buttons["openFreeArchiveSample"]
         XCTAssertTrue(freeSample.waitForExistence(timeout: 5))
@@ -922,9 +1027,8 @@ import StoreKitTest
         XCTAssertTrue(waitForEnabled(checkPracticeAnswer), "Wait for the first practice response before entering another guess")
         answer.tap()
         answer.typeText("lighthouse")
-        let keyboardCheckPracticeAnswer = app.buttons["checkPracticeAnswerFromKeyboard"]
-        XCTAssertTrue(keyboardCheckPracticeAnswer.waitForExistence(timeout: 5))
-        keyboardCheckPracticeAnswer.tap()
+        XCTAssertTrue(checkPracticeAnswer.isHittable, "Check stays within reach while the keyboard is open")
+        checkPracticeAnswer.tap()
         XCTAssertTrue(app.staticTexts["practiceSolutionAnswer"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["practiceSolutionAnswer"].label, "lighthouse")
         XCTAssertFalse(app.descendants(matching: .any)["dailyStreakCard"].exists)
@@ -1036,24 +1140,24 @@ import StoreKitTest
         XCTAssertTrue(app.staticTexts["You found it."].waitForExistence(timeout: 5))
         let resultStreak = app.descendants(matching: .any)["dailyStreakCard"].firstMatch
         XCTAssertTrue(resultStreak.waitForExistence(timeout: 5))
-        revealTopWithinViewport(resultStreak, below: app.navigationBars["Rebuzzle"])
+        revealTopWithinViewport(resultStreak, below: app.descendants(matching: .any)["gameHeader.Rebuzzle"].firstMatch)
         capture("Today — accessibility XXXL solved")
         let journey = app.buttons["viewJourney"]
         for _ in 0..<10 where !journey.isHittable { app.swipeUp() }
         journey.tap()
         XCTAssertTrue(app.staticTexts["journeyXP"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["journeyXP"].label.contains("125 XP"))
+        XCTAssertEqual(app.staticTexts["journeyXP"].label, "125 XP earned")
         XCTAssertTrue(app.staticTexts["journeyLevel"].exists)
+        XCTAssertLessThanOrEqual(app.staticTexts["journeyLevel"].frame.maxY, app.staticTexts["journeyXP"].frame.minY)
         let journeyStreak = app.descendants(matching: .any)["journeyDailyStreak"].firstMatch
         XCTAssertTrue(journeyStreak.waitForExistence(timeout: 5))
-        XCTAssertLessThan(journeyStreak.frame.minY, app.staticTexts["journeyXP"].frame.minY,
-                          "The streak should lead the Journey progress summary")
-        let journeyNavigationBar = app.navigationBars["Journey"]
+        XCTAssertLessThan(app.staticTexts["journeyXP"].frame.minY, journeyStreak.frame.minY,
+                          "The level should lead the Journey")
+        let journeyNavigationBar = app.descendants(matching: .any)["gameHeader.Journey"].firstMatch
         revealTopWithinViewport(journeyStreak, below: journeyNavigationBar)
         XCTAssertTrue(journeyStreak.isHittable)
         XCTAssertTrue(journeyStreak.label.contains("Current streak: 1 day"))
         XCTAssertTrue(journeyStreak.label.contains("Best streak: 1 day"))
-        XCTAssertLessThanOrEqual(app.staticTexts["journeyLevel"].frame.maxY, app.staticTexts["journeyXP"].frame.minY)
         capture("Journey — accessibility XXXL")
     }
 
@@ -1110,13 +1214,13 @@ import StoreKitTest
         launchFixture()
         selectTab("Journey")
         XCTAssertTrue(app.staticTexts["journeyXP"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["journeyXP"].label.contains("0 XP"))
+        XCTAssertEqual(app.staticTexts["journeyXP"].label, "0 XP earned")
         selectTab("Play")
         submit("lighthouse")
         XCTAssertTrue(app.staticTexts["You found it."].waitForExistence(timeout: 5))
         let journey = app.buttons["viewJourney"]
-        let tabBar = app.tabBars.firstMatch
-        XCTAssertTrue(tabBar.exists, "The app should expose its native tab bar")
+        let tabBar = app.descendants(matching: .any)["gameNavigation"].firstMatch
+        XCTAssertTrue(tabBar.exists, "The game navigation should be visible below the play surface")
         for _ in 0..<12 {
             if journey.isHittable && journey.frame.maxY <= tabBar.frame.minY { break }
             app.swipeUp()
@@ -1126,7 +1230,7 @@ import StoreKitTest
                                  "The Journey call to action should scroll clear of the floating tab bar")
         journey.tap()
         XCTAssertTrue(app.staticTexts["journeyXP"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["journeyXP"].label.contains("150 XP"))
+        XCTAssertEqual(app.staticTexts["journeyXP"].label, "150 XP earned")
         capture("Journey — first reward")
         let journal = app.buttons["openJournal"]
         // Keep the entire link clear of navigation chrome; hittable alone includes overlays.
@@ -1153,7 +1257,7 @@ import StoreKitTest
         launchFixture(extraArguments: ["--ui-journey-days-2"])
         selectTab("Journey")
         XCTAssertTrue(app.staticTexts["journeyXP"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["journeyXP"].label.contains("50 XP"))
+        XCTAssertEqual(app.staticTexts["journeyXP"].label, "50 XP earned")
         XCTAssertTrue(app.staticTexts["Finish 3 puzzle days this week to earn +50 XP."].exists)
 
         selectTab("Play")
@@ -1164,7 +1268,7 @@ import StoreKitTest
         journey.tap()
 
         XCTAssertTrue(app.staticTexts["journeyXP"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["journeyXP"].label.contains("250 XP"))
+        XCTAssertEqual(app.staticTexts["journeyXP"].label, "250 XP earned")
         XCTAssertTrue(app.staticTexts["+50 XP earned this week"].exists)
         let trail = app.descendants(matching: .any)["weeklyTrailProgress"].firstMatch
         XCTAssertTrue(trail.exists)
@@ -1174,7 +1278,7 @@ import StoreKitTest
 
     func testTabNavigation() {
         launchFixture()
-        for (tab, heading) in [("Journey", "Curious mind"), ("You", "Appearance")] {
+        for (tab, heading) in [("Journey", "Level 1"), ("You", "Appearance")] {
             selectTab(tab)
             XCTAssertTrue(app.staticTexts[heading].waitForExistence(timeout: 5))
             capture(tab)
@@ -1195,7 +1299,7 @@ import StoreKitTest
 
     private func submit(_ guess: String) {
         focusAnswerField().typeText(guess)
-        let button = app.buttons["checkAnswerFromKeyboard"]
+        let button = app.buttons["checkAnswer"]
         XCTAssertTrue(button.waitForExistence(timeout: 5))
         XCTAssertTrue(waitForEnabled(button, timeout: 15), "Wait for the daily session to be ready before submitting the guess.")
         button.tap()
@@ -1221,10 +1325,32 @@ import StoreKitTest
         return XCTWaiter.wait(for: [enabled], timeout: timeout) == .completed
     }
 
+    func testCustomGameNavigationAndRepeatedGuess() {
+        launchFixture()
+        let bar = app.descendants(matching: .any)["gameNavigation"].firstMatch
+        XCTAssertTrue(bar.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.tabBars.firstMatch.exists)
+        XCTAssertTrue(app.buttons["gameTab.Play"].isSelected)
+        XCTAssertTrue(app.buttons["togglePlaySound"].isHittable)
+        XCTAssertLessThanOrEqual(app.buttons["checkAnswer"].frame.maxY, bar.frame.minY)
+        submit("sunshine")
+        XCTAssertTrue(app.staticTexts["2 guesses remaining"].waitForExistence(timeout: 5))
+        submit("SUNSHINE")
+        XCTAssertTrue(app.staticTexts["Already tried. Your turns are unchanged."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["2 guesses remaining"].exists)
+        XCTAssertEqual(app.textFields["answerField"].value as? String, "SUNSHINE")
+        // There is something to change first, so the keyboard stayed.
+        app.buttons["dismissAnswerKeyboard"].tap()
+        selectTab("Journey")
+        XCTAssertTrue(app.buttons["gameTab.Journey"].isSelected)
+        selectTab("Play")
+        XCTAssertEqual(app.textFields["answerField"].value as? String, "SUNSHINE")
+    }
+
     private func selectTab(_ name: String) {
-        let tabBarButton = app.tabBars.buttons[name]
-        if tabBarButton.exists { tabBarButton.tap() }
-        else { app.descendants(matching: .any).matching(identifier: name).firstMatch.tap() }
+        let button = app.buttons["gameTab." + name]
+        XCTAssertTrue(button.waitForExistence(timeout: 5), "Game navigation is visible")
+        button.tap()
     }
 
     private func capture(_ name: String) {

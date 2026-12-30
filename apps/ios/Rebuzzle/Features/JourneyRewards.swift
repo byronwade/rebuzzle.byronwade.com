@@ -1,82 +1,162 @@
 import SwiftUI
 import RebuzzleCore
 
-struct JourneyLevelView: View {
-    let progress: JourneyProgress
-    @Environment(\.dynamicTypeSize) private var typeSize
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Eyebrow(text: "YOUR SOLVER’S CLUB")
-            HStack(alignment: .firstTextBaseline, spacing: 12) {
-                Text("\(progress.level)")
-                    .font(Theme.display(typeSize.isAccessibilitySize ? 48 : 72)).monospacedDigit()
-                    .foregroundStyle(Theme.accent).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Level \(progress.level)").font(Theme.font(13, weight: .semibold))
-                        .accessibilityIdentifier("journeyLevel")
-                    Text(progress.title).font(Theme.display(26)).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            ProgressView(value: Double(progress.levelXP), total: 300)
-                .tint(Theme.accent)
-                .accessibilityLabel("Level progress")
-                .accessibilityValue("\(progress.levelXP) of 300 XP")
-            ViewThatFits(in: .horizontal) {
-                HStack {
-                    xpLabel
-                    Spacer(minLength: 12)
-                    nextLevelLabel
-                }
-                VStack(alignment: .leading, spacing: 6) { xpLabel; nextLevelLabel }
-            }
-        }.padding(.vertical, 8)
-    }
-    private var xpLabel: some View {
-        Text("\(progress.totalXP) XP earned").font(Theme.font(14, weight: .semibold))
-            .accessibilityIdentifier("journeyXP")
-    }
-    private var nextLevelLabel: some View {
-        Text("\(300 - progress.levelXP) to level \(progress.level + 1)")
-            .font(Theme.font(12)).foregroundStyle(Theme.secondary)
-
-    }
-}
-
+/// What the finished puzzle earned, in the server's numbers and words.
 struct JourneyRewards: View {
     let game: GameSession
     @Environment(AppModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var appeared = false
-    private var points: Int { JourneyProgress.points(won: game.wasSuccessful == true, attempts: game.attempts.count, hintsUsed: model.hintsShown) }
-    private var stars: Int { game.wasSuccessful == true ? max(1, 4 - game.attempts.count) : 0 }
+
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 12) {
-                HStack(spacing: 6) {
-                    ForEach(0..<3) { index in
-                        Image(systemName: index < stars ? "star.fill" : "star")
-                            .font(.system(size: 22, weight: .medium))
-                            .foregroundStyle(index < stars ? Theme.reward : Theme.secondary.opacity(0.5))
-                            .scaleEffect(index < stars && !appeared && !reduceMotion ? 0.6 : 1)
-                            .rotationEffect(.degrees(index < stars && !appeared && !reduceMotion ? -14 : 0))
-                            .animation(
-                                reduceMotion ? nil : .spring(response: 0.42, dampingFraction: 0.56).delay(Double(index) * 0.12),
-                                value: appeared
-                            )
+        let progression = model.journeySnapshot?.progression
+        let today = progression?.today(for: game.puzzleDate)
+        VStack(alignment: .leading, spacing: 14) {
+            // The saved copy may be a day old, so it waits for an answer that knows this puzzle.
+            if let progression, today != nil || model.journeyCheckedFor == game.puzzleDate {
+                RewardSummary(progression: progression, today: today)
+                if let moment = HeroMoment(progression) { HeroMomentButton(moment: moment) }
+                if let line = progression.welcome?.line {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(line).font(Theme.font(14)).fixedSize(horizontal: false, vertical: true)
+                        NavigationLink(value: RebuzzleRoute.medals()) {
+                            Text("See your medals").underline().font(Theme.font(14, weight: .semibold))
+                                .frame(minHeight: 44).contentShape(Rectangle())
+                        }
+                        .foregroundStyle(Theme.accent).accessibilityIdentifier("welcomeMedals")
                     }
-                }.accessibilityLabel("\(stars) of 3 stars")
-                Spacer()
-                Text("+\(points) XP").font(Theme.font(20, weight: .semibold)).monospacedDigit()
-                    .foregroundStyle(Theme.reward).accessibilityIdentifier("earnedXP")
+                    .marksSeen(progression, on: .play)
+                }
+            } else if model.journeyCheckedFor == game.puzzleDate {
+                Text("Today’s puzzle is in your Journey.").font(Theme.font(16, weight: .semibold))
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if model.journeySyncError != nil, !model.journeySyncing {
+                // Takes the room the reward will need, so trying again moves nothing.
+                ZStack(alignment: .leading) {
+                    RewardSummary(progression: nil, today: nil).hidden()
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Your XP is saved, but it didn’t load.").font(Theme.font(16, weight: .semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Button("Try again") { Task { await model.refreshJourneyProgress() } }
+                            .buttonStyle(CommitStyle())
+                            .accessibilityIdentifier("retryRewards")
+                    }
+                }
+            } else {
+                // Redacted text wraps differently, so the words themselves set the height.
+                RewardSummary(progression: nil, today: nil).hidden()
+                    .overlay(alignment: .top) { RewardSummary(progression: nil, today: nil).redacted(reason: .placeholder) }
+                    .clipped()
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("Loading your XP")
+                    .accessibilityIdentifier("rewardsLoading")
             }
-            Text(game.wasSuccessful == true ? (stars == 3 ? "First guess. Nailed it." : "That’s your daily aha.") : "A new connection, even on the tricky days.")
-                .font(Theme.font(14)).foregroundStyle(Theme.secondary)
             Button { model.selectedTab = .journey } label: {
-                HStack { Text("See your Journey"); Spacer(); Image(systemName: "arrow.right") }
+                HStack { Text("See your Journey").multilineTextAlignment(.leading); Spacer(); Image(systemName: "arrow.right") }
                     .font(Theme.font(14, weight: .medium)).frame(minHeight: 44).contentShape(Rectangle())
             }.foregroundStyle(Theme.ink).accessibilityIdentifier("viewJourney")
-        }.padding(20).background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
-            .onAppear { withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) { appeared = true } }
+        }.gameCard()
+    }
+}
+
+/// Level, XP, new medals and the next one. Without a `progression` it holds their usual shape, ready to be redacted.
+private struct RewardSummary: View {
+    let progression: ProgressionSnapshot?
+    let today: ProgressionSnapshot.Today?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var xp: Int? { progression == nil ? 125 : today?.xp }
+    private var lines: [(label: String, xp: Int)] {
+        progression == nil ? [("Solved", 100), ("First guess", 25)] : today?.lines.map { ($0.label, $0.xp) } ?? []
+    }
+    private var medals: [Medal] { progression?.fresh.medals ?? [] }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 10) {
+                level
+                ProgressTrack(value: progression.map { fraction($0.xp.intoLevel, of: $0.xp.forLevel) } ?? 0)
+                if !lines.isEmpty { xpLines }
+            }
+            .marksSeen(progression, if: progression?.fresh.levels != nil, on: .play)
+            if !medals.isEmpty {
+                ForEach(medals.prefix(3)) { medal in
+                    MedalRow(art: MedalArt(tier: medal.tier, target: medal.target, size: 48), name: medal.name, detail: medal.detail)
+                        .marksSeen(progression, on: .play)
+                }
+                if medals.count > 3 {
+                    Text("+\(medals.count - 3) more").font(Theme.font(14, relativeTo: .subheadline)).foregroundStyle(Theme.secondary)
+                }
+            }
+            if progression == nil {
+                MedalRow(art: Circle().fill(Theme.field).frame(width: 48, height: 48), name: "Next: Month Master", detail: "3 to go. Reach a 30-day streak.")
+            } else if let next = progression?.next.first {
+                MedalRow(art: MedalArt(tier: next.tier, target: next.target, stage: .next(fraction(next.value, of: next.target)), size: 48),
+                         name: "Next: \(next.name)", detail: "\(next.line). \(next.detail)")
+            }
+        }
+    }
+
+    private var level: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8)) : AnyLayout(HStackLayout(spacing: 12))
+        return layout {
+            if let progression {
+                RankEmblem(emblem: progression.rank.emblem, size: 46)
+            } else {
+                Circle().fill(Theme.field).frame(width: 46, height: 46)
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text("Level \(grouped(progression?.xp.level ?? 18))").font(Theme.font(17, weight: .semibold))
+                    .accessibilityIdentifier("rewardLevel")
+                Text(progression?.levelLine ?? "50 of 300 XP")
+                    .font(Theme.font(14, relativeTo: .subheadline)).foregroundStyle(Theme.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let xp {
+                Text("+\(grouped(xp)) XP").font(Theme.font(20, weight: .bold)).monospacedDigit()
+                    .foregroundStyle(Theme.accent).fixedSize()
+                    .accessibilityIdentifier("earnedXP")
+            }
+        }
+    }
+
+    /// One text, so it wraps between the lines and never inside one. The largest sizes get a line each.
+    private var xpLines: some View {
+        let stacked = typeSize.isAccessibilitySize
+        let text = lines.enumerated().reduce(Text("")) { text, item in
+            let label = stacked ? item.element.label : item.element.label.replacingOccurrences(of: " ", with: "\u{A0}")
+            let gap = item.offset == 0 ? "" : stacked ? "\n" : "    "
+            return Text("\(text)\(gap)\(label)\u{A0}\(Text(grouped(item.element.xp)).fontWeight(.bold).foregroundStyle(Theme.ink))")
+        }
+        return text.font(Theme.font(14, relativeTo: .subheadline)).foregroundStyle(Theme.secondary).lineSpacing(4)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityLabel(lines.map { "\($0.label), \(grouped($0.xp)) XP" }.joined(separator: ". "))
+            .accessibilityIdentifier("earnedLines")
+    }
+}
+
+extension View {
+    /// With no full screen to open, news counts as seen once it is on the player's screen.
+    func marksSeen(_ progression: ProgressionSnapshot?, if isNews: Bool = true, on tab: AppTab) -> some View {
+        modifier(MarksSeen(evaluatedAt: isNews && progression?.fresh.hero == nil ? progression?.evaluatedAt : nil, tab: tab))
+    }
+}
+
+private struct MarksSeen: ViewModifier {
+    /// Nil when there is nothing here to see.
+    let evaluatedAt: String?
+    let tab: AppTab
+    @Environment(AppModel.self) private var model
+    @Environment(\.scenePhase) private var phase
+    @State private var visible = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollVisibilityChange(threshold: 0.6) { visible = $0 }
+            // A tab the player has left stays alive, and may still think it is on screen.
+            .onChange(of: visible && phase == .active && model.selectedTab == tab ? evaluatedAt : nil, initial: true) { _, seen in
+                if seen != nil { model.markProgressionSeen() }
+            }
     }
 }
 

@@ -163,10 +163,18 @@ extension DirectPurchaseTests {
         XCTFail("StoreKit Test never published the Plus purchase as a current entitlement.")
     }
 
+    /// Restore tests start with an existing, visible entitlement. Creating a test
+    /// transaction and publishing it to currentEntitlements are separate events.
+    @MainActor private func seedVerifiedOwnership(in session: SKTestSession) async throws {
+        let transaction = try await session.buyProduct(identifier: PurchaseStore.plusID)
+        await transaction.finish()
+        try await waitForVerifiedPlusEntitlement()
+    }
+
     @MainActor func testExplicitRestoreRecoversVerifiedOwnership() async throws {
         let session = try restoreSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
-        _ = try await session.buyProduct(identifier: PurchaseStore.plusID)
+        try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
         var events = [[String: String]]()
         store.onGrowthEvent = { events.append($0.payload) }
@@ -195,7 +203,7 @@ extension DirectPurchaseTests {
     @MainActor func testProductReloadPreservesExplicitRestoreOutcome() async throws {
         let session = try restoreSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
-        _ = try await session.buyProduct(identifier: PurchaseStore.plusID)
+        try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
         await store.restore()
         XCTAssertEqual(store.message, "Plus restored.")
@@ -210,7 +218,7 @@ extension DirectPurchaseTests {
     @MainActor func testStoreFailureAfterRestoreRemainsVisible() async throws {
         let session = try restoreSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
-        _ = try await session.buyProduct(identifier: PurchaseStore.plusID)
+        try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
         await store.restore()
         try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
@@ -222,7 +230,7 @@ extension DirectPurchaseTests {
     @MainActor func testExplicitRestoreClearsEarlierStoreLoadFailure() async throws {
         let session = try restoreSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
-        _ = try await session.buyProduct(identifier: PurchaseStore.plusID)
+        try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
         try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
         await store.load()
@@ -238,6 +246,7 @@ extension DirectPurchaseTests {
         let session = try restoreSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let transaction = try await session.buyProduct(identifier: PurchaseStore.plusID)
+        try await waitForVerifiedPlusEntitlement()
         let store = isolatedPurchaseStore()
         await store.restore()
         XCTAssertEqual(store.message, "Plus restored.")
@@ -296,7 +305,7 @@ extension DirectPurchaseTests {
     @MainActor func testRestoreNetworkFailurePreservesVerifiedAccess() async throws {
         let session = try restoreSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
-        _ = try await session.buyProduct(identifier: PurchaseStore.plusID)
+        try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
         await store.refreshEntitlements()
         XCTAssertTrue(store.hasPlus)

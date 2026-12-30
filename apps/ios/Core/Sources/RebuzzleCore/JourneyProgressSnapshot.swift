@@ -105,6 +105,19 @@ public struct JourneyProgressEntry: Codable, Equatable, Sendable {
             throw invalidPayload(decoder, "Invalid Journey progress entry")
         }
     }
+
+    /// Writes nulls out: Swift would leave them out, and `init(from:)` needs those keys to read a saved copy.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(puzzleDate, forKey: .puzzleDate)
+        try container.encode(puzzleId, forKey: .puzzleId)
+        try container.encode(outcome, forKey: .outcome)
+        try container.encode(attempts, forKey: .attempts)
+        try container.encode(hintCount, forKey: .hintCount)
+        try container.encode(completedAt, forKey: .completedAt)
+        try container.encode(timeZone, forKey: .timeZone)
+        try container.encodeIfPresent(playMode, forKey: .playMode)
+    }
 }
 
 public struct JourneyProgressSummary: Codable, Equatable, Sendable {
@@ -164,6 +177,8 @@ public struct JourneyProgressSnapshot: Codable, Equatable, Sendable {
     public let summary: JourneyProgressSummary?
     public let recentEntries: [JourneyProgressEntry]
     public let backfill: JourneyProgressBackfill
+    /// Levels, ranks and medals. Nil from an older server, in an older cache, or when this build can't read it.
+    public private(set) var progression: ProgressionSnapshot?
 
     private enum CodingKeys: String, CodingKey {
         case asOfPuzzleDate
@@ -173,6 +188,7 @@ public struct JourneyProgressSnapshot: Codable, Equatable, Sendable {
         case summary
         case recentEntries
         case backfill
+        case progression
     }
 
     public init(from decoder: Decoder) throws {
@@ -190,6 +206,8 @@ public struct JourneyProgressSnapshot: Codable, Equatable, Sendable {
         summary = try container.decodeIfPresent(JourneyProgressSummary.self, forKey: .summary)
         recentEntries = try container.decode([JourneyProgressEntry].self, forKey: .recentEntries)
         backfill = try container.decode(JourneyProgressBackfill.self, forKey: .backfill)
+        // A change here must never cost the player the rest of their Journey.
+        progression = try? container.decodeIfPresent(ProgressionSnapshot.self, forKey: .progression)
 
         var weekCalendar = Calendar(identifier: .gregorian)
         weekCalendar.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -217,6 +235,26 @@ public struct JourneyProgressSnapshot: Codable, Equatable, Sendable {
                 throw invalidPayload(decoder, "An incomplete backfill cannot include progress entries")
             }
         }
+    }
+
+    /// Writes a missing summary as null, because `init(from:)` needs the key to read a saved copy.
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(asOfPuzzleDate, forKey: .asOfPuzzleDate)
+        try container.encode(currentWeekStart, forKey: .currentWeekStart)
+        try container.encode(currentWeekEnd, forKey: .currentWeekEnd)
+        try container.encodeIfPresent(weeklyTrailReward, forKey: .weeklyTrailReward)
+        try container.encode(summary, forKey: .summary)
+        try container.encode(recentEntries, forKey: .recentEntries)
+        try container.encode(backfill, forKey: .backfill)
+        try container.encodeIfPresent(progression, forKey: .progression)
+    }
+
+    /// The same progress with nothing left to announce, for the copy kept on the device.
+    public func withoutNews() -> Self {
+        var copy = self
+        copy.progression = progression?.withoutNews()
+        return copy
     }
 }
 
