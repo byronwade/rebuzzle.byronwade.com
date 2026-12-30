@@ -122,7 +122,7 @@ struct StudioView: View {
     }
 
     var body: some View {
-        Page(holdsField: true, inView: fieldFocus) {
+        Page(holdsField: true, inView: fieldFocus, focusedNote: explanationFocused ? "studioExplanation" : nil) {
             VStack(alignment: .leading, spacing: 8) {
                 Eyebrow(text: "REBUZZLE STUDIO")
                 Text("Craft a puzzle.")
@@ -333,6 +333,7 @@ struct StudioView: View {
                     .focused($explanationFocused)
                     .modifier(NoteStyle(focused: explanationFocused) { explanationFocused = true })
                     .accessibilityIdentifier("studioExplanation")
+                    .id("studioExplanation")
             }
 
             if let techniques = catalog?.techniques, !techniques.isEmpty {

@@ -720,19 +720,23 @@ import StoreKitTest
         revealAnswer.tap()
         XCTAssertEqual(app.staticTexts["journalStudyAnswer"].label, "lighthouse")
         XCTAssertTrue(app.staticTexts["journalStudyExplanation"].label.localizedCaseInsensitiveContains("Light + house"))
-        let note = app.textFields.firstMatch
+        let note = app.textFields["journalNote"]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         reveal(note)
         XCTAssertTrue(note.isEnabled)
         note.tap()
-        note.typeText("Light and house made the connection click.")
+        let expectedNote = "Light and house made the connection click."
+        note.typeText(expectedNote)
         let noteDone = app.buttons["dismissJournalNoteKeyboard"]
         XCTAssertTrue(noteDone.waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(note.value as? String, expectedNote, "Typing must keep the last keystroke.")
+        XCTAssertGreaterThanOrEqual(note.frame.minY, app.navigationBars["Study puzzle"].frame.maxY)
         XCTAssertLessThanOrEqual(note.frame.maxY, noteDone.frame.minY)
         XCTAssertLessThanOrEqual(noteDone.frame.maxY, app.keyboards.firstMatch.frame.minY)
         noteDone.tap()
         XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(note.value as? String, expectedNote, "Dismissing the keyboard must keep the full note.")
         app.navigationBars.buttons.firstMatch.tap()
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         entry.tap()
@@ -741,7 +745,7 @@ import StoreKitTest
         reveal(revealAgain)
         revealAgain.tap()
         XCTAssertTrue(note.waitForExistence(timeout: 5))
-        XCTAssertEqual(note.value as? String, "Light and house made the connection click.")
+        XCTAssertEqual(note.value as? String, expectedNote, "Reopening the puzzle must restore the full note.")
         capture("Plus — purchased journal and note")
         selectTab("Journey")
         let insights = app.staticTexts["How you find the answer"]
@@ -792,6 +796,21 @@ import StoreKitTest
         revealAnswer.tap()
         XCTAssertTrue(app.staticTexts["journalStudyAnswer"].waitForExistence(timeout: 5))
         capture("Journal study — accessibility size, no saved hints")
+
+        let note = app.textFields["journalNote"]
+        XCTAssertTrue(note.isHittable)
+        note.tap()
+        let thought = "Two pictures.\nOne word."
+        note.typeText(thought)
+        let done = app.buttons["dismissJournalNoteKeyboard"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertGreaterThanOrEqual(note.frame.minY, app.navigationBars["Study puzzle"].frame.maxY)
+        XCTAssertLessThanOrEqual(note.frame.maxY, done.frame.minY)
+        XCTAssertLessThanOrEqual(done.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        done.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(note.value as? String, thought)
     }
 
     private func purchasePlusAndOpenJournal(openFromPlusScreen: Bool = true) throws {

@@ -107,6 +107,22 @@ import XCTest
         answerField.tap()
         answerField.typeText("Sunflower")
 
+        let explanation = app.textFields["studioExplanation"]
+        reveal(explanation)
+        explanation.tap()
+        let explanationText = "Join the sun to the flower to make one word."
+        explanation.typeText(explanationText)
+        let done = app.buttons["dismissStudioExplanation"]
+        XCTAssertTrue(done.waitForExistence(timeout: 5))
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        XCTAssertLessThanOrEqual(explanation.frame.maxY, done.frame.minY)
+        XCTAssertLessThanOrEqual(done.frame.maxY, keyboard.frame.minY)
+        done.tap()
+        XCTAssertTrue(keyboard.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(explanation.value as? String, explanationText)
+
+        for _ in 0..<5 where !app.buttons["studioStep.3"].isHittable { app.swipeDown() }
         app.buttons["studioStep.3"].tap()
         let saveDraft = app.buttons["studioSaveDraft"]
         XCTAssertTrue(saveDraft.waitForExistence(timeout: 5))

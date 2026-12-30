@@ -115,6 +115,8 @@ struct Page<Content: View>: View {
     var holdsField = false
     /// The id of what has to stay above the keyboard: the field being filled in or the newest reply.
     var inView: AnyHashable?
+    /// The entire multiline editor needs to fit above its Done bar.
+    var focusedNote: AnyHashable?
     @ViewBuilder var content: Content
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     var body: some View {
@@ -131,18 +133,26 @@ struct Page<Content: View>: View {
             .onScrollGeometryChange(for: CGFloat.self) { $0.contentInsets.bottom } action: { old, new in
                 if new > old { follow(scroll) }
             }
-            .onChange(of: inView) { if holdsField { follow(scroll) } }
+            .onChange(of: focusedNote ?? inView) { if holdsField { follow(scroll) } }
+            // On a quick refocus UIKit can finish scrolling to the caret after the
+            // first inset change. Align the padded editor with the final inset.
+            .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidShowNotification)) { _ in
+                guard let focusedNote else { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
+                    scroll.scrollTo(focusedNote, anchor: .bottom)
+                }
+            }
         }
         // Behind the keyboard too: it moves, and nothing white may show while it does.
         .background { Theme.canvas.ignoresSafeArea() }
         .foregroundStyle(Theme.ink)
     }
     private func follow(_ scroll: ScrollViewProxy) {
-        guard let inView else { return }
+        guard let target = focusedNote ?? inView else { return }
         // A reply can be taller than the remaining space. Keep its last line above the
         // answer bar. For forms, move only as far as needed to reveal the current field.
         withAnimation(reduceMotion ? nil : .keyboard) {
-            scroll.scrollTo(inView, anchor: holdsField ? nil : .bottom)
+            scroll.scrollTo(target, anchor: holdsField && focusedNote == nil ? nil : .bottom)
         }
     }
 }
