@@ -38,27 +38,35 @@ public struct Puzzle: Codable, Sendable, Identifiable {
 public struct PuzzleVisual: Codable, Sendable, Hashable {
     public let mode: String?
     public let layout: String?
+    public let freeCanvasHeight: Int?
+    public let caption: String?
     public let unicodeFallback: String?
     public let layers: [VisualLayer]?
     public let canonicalBoard: CanonicalBoard?
     public init(
         mode: String? = "composed",
         layout: String? = "row",
+        freeCanvasHeight: Int? = nil,
+        caption: String? = nil,
         unicodeFallback: String? = nil,
         layers: [VisualLayer]? = nil,
         canonicalBoard: CanonicalBoard? = nil
     ) {
         self.mode = mode
         self.layout = layout
+        self.freeCanvasHeight = freeCanvasHeight
+        self.caption = caption
         self.unicodeFallback = unicodeFallback
         self.layers = layers
         self.canonicalBoard = canonicalBoard
     }
-    enum CodingKeys: String, CodingKey { case mode, layout, unicodeFallback, layers, canonicalBoard }
+    enum CodingKeys: String, CodingKey { case mode, layout, freeCanvasHeight, caption, unicodeFallback, layers, canonicalBoard }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         mode = try c.decodeIfPresent(String.self, forKey: .mode)
         layout = try c.decodeIfPresent(String.self, forKey: .layout)
+        freeCanvasHeight = try c.decodeIfPresent(Int.self, forKey: .freeCanvasHeight)
+        caption = try c.decodeIfPresent(String.self, forKey: .caption)
         unicodeFallback = try c.decodeIfPresent(String.self, forKey: .unicodeFallback)
         layers = try c.decodeIfPresent([VisualLayer].self, forKey: .layers)
         // decodeIfPresent would erase an explicit malformed null artifact.
@@ -71,6 +79,8 @@ public struct VisualLayer: Codable, Sendable, Hashable {
     public let symbol: String?
     public let concept: String?
     public let assetId: String?
+    public let role: String?
+    public let prompt: String?
     public let emojiFallback: String?
     public let svg: String?
     public let src: String?
@@ -84,6 +94,8 @@ public struct VisualLayer: Codable, Sendable, Hashable {
         symbol: String? = nil,
         concept: String? = nil,
         assetId: String? = nil,
+        role: String? = nil,
+        prompt: String? = nil,
         emojiFallback: String? = nil,
         svg: String? = nil,
         src: String? = nil,
@@ -97,6 +109,8 @@ public struct VisualLayer: Codable, Sendable, Hashable {
         self.symbol = symbol
         self.concept = concept
         self.assetId = assetId
+        self.role = role
+        self.prompt = prompt
         self.emojiFallback = emojiFallback
         self.svg = svg
         self.src = src

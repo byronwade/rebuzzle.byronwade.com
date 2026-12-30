@@ -79,7 +79,7 @@ struct AnswerKey: View {
     var title = "Check"
     var icon = "arrow.right"
     var label = "Check answer"
-    var primary = false
+    var primary = true
     let busy: Bool
     let action: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize

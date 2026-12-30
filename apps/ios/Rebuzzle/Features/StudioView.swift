@@ -1,42 +1,45 @@
 import SwiftUI
 import RebuzzleCore
 
-private struct StudioBoardPiece: Identifiable, Equatable {
+struct StudioBoardPiece: Identifiable, Equatable {
     let id = UUID()
-    var kind: String // "text" | "operator" | "pictogram"
-    var text: String
-    var pictogramID: String?
-    var svg: String?
-    var emphasis: String = "normal"
-
-    var visualLayer: VisualLayer {
-        switch kind {
-        case "pictogram":
-            VisualLayer(kind: "pictogram", emojiFallback: text, svg: svg)
-        case "operator":
-            VisualLayer(kind: "operator", symbol: text)
-        default:
-            VisualLayer(kind: "text", content: text, emphasis: emphasis == "normal" ? nil : emphasis)
-        }
+    let visualLayer: VisualLayer
+    var kind: String { visualLayer.kind }
+    var text: String {
+        if kind == "pictogram", let concept = visualLayer.concept { return concept }
+        return visualLayer.text
     }
 
-    var apiPayload: [String: Any] {
+    init(layer: VisualLayer) {
+        // Keep the authored visual intact, including 0% coordinates and pictogram fallbacks.
+        visualLayer = layer
+    }
+
+    init(kind: String, text: String, pictogramID: String? = nil, svg: String? = nil) {
         switch kind {
         case "pictogram":
-            let fallbackLetters = String(text.filter { $0.isLetter || $0.isNumber }.prefix(2)).uppercased()
-            var dict: [String: Any] = [
-                "kind": "pictogram",
-                "concept": text,
-                "emojiFallback": fallbackLetters.isEmpty ? "◆" : fallbackLetters,
-            ]
-            if let pictogramID { dict["assetId"] = pictogramID }
-            if let svg { dict["svg"] = svg }
-            return dict
+            let letters = String(text.filter { $0.isLetter || $0.isNumber }.prefix(2)).uppercased()
+            visualLayer = VisualLayer(kind: kind, concept: text, assetId: pictogramID,
+                                      emojiFallback: letters.isEmpty ? "◆" : letters, svg: svg)
         case "operator":
-            return ["kind": "operator", "symbol": text]
+            visualLayer = VisualLayer(kind: kind, symbol: text)
         default:
-            return ["kind": "text", "content": text, "emphasis": emphasis]
+            visualLayer = VisualLayer(kind: "text", content: text, emphasis: "normal")
         }
+    }
+}
+
+extension PuzzleVisual {
+    /// Studio saves the very same layers that were previewed. An invalid layer must fail the save.
+    func studioFields() throws -> [String: Any] {
+        let encoded = try JSONEncoder().encode(layers ?? [])
+        var fields: [String: Any] = [
+            "layout": layout ?? "row",
+            "layers": try JSONSerialization.jsonObject(with: encoded),
+        ]
+        if layout == "free", let freeCanvasHeight { fields["freeCanvasHeight"] = freeCanvasHeight }
+        if let caption { fields["caption"] = caption }
+        return fields
     }
 }
 
@@ -55,6 +58,8 @@ struct StudioView: View {
     // Draft fields
     @State private var draftID: String?
     @State private var layout = "row"
+    @State private var freeCanvasHeight: Int?
+    @State private var caption: String?
     @State private var pieces: [StudioBoardPiece] = [
         StudioBoardPiece(kind: "text", text: "SUN"),
         StudioBoardPiece(kind: "operator", text: "+"),
@@ -82,6 +87,8 @@ struct StudioView: View {
         PuzzleVisual(
             mode: "composed",
             layout: layout,
+            freeCanvasHeight: layout == "free" ? freeCanvasHeight : nil,
+            caption: caption,
             unicodeFallback: pieces.map(\.text).joined(separator: " "),
             layers: pieces.map(\.visualLayer)
         )
@@ -197,6 +204,8 @@ struct StudioView: View {
                 Text("Row").tag("row")
                 Text("Stack").tag("stack")
                 Text("Grid").tag("grid")
+                if layout == "overlay" { Text("Overlay").tag("overlay") }
+                if layout == "free" { Text("Free").tag("free") }
             }
             .pickerStyle(.segmented)
 
@@ -507,19 +516,10 @@ struct StudioView: View {
         hint3 = sub.hints.dropFirst(2).first ?? ""
         techniqueID = sub.techniqueId
         difficulty = sub.difficulty
-        if let layers = sub.visual?.layers, !layers.isEmpty {
-            layout = sub.visual?.layout ?? "row"
-            pieces = layers.map { layer in
-                let display = (layer.kind == "pictogram" ? layer.concept : nil) ?? layer.text
-                return StudioBoardPiece(
-                    kind: layer.kind,
-                    text: display.isEmpty ? "Clue" : display,
-                    pictogramID: layer.assetId,
-                    svg: layer.svg,
-                    emphasis: layer.emphasis ?? "normal"
-                )
-            }
-        }
+        layout = sub.visual?.layout ?? "row"
+        freeCanvasHeight = sub.visual?.freeCanvasHeight
+        caption = sub.visual?.caption
+        pieces = (sub.visual?.layers ?? []).map { StudioBoardPiece(layer: $0) }
         step = 1
     }
 
@@ -573,8 +573,6 @@ struct StudioView: View {
             "hints": hints,
             "techniqueId": chosenTechnique,
             "difficulty": difficulty,
-            "layout": layout,
-            "layers": pieces.map(\.apiPayload),
             "submit": submitForReview,
         ]
         if let draftID { payload["id"] = draftID }
@@ -583,6 +581,7 @@ struct StudioView: View {
         }
 
         do {
+            payload.merge(try previewVisual.studioFields()) { _, visual in visual }
             let result = try await model.api.saveStudioSubmission(body: payload)
             lastGrade = result.grade
             lastReview = result.review

@@ -61,7 +61,7 @@ struct TodayView: View {
                                         .frame(minWidth: 44, minHeight: 44)
                                         .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain).foregroundStyle(Theme.ink)
+                                .buttonStyle(KeyStyle(width: 44))
                                 .accessibilityLabel("Study puzzle")
                                 .accessibilityIdentifier("studyPuzzle")
                             }
@@ -73,13 +73,13 @@ struct TodayView: View {
                         Rectangle().fill(Theme.line).frame(height: 1)
                         DailyMarks(game: model.game)
                             .padding(.horizontal, 16).padding(.vertical, 12)
-                            .background(Theme.softBlue)
+                            .background(Theme.keyTint)
                     }
                     .id("dailyHeader")
                     .background(Theme.panel)
                     .clipShape(RoundedRectangle(cornerRadius: 20))
-                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.outline, lineWidth: 1.75))
-                    .background(RoundedRectangle(cornerRadius: 20).fill(Theme.outline).offset(y: 4))
+                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.keyEdge, lineWidth: 1.75))
+                    .background(RoundedRectangle(cornerRadius: 20).fill(Theme.keyEdge).offset(y: 4))
                     .padding(.bottom, 4)
                     VStack(alignment: .leading, spacing: 10) {
                         if model.game?.attempts.isEmpty == false || !model.nudgeReveals.isEmpty { conversation }
@@ -122,7 +122,7 @@ struct TodayView: View {
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).foregroundStyle(Theme.ink)
+                            .buttonStyle(KeyStyle(width: nil))
                             .disabled(!model.sessionReady)
                             .accessibilityLabel("Ask Eve for a nudge")
                             .accessibilityHint("Reveals the next hint in your conversation")

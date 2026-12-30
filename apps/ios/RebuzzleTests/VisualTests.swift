@@ -3,6 +3,67 @@ import RebuzzleCore
 @testable import Rebuzzle
 
 final class VisualTests: XCTestCase {
+    func testEditorRetainsWebCanvasWhenOnlyTheAnswerChanges() throws {
+        let json = #"""
+        {"layout":"free","freeCanvasHeight":876,"caption":"Study the gaps","layers":[
+          {"kind":"text","content":"SKY","x":0,"y":17.25,"emphasis":"large"},
+          {"kind":"pictogram","concept":"bee","role":"sound","assetId":"bee","emojiFallback":"🐝","x":38.5,"y":100},
+          {"kind":"operator","symbol":"+","x":80,"y":0},
+          {"kind":"image","src":"https://example.com/clue.png","prompt":"A small house","alt":"A house","x":51.8,"y":61}
+        ]}
+        """#
+        let original = try JSONDecoder().decode(PuzzleVisual.self, from: Data(json.utf8))
+        let pieces = try XCTUnwrap(original.layers).map { StudioBoardPiece(layer: $0) }
+        let preview = PuzzleVisual(layout: original.layout, freeCanvasHeight: original.freeCanvasHeight,
+                                   caption: original.caption, layers: pieces.map(\.visualLayer))
+        let payload = try preview.studioFields()
+        let expected = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? NSDictionary)
+        XCTAssertEqual(payload as NSDictionary, expected)
+        let row = PuzzleVisual(layout: "row", freeCanvasHeight: 876, layers: [
+            StudioBoardPiece(kind: "text", text: "SUN").visualLayer,
+        ])
+        let auto = try row.studioFields()
+        XCTAssertNil(auto["freeCanvasHeight"])
+        XCTAssertNil((auto["layers"] as? [[String: Any]])?.first?["x"])
+    }
+
+    func testBoardSwitchFailureAndLateResponsesCannotMislabelRankings() throws {
+        let json = #"""
+        {"board":"allTime","players":[{"id":"a","name":"Ace","level":4,"points":198,"streak":1}],
+         "you":{"id":"a","name":"Ace","level":4,"points":198,"streak":1,"rank":1}}
+        """#
+        let scores = try JSONDecoder().decode(LeaderboardResponse.self, from: Data(json.utf8))
+        var selection = LeaderboardSelection()
+        let first = selection.begin()
+        selection.finish(first, with: scores)
+        XCTAssertEqual(selection.result?.players.count, 1)
+        XCTAssertEqual(selection.result?.you?.rank, 1)
+        let refresh = selection.begin()
+        selection.select(.streak)
+        XCTAssertNil(selection.result)
+        let request = selection.begin()
+        selection.finish(refresh, with: scores)
+        XCTAssertTrue(selection.loading)
+        selection.finish(request, with: nil)
+        XCTAssertTrue(selection.failed)
+        XCTAssertNil(selection.result)
+        let retry = selection.begin()
+        XCTAssertFalse(selection.failed)
+        selection.finish(retry, with: scores)
+        XCTAssertTrue(selection.failed, "A points response is not a streak board")
+        selection.select(.allTime)
+        let abandoned = selection.begin()
+        selection.select(.week)
+        selection.select(.allTime)
+        let newest = selection.begin()
+        selection.finish(abandoned, with: scores)
+        XCTAssertTrue(selection.loading)
+        XCTAssertNil(selection.result)
+        selection.finish(newest, with: scores)
+        XCTAssertFalse(selection.loading)
+        XCTAssertEqual(selection.result?.you?.id, "a")
+    }
+
     func testMalformedSVGSelectsEmojiFallback() {
         XCTAssertEqual(PictogramContent.resolve(svg: "<svg><path", fallback: "☀️"), .fallback("☀️"))
     }

@@ -48,15 +48,17 @@ struct KeyStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
-        let face = RoundedRectangle(cornerRadius: 10, style: .continuous)
+        let face = RoundedRectangle(cornerRadius: 12, style: .continuous)
         configuration.label
             .font(width == nil ? Theme.font(15, weight: .semibold) : .system(size: 16, weight: .semibold))
             .foregroundStyle(Theme.ink)
             .padding(.horizontal, width == nil ? 14 : 0)
             .frame(width: width).frame(minHeight: 37)
-            .background(configuration.isPressed ? Theme.softBlue : Theme.panel, in: face)
-            .overlay(face.strokeBorder(Theme.line, lineWidth: 1))
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.97 : 1)
+            .background(configuration.isPressed ? Theme.keyTint : Theme.panel, in: face)
+            .overlay(face.strokeBorder(Theme.keyEdge, lineWidth: 1.5))
+            .background(face.fill(Theme.keyEdge).offset(y: configuration.isPressed ? 0 : 2))
+            .offset(y: configuration.isPressed && !reduceMotion ? 2 : 0)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.1), value: configuration.isPressed)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
     }
@@ -133,8 +135,8 @@ private struct GameIcon: View {
     var body: some View {
         Canvas { context, size in
             context.scaleBy(x: size.width / 28, y: size.height / 28)
-            let outline = GraphicsContext.Shading.color(selected ? Theme.accent : Theme.secondary)
-            let accent = GraphicsContext.Shading.color(selected ? Theme.accent : Theme.secondary)
+            let outline = GraphicsContext.Shading.color(selected ? .white : Theme.secondary)
+            let accent = GraphicsContext.Shading.color(selected ? .white : Theme.secondary)
             let pen = StrokeStyle(lineWidth: 2.3, lineCap: .round, lineJoin: .round)
             switch tab {
             case .play:
@@ -264,13 +266,13 @@ struct GameNavigation: View {
                             .lineLimit(1).minimumScaleFactor(0.72)
                     }
                     .padding(.horizontal, 2)
-                    .foregroundStyle(active ? Theme.ink : Theme.secondary)
+                    .foregroundStyle(active ? .white : Theme.secondary)
                     .frame(maxWidth: .infinity, minHeight: 52)
                     .background {
                         if active {
-                            RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                .fill(Theme.panel)
-                                .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Theme.line, lineWidth: 1))
+                            RoundedRectangle(cornerRadius: 13, style: .continuous)
+                                .fill(Theme.cobalt)
+                                .shadow(color: Theme.deepBlue, radius: 0, y: 3)
                                 .matchedGeometryEffect(id: "selected", in: marker)
                         }
                     }

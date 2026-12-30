@@ -96,6 +96,7 @@ struct DailyMarks: View {
         }
         .frame(width: 38, height: 36)
         .foregroundStyle(active ? .white : mark.tint)
+        .background(shape.fill(active ? Theme.deepBlue : Color.clear).offset(y: 2))
         .modifier(StampSettlement(number: number))
     }
 }

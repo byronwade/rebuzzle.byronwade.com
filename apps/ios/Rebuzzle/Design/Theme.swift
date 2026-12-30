@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Thorbis Design System (https://design.thorbis.com) — warm cream on a cool void,
-// cream canvas + paper sheet + recessed well in light; electric blue pointer; ink commits.
+// Cream canvas, paper panels and ink outlines. Blue keys mark the primary action.
 enum Theme {
     static let canvas = adaptive(light: 0xF7F4EE, dark: 0x0A0A0A)
     static let stampInk = Color(hex: 0x201B14)
@@ -9,12 +9,14 @@ enum Theme {
     static let sun = Color(hex: 0xEAB842)
     static let line = adaptive(light: 0xE3DDD3, dark: 0x2E2E2D)
     static let outline = adaptive(light: 0xD8D1C5, dark: 0x333331)
+    static let keyEdge = adaptive(light: 0x706C67, dark: 0x767573)
+    static let keyTint = adaptive(light: 0xEFF2F8, dark: 0x191D25)
     static let softBlue = adaptive(light: 0xEDE9E2, dark: 0x111111)
     static let panel = adaptive(light: 0xFDFCFA, dark: 0x171717)
     static let field = adaptive(light: 0xEDE9E2, dark: 0x080808)
     static let ink = adaptive(light: 0x201B14, dark: 0xF7F4EE)
     static let secondary = adaptive(light: 0x5E5A54, dark: 0xB7B7B7)
-    static let accent = adaptive(light: 0x3A6AE0, dark: 0x6E94F2)
+    static let accent = adaptive(light: 0x2153D4, dark: 0x6E94F2)
     static let cobalt = Color(hex: 0x3A6AE0)
     static let success = adaptive(light: 0x217343, dark: 0x3DC276)
     static let reward = adaptive(light: 0x9C5F08, dark: 0xF6BE3B)
@@ -52,12 +54,14 @@ struct CommitStyle: ButtonStyle {
             .padding(.horizontal, 12).padding(.vertical, 6)
             .frame(minWidth: wide ? nil : 62, maxWidth: wide ? .infinity : nil, minHeight: 52)
             .foregroundStyle(primary ? Color.white : Theme.canvas)
-            .background((primary ? Theme.cobalt : Theme.ink).opacity(configuration.isPressed ? 0.88 : 1), in: RoundedRectangle(cornerRadius: 10))
+            .background(primary ? (configuration.isPressed ? Theme.deepBlue : Theme.cobalt) : Theme.ink,
+                        in: RoundedRectangle(cornerRadius: 10))
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.ink.opacity(0.14), lineWidth: 1))
             .compositingGroup()
-            .shadow(color: .black.opacity(configuration.isPressed ? 0 : 0.14), radius: 2, y: configuration.isPressed ? 0 : 1)
+            .shadow(color: primary ? Theme.deepBlue : Theme.ink.opacity(0.28),
+                    radius: 0, y: enabled && !configuration.isPressed ? 3 : 0)
             .opacity(enabled ? 1 : 0.56)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .offset(y: configuration.isPressed && !reduceMotion ? 2 : 0)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }

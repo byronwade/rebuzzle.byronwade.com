@@ -1,14 +1,46 @@
 import SwiftUI
 import RebuzzleCore
 
+/// The selected board owns its rows, personal standing, failure and current request together.
+struct LeaderboardSelection {
+    private(set) var board: LeaderboardBoard = .allTime
+    private(set) var result: LeaderboardResponse?
+    private(set) var failed = false
+    private var request: UUID?
+    var loading: Bool { request != nil || (result == nil && !failed) }
+
+    mutating func select(_ target: LeaderboardBoard) {
+        guard board != target else { return }
+        self = LeaderboardSelection()
+        board = target
+    }
+
+    mutating func begin() -> UUID {
+        let id = UUID()
+        request = id
+        failed = false
+        return id
+    }
+
+    mutating func finish(_ id: UUID, with response: LeaderboardResponse?) {
+        guard request == id else { return }
+        request = nil
+        guard let response, response.success, response.board == nil || response.board == board else {
+            result = nil
+            failed = true
+            return
+        }
+        result = response
+    }
+}
+
 struct LeadersView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var board: LeaderboardBoard = .allTime
-    @State private var players: [LeaderboardPlayer]?
-    @State private var you: OwnStanding?
-    @State private var loading = false
-    @State private var failed = false
+    @State private var selection = LeaderboardSelection()
+    private var board: LeaderboardBoard { selection.board }
+    private var players: [LeaderboardPlayer]? { selection.result?.players }
+    private var you: OwnStanding? { selection.result?.you }
 
     var body: some View {
         Page(spacing: 20) {
@@ -29,11 +61,11 @@ struct LeadersView: View {
                 .frame(maxWidth: .infinity, alignment: .center)
                 .accessibilityIdentifier("leadersCaption")
 
-            if loading && players == nil {
+            if selection.loading && players == nil {
                 ProgressView("Loading leaderboard…")
                     .frame(maxWidth: .infinity, minHeight: 160)
                     .accessibilityIdentifier("leadersLoading")
-            } else if failed && players == nil {
+            } else if selection.failed {
                 VStack(alignment: .leading, spacing: 12) {
                     Notice(message: "This list didn’t load.")
                     Button("Try again") { Task { await load(for: board) } }
@@ -59,7 +91,7 @@ struct LeadersView: View {
                         }
                         .background(Theme.panel, in: RoundedRectangle(cornerRadius: 18))
                         .overlay(RoundedRectangle(cornerRadius: 18).strokeBorder(Theme.outline, lineWidth: 1.5))
-                        .opacity(loading ? 0.65 : 1)
+                        .opacity(selection.loading ? 0.65 : 1)
                     }
 
                     if let you {
@@ -90,19 +122,19 @@ struct LeadersView: View {
                 let selected = board == item
                 Button {
                     guard board != item else { return }
-                    board = item
+                    selection.select(item)
                 } label: {
                     Text(item.label)
                         .font(Theme.font(12, weight: .semibold, relativeTo: .caption))
                         .lineLimit(1)
                         .minimumScaleFactor(0.72)
-                        .foregroundStyle(selected ? Theme.ink : Theme.secondary)
+                        .foregroundStyle(selected ? .white : Theme.secondary)
                         .frame(maxWidth: .infinity, minHeight: 44)
                         .background {
                             if selected {
                                 RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(Theme.panel)
-                                    .shadow(color: Theme.ink.opacity(0.08), radius: 2, y: 1)
+                                    .fill(Theme.cobalt)
+                                    .shadow(color: Theme.deepBlue, radius: 0, y: 2)
                             }
                         }
                         .contentShape(Rectangle())
@@ -310,17 +342,10 @@ struct LeadersView: View {
     }
 
     @MainActor private func load(for target: LeaderboardBoard) async {
-        loading = true
-        failed = false
-        defer { loading = false }
-        do {
-            let response = try await model.api.fetchLeaderboard(board: target)
-            guard target == board else { return }
-            players = response.players
-            you = response.you
-        } catch {
-            guard target == board else { return }
-            failed = true
-        }
+        guard target == board, !Task.isCancelled else { return }
+        let id = selection.begin()
+        let response = try? await model.api.fetchLeaderboard(board: target)
+        guard !Task.isCancelled else { return }
+        selection.finish(id, with: response)
     }
 }
