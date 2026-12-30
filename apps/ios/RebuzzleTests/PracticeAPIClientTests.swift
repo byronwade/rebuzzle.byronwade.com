@@ -281,6 +281,40 @@ import RebuzzleCore
         XCTAssertEqual(capture.snapshot().storeKitProof, "signed-plus-proof")
     }
 
+    func testCommunityRestoreUsesMemberSessionAndPreservesBoardID() async throws {
+        defer { StubProtocol.responder = nil }
+        let client = makeClient()
+        StubProtocol.responder = { request in
+            XCTAssertEqual(request.httpMethod, "GET")
+            XCTAssertEqual(request.url?.path, "/api/puzzle/session")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer member-token")
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Rebuzzle-Daily-Only"), "false")
+            XCTAssertNil(request.value(forHTTPHeaderField: "X-Rebuzzle-StoreKit-Transaction"))
+            XCTAssertEqual(request.url?.query, "puzzleId=a%2Bb%26c%23d")
+            return (200, #"{"success":true,"puzzleId":"a+b&c#d","puzzleDate":"2026-10-26","attempts":[{"guess":"light","correct":false,"attemptNumber":1,"reaction":{"tier":"warm","line":"Close!"}}],"hintsUsed":1,"attemptsLeft":2,"maxAttempts":3,"gameOver":false}"#)
+        }
+        let run = try await client.fetchCommunitySession(puzzleID: "a+b&c#d")
+        XCTAssertEqual(run.attempts.first?.reaction?.line, "Close!")
+        XCTAssertEqual(run.hintsUsed, 1)
+        XCTAssertFalse(run.gameOver)
+    }
+
+    func testCommunityRejectsUnrelatedSessionAndKeepsDailyRestoreSeparate() async throws {
+        defer { StubProtocol.responder = nil }
+        let client = makeClient()
+        StubProtocol.responder = { request in
+            let daily = request.url?.query == "puzzleId=daily"
+            XCTAssertEqual(request.value(forHTTPHeaderField: "X-Rebuzzle-Daily-Only"), daily ? "true" : "false")
+            return (200, #"{"success":true,"puzzleId":"daily","puzzleDate":"2026-10-26","attempts":[],"hintsUsed":0,"attemptsLeft":3,"maxAttempts":3,"gameOver":false}"#)
+        }
+        do {
+            _ = try await client.fetchCommunitySession(puzzleID: "community")
+            XCTFail("A different board must never be shown as the player's run.")
+        } catch is APIError {}
+        let daily: GameSession = try await client.request("/api/puzzle/session?puzzleId=daily")
+        XCTAssertEqual(daily.puzzleId, "daily")
+    }
+
     func testDailyGuessStillGetsDailyOnlyHeaderByDefault() async throws {
         defer { StubProtocol.responder = nil }
         let capture = RequestCapture()

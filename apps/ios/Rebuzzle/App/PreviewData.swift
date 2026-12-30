@@ -86,6 +86,8 @@ private final class FixtureServer: @unchecked Sendable {
     private var solveDistributionRequestCount = 0
     private var progressSeen = false
     private var game = GameSession(puzzleId: "fixture-lighthouse", puzzleDate: FixtureServer.todayKey)
+    private var communityGame = GameSession(puzzleId: "fixture-community", puzzleDate: FixtureServer.todayKey)
+    private var failCommunityRestore = ProcessInfo.processInfo.arguments.contains("--ui-community-restore-retry")
     private static var todayKey: String {
         let formatter = DateFormatter()
         formatter.calendar = Calendar(identifier: .gregorian)
@@ -209,6 +211,18 @@ private final class FixtureServer: @unchecked Sendable {
         case "/api/auth/guest/lazy", "/api/auth/session":
             payload = ["success": true, "authenticated": true, "user": user, "token": "fixture-token"]
         case "/api/puzzle/session":
+            let puzzleID = URLComponents(url: request.url!, resolvingAgainstBaseURL: false)?
+                .queryItems?.first(where: { $0.name == "puzzleId" })?.value
+            if puzzleID == communityGame.puzzleId {
+                guard request.value(forHTTPHeaderField: "X-Rebuzzle-Daily-Only") == "false",
+                      request.value(forHTTPHeaderField: "Authorization") == "Bearer fixture-token",
+                      user["isGuest"] as? Bool == false else { return (403, Data()) }
+                if failCommunityRestore {
+                    failCommunityRestore = false
+                    return (503, Data())
+                }
+                return (200, try JSONEncoder().encode(communityGame))
+            }
             return (200, try JSONEncoder().encode(game))
         case "/api/user/stats":
             payload = ["success": true, "stats": ["totalGames": existingInstallFixture || game.gameOver ? 1 : 0, "wins": game.wasSuccessful == true ? 1 : 0, "streak": game.wasSuccessful == true ? 1 : 0, "maxStreak": game.wasSuccessful == true ? 1 : 0]]
@@ -248,16 +262,25 @@ private final class FixtureServer: @unchecked Sendable {
             ]
         case "/api/puzzles/guess":
             if ProcessInfo.processInfo.arguments.contains("--ui-guess-unavailable") { return (503, Data()) }
-            if game.gameOver {
+            let body = try JSONSerialization.jsonObject(with: bodyData(request)) as? [String: Any]
+            let community = body?["puzzleId"] as? String == communityGame.puzzleId
+            if community && request.value(forHTTPHeaderField: "X-Rebuzzle-Daily-Only") != "false" {
+                return (409, Data())
+            }
+            var round = community ? communityGame : game
+            if round.gameOver {
                 status = 409; payload = ["error": "This puzzle is already complete."]
             } else {
-                let body = try JSONSerialization.jsonObject(with: bodyData(request)) as? [String: Any]
-                let guess = body?["guess"] as? String ?? ""
+                let solvedElsewhere = community && ProcessInfo.processInfo.arguments.contains("--ui-community-conflict")
+                let guess = solvedElsewhere ? "lighthouse" : (body?["guess"] as? String ?? "")
                 let correct = guess.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "lighthouse"
-                let count = game.attempts.count + 1
-                let finished = correct
+                let count = round.attempts.count + 1
+                let finished = correct || (community && count == 3)
                 let phase = finished ? (correct ? "solved" : "exhausted") : count == 3 ? "score_locked" : count > 3 ? "continuing" : "scored"
-                var result: [String: Any] = ["success": true, "correct": correct, "attemptsLeft": max(0, 3 - count), "maxAttempts": 3, "gameOver": finished, "attemptNumber": count, "phase": phase, "scoreLocked": count >= 3, "playMode": "extended"]
+                var result: [String: Any] = ["success": true, "correct": correct,
+                    "attemptsLeft": community && finished ? 0 : max(0, 3 - count), "maxAttempts": 3,
+                    "gameOver": finished, "attemptNumber": count, "phase": phase,
+                    "scoreLocked": !community && count >= 3, "playMode": community ? "classic" : "extended"]
                 result["similarity"] = correct ? 100 : 20
                 result["reaction"] = ["tier": correct ? "correct" : finished ? "out" : "cold", "line": correct ? "You made the connection." : "A fresh angle might help."]
                 result["wordResults"] = [["word": guess.uppercased(), "correct": correct, "similarity": correct ? 100 : 20]]
@@ -266,8 +289,10 @@ private final class FixtureServer: @unchecked Sendable {
                     result["explanation"] = "Light + house makes lighthouse: a beacon that helps ships find their way."
                 }
                 let response = try JSONDecoder().decode(GuessResponse.self, from: JSONSerialization.data(withJSONObject: result))
-                game.apply(response, guess: guess)
-                game.hintsUsed = body?["hintsUsed"] as? Int ?? 0
+                round.apply(response, guess: guess)
+                round.hintsUsed = body?["hintsUsed"] as? Int ?? 0
+                if community { communityGame = round } else { game = round }
+                if solvedElsewhere { return (409, Data(#"{"error":"Already completed this archive puzzle"}"#.utf8)) }
                 payload = result
             }
         case "/api/puzzles/reveal":
@@ -389,7 +414,7 @@ private final class FixtureServer: @unchecked Sendable {
                     "username": "byron",
                     "slug": "fixture-sunflower",
                     "status": "featured",
-                    "puzzleId": "fixture-lighthouse",
+                    "puzzleId": communityGame.puzzleId,
                     "rebusPuzzle": "💡 + 🏠",
                     "visual": Self.visual,
                     "hints": ["Think of a coastal beacon."],

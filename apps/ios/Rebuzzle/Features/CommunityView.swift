@@ -128,31 +128,54 @@ struct CommunityPuzzleView: View {
     @Environment(AppModel.self) private var model
     let slug: String
 
+    var body: some View {
+        let memberID = model.player.flatMap { $0.guest ? nil : $0.id }
+        // Changing accounts must discard the draft and all private guesses,
+        // including a reply that is still in flight for the previous player.
+        CommunityBoard(slug: slug, memberID: memberID)
+            .id(memberID)
+            .id(slug)
+    }
+}
+
+private extension CommunityPuzzleDetail {
+    var playableHints: [String] {
+        hints.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+}
+
+private struct CommunityBoard: View {
+    private enum ReadingTarget: Hashable {
+        case guess(Int)
+        case hint(Int)
+    }
+
+    @Environment(AppModel.self) private var model
+    let slug: String
+    let memberID: String?
+
     @State private var detail: CommunityPuzzleDetail?
-    @State private var loading = true
+    @State private var loading = false
     @State private var loadError: String?
     @State private var draft = ""
-    @State private var answerFocus = AnswerFocus<Int>()
-    @State private var guesses: [(number: Int, text: String, correct: Bool, line: String)] = []
-    @State private var roundFinished = false
-    @State private var roundWon = false
-    @State private var finalAnswer: String?
-    @State private var finalExplanation: String?
+    @State private var answerFocus = AnswerFocus<ReadingTarget>()
+    @State private var run: GameSession?
     @State private var revealedHintCount = 0
     @State private var submitting = false
     @State private var guessError: String?
     @State private var started = Date()
 
     private var canSubmit: Bool {
-        model.player?.guest == false && detail?.puzzleId != nil && !roundFinished
+        memberID != nil && memberID == model.player?.id && model.player?.guest == false
+            && run?.gameOver == false && !loading && loadError == nil
     }
 
     var body: some View {
         Page(inView: answerFocus.keptInView) {
-            if loading && detail == nil {
+            if detail == nil && loadError == nil {
                 ProgressView("Opening board…")
                     .frame(maxWidth: .infinity, minHeight: 160)
-            } else if let loadError, detail == nil {
+            } else if let loadError {
                 VStack(alignment: .leading, spacing: 12) {
                     Notice(message: loadError)
                     Button("Try again") { Task { await load() } }
@@ -177,10 +200,11 @@ struct CommunityPuzzleView: View {
                     .background(Theme.panel, in: RoundedRectangle(cornerRadius: 20))
                     .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.outline, lineWidth: 1.5))
 
-                if roundFinished {
+                if let run, run.gameOver {
+                    let roundWon = run.wasSuccessful == true
                     VStack(alignment: .leading, spacing: 10) {
                         Eyebrow(text: roundWon ? "SOLVED" : "ROUND COMPLETE")
-                        if let finalAnswer, !finalAnswer.isEmpty {
+                        if let finalAnswer = run.revealedAnswer, !finalAnswer.isEmpty {
                             Text(finalAnswer)
                                 .font(Theme.display(28))
                                 .accessibilityIdentifier("communitySolvedAnswer")
@@ -188,7 +212,7 @@ struct CommunityPuzzleView: View {
                             Text(roundWon ? "Connection made." : "Out of guesses.")
                                 .font(Theme.display(24))
                         }
-                        if let finalExplanation, !finalExplanation.isEmpty {
+                        if let finalExplanation = run.explanation, !finalExplanation.isEmpty {
                             Text(finalExplanation)
                                 .font(Theme.font(15))
                                 .foregroundStyle(Theme.secondary)
@@ -197,34 +221,34 @@ struct CommunityPuzzleView: View {
                     .gameCard()
                 }
 
-                if !guesses.isEmpty {
+                if let guesses = run?.attempts, !guesses.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Your guesses").font(Theme.font(16, weight: .semibold))
-                        ForEach(guesses, id: \.number) { item in
+                        ForEach(guesses) { item in
                             VStack(alignment: .leading, spacing: 4) {
                                 HStack {
-                                    Text(item.text).font(Theme.font(15, weight: .semibold))
+                                    Text(item.guess).font(Theme.font(15, weight: .semibold))
                                     Spacer()
-                                    Text(item.correct ? "Aha" : "Guess \(item.number)")
+                                    Text(item.correct ? "Aha" : "Guess \(item.attemptNumber)")
                                         .font(Theme.font(12, weight: .medium))
                                         .foregroundStyle(item.correct ? Theme.success : Theme.secondary)
                                 }
-                                Text(item.line)
+                                Text(item.reaction?.line ?? (item.correct ? "You found the connection." : "Try looking at the clues from another angle."))
                                     .font(Theme.font(13))
                                     .foregroundStyle(Theme.secondary)
                             }
                             .panel()
-                            .id(item.number)
+                            .id(ReadingTarget.guess(item.attemptNumber))
                             .onScrollVisibilityChange(threshold: 0.5) { visible in
-                                if item.number == guesses.last?.number {
-                                    answerFocus.newestInView = visible ? item.number : nil
+                                if item.attemptNumber == guesses.last?.attemptNumber {
+                                    track(.guess(item.attemptNumber), visible: visible)
                                 }
                             }
                         }
                     }
                 }
 
-                let validHints = detail.hints.filter { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+                let validHints = detail.playableHints
                 if !validHints.isEmpty {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Hints").font(Theme.font(16, weight: .semibold))
@@ -238,6 +262,12 @@ struct CommunityPuzzleView: View {
                                 Text(hint).font(Theme.font(14))
                             }
                             .panel()
+                            .id(ReadingTarget.hint(idx + 1))
+                            .onScrollVisibilityChange(threshold: 0.5) { visible in
+                                if idx + 1 == revealedHintCount {
+                                    track(.hint(idx + 1), visible: visible)
+                                }
+                            }
                         }
                         if revealedHintCount < validHints.count {
                             Button {
@@ -254,7 +284,9 @@ struct CommunityPuzzleView: View {
                     }
                 }
 
-                if model.player?.guest != false {
+                if loading {
+                    ProgressView("Checking saved guesses…")
+                } else if model.player?.guest != false {
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Sign in to check answers")
                             .font(Theme.font(16, weight: .semibold))
@@ -294,24 +326,47 @@ struct CommunityPuzzleView: View {
         }
         .navigationTitle("Community board")
         .navigationBarTitleDisplayMode(.inline)
-        .task { await load() }
+        .task { if detail == nil { await load() } }
+    }
+
+    private func track(_ target: ReadingTarget, visible: Bool) {
+        if visible {
+            answerFocus.newestInView = target
+        } else if answerFocus.newestInView == target {
+            answerFocus.newestInView = nil
+        }
     }
 
     @MainActor private func load() async {
+        guard !loading else { return }
         loading = true
         loadError = nil
         defer { loading = false }
         do {
-            let res = try await model.api.fetchCommunityPuzzle(slug: slug)
-            detail = res.submission
-            started = Date()
+            let board: CommunityPuzzleDetail
+            if let detail {
+                board = detail
+            } else {
+                board = try await model.api.fetchCommunityPuzzle(slug: slug).submission
+            }
+            if let memberID, let id = board.puzzleId {
+                guard model.player?.id == memberID, !Task.isCancelled else { return }
+                let restored = try await model.api.fetchCommunitySession(puzzleID: id)
+                guard model.player?.id == memberID, !Task.isCancelled else { return }
+                run = restored
+                revealedHintCount = min(board.playableHints.count, max(revealedHintCount, restored.hintsUsed))
+                if restored.gameOver { answerFocus.focused = false }
+            }
+            if detail == nil { started = Date() }
+            detail = board
         } catch {
+            guard !Task.isCancelled else { return }
             loadError = error.localizedDescription
         }
     }
 
     @MainActor private func checkGuess() async {
-        guard canSubmit, !submitting, let puzzleID = detail?.puzzleId else { return }
+        guard canSubmit, !submitting, var current = run else { return }
         let submittedDraft = draft
         let trimmed = submittedDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
@@ -325,27 +380,26 @@ struct CommunityPuzzleView: View {
         do {
             let elapsed = max(0, Int(Date().timeIntervalSince(started)))
             let result = try await model.api.submitCommunityGuess(
-                puzzleID: puzzleID,
+                puzzleID: current.puzzleId,
                 guess: trimmed,
                 hintsUsed: revealedHintCount,
                 timeSpentSeconds: elapsed
             )
-            let number = guesses.count + 1
-            let line = result.reaction?.line ?? (result.correct ? "You found the connection." : "Try looking at the clues from another angle.")
-            guesses.append((number: number, text: trimmed, correct: result.correct, line: line))
+            guard memberID == model.player?.id else { return }
             // The field stays editable while the previous guess is being checked.
-            if draft == submittedDraft { draft = "" }
-            if result.correct || result.gameOver {
-                answerFocus.focused = false
-                roundFinished = true
-                roundWon = result.correct
-                finalAnswer = result.answer ?? (result.correct ? trimmed : nil)
-                finalExplanation = result.explanation
+            if result.success && draft == submittedDraft { draft = "" }
+            guard result.attemptNumber == current.attempts.count + 1,
+                  current.apply(result, guess: trimmed) != nil else {
+                await load()
+                return
             }
+            run = current
+            if current.gameOver { answerFocus.focused = false }
         } catch let apiError as APIError where apiError.status == 409 {
-            answerFocus.focused = false
-            roundFinished = true
-            guessError = apiError.message
+            // Another device may have solved the board or taken the next slot.
+            // Only the saved session knows whether this round is over.
+            await load()
+            if run?.gameOver == false { guessError = apiError.message }
         } catch {
             guessError = error.localizedDescription
         }

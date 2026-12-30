@@ -48,6 +48,8 @@ import XCTest
         XCTAssertTrue(solveBoard.waitForExistence(timeout: 5))
         solveBoard.tap()
         XCTAssertTrue(app.staticTexts["Golden Bloom"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Sign in to check answers"].exists)
+        XCTAssertFalse(app.textFields["communityAnswerField"].exists)
         app.navigationBars.buttons.firstMatch.tap()
 
         // Leaders parity checks
@@ -64,14 +66,108 @@ import XCTest
         XCTAssertTrue(app.buttons["Rebuzzle Studio"].exists)
     }
 
-    func testCommunityKeepsTypingWhileCheckingAGuess() {
-        launch(extraArguments: ["--ui-member", "--ui-delay-community-guess"])
+    private func openMemberBoard(_ extra: [String] = []) {
+        launch(extraArguments: ["--ui-member"] + extra)
         let tab = app.buttons["gameTab.Community"]
         XCTAssertTrue(tab.waitForExistence(timeout: 8))
         tab.tap()
         let board = app.buttons["communityPuzzle.fixture-sunflower"]
         XCTAssertTrue(board.waitForExistence(timeout: 5))
         board.tap()
+    }
+
+    private func reopenBoard() {
+        app.navigationBars.buttons.firstMatch.tap()
+        let board = app.buttons["communityPuzzle.fixture-sunflower"]
+        XCTAssertTrue(board.waitForExistence(timeout: 5))
+        board.tap()
+        XCTAssertTrue(app.staticTexts["Golden Bloom"].waitForExistence(timeout: 5))
+    }
+
+    private func checkCommunityGuess(_ answer: String, reading hint: String? = nil) {
+        let field = app.textFields["communityAnswerField"]
+        let check = app.buttons["checkCommunityAnswer"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        let typing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [typing], timeout: 10), .completed)
+        field.typeText(answer)
+        XCTAssertEqual((field.value as? String)?.lowercased(), answer)
+        let keyboard = app.keyboards.firstMatch
+        XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
+        let panel = app.descendants(matching: .any)["inputView"].firstMatch
+        let keyboardTop = (panel.exists ? panel : keyboard).frame.minY
+        XCTAssertTrue(check.isHittable)
+        XCTAssertLessThanOrEqual(max(field.frame.maxY, check.frame.maxY), keyboardTop)
+        if let hint {
+            let line = app.staticTexts[hint]
+            XCTAssertTrue(line.exists)
+            XCTAssertLessThanOrEqual(line.frame.maxY + 12, field.frame.minY, "The hint stays above the answer bar while typing.")
+        }
+        check.tap()
+    }
+
+    private func assertCommunityWin() {
+        let answer = app.staticTexts["communitySolvedAnswer"]
+        XCTAssertTrue(answer.waitForExistence(timeout: 6))
+        XCTAssertEqual(answer.label, "lighthouse")
+        XCTAssertTrue(app.staticTexts["SOLVED"].exists)
+        XCTAssertTrue(app.staticTexts["Light + house makes lighthouse: a beacon that helps ships find their way."].exists)
+        XCTAssertFalse(app.staticTexts["Out of guesses."].exists)
+        XCTAssertFalse(app.textFields["communityAnswerField"].exists)
+    }
+
+    func testCommunityRestoresGuessesHintsAndCompletedBoard() {
+        openMemberBoard()
+        let hint = app.buttons["revealCommunityHint"]
+        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        reveal(hint)
+        hint.tap()
+        checkCommunityGuess("sun", reading: "Think of a coastal beacon.")
+        XCTAssertTrue(app.staticTexts["Guess 1"].waitForExistence(timeout: 6))
+        reopenBoard()
+        XCTAssertTrue(app.staticTexts["Guess 1"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Think of a coastal beacon."].exists)
+        XCTAssertFalse(hint.exists)
+        checkCommunityGuess("lighthouse")
+        assertCommunityWin()
+        reopenBoard()
+        assertCommunityWin()
+        XCTAssertTrue(app.staticTexts["Guess 1"].exists)
+    }
+
+    func testCommunityRestoresExhaustedBoardWithoutOfferingAnotherGuess() {
+        openMemberBoard()
+        checkCommunityGuess("sun")
+        XCTAssertTrue(app.staticTexts["Guess 1"].waitForExistence(timeout: 6))
+        checkCommunityGuess("flower")
+        XCTAssertTrue(app.staticTexts["Guess 2"].waitForExistence(timeout: 6))
+        checkCommunityGuess("tree")
+        XCTAssertTrue(app.staticTexts["communitySolvedAnswer"].waitForExistence(timeout: 6))
+        reopenBoard()
+        XCTAssertTrue(app.staticTexts["ROUND COMPLETE"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["communitySolvedAnswer"].label, "lighthouse")
+        XCTAssertTrue(app.staticTexts["Guess 3"].exists)
+        XCTAssertFalse(app.textFields["communityAnswerField"].exists)
+    }
+
+    func testCommunityReconcilesBoardSolvedElsewhere() {
+        openMemberBoard(["--ui-community-conflict"])
+        checkCommunityGuess("sun")
+        assertCommunityWin()
+    }
+
+    func testCommunityWaitsForSuccessfulRestoreBeforeTakingGuesses() {
+        openMemberBoard(["--ui-community-restore-retry"])
+        let retry = app.buttons["Try again"]
+        XCTAssertTrue(retry.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.textFields["communityAnswerField"].exists)
+        retry.tap()
+        XCTAssertTrue(app.textFields["communityAnswerField"].waitForExistence(timeout: 5))
+    }
+
+    func testCommunityKeepsTypingWhileCheckingAGuess() {
+        openMemberBoard(["--ui-delay-community-guess"])
         let field = app.textFields["communityAnswerField"]
         let check = app.buttons["checkCommunityAnswer"]
         XCTAssertTrue(field.waitForExistence(timeout: 5))

@@ -366,6 +366,20 @@ enum GrowthEvent: Sendable {
         let encoded = slug.addingPercentEncoding(withAllowedCharacters: Self.singlePathSegmentAllowed) ?? slug
         return try await request("/api/community/puzzles/\(encoded)")
     }
+    func fetchCommunitySession(puzzleID: String) async throws -> GameSession {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        guard !puzzleID.isEmpty, let id = puzzleID.addingPercentEncoding(withAllowedCharacters: allowed) else {
+            throw APIError(status: 0, message: "This board could not be opened.")
+        }
+        let restored: GameSession = try await request(
+            "/api/puzzle/session?puzzleId=\(id)",
+            headers: ["X-Rebuzzle-Daily-Only": "false"]
+        )
+        guard restored.success, restored.puzzleId == puzzleID else {
+            throw APIError(status: 0, message: "This board changed. Try opening it again.")
+        }
+        return restored
+    }
     func submitCommunityGuess(
         puzzleID: String,
         guess: String,
