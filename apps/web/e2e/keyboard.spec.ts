@@ -250,6 +250,14 @@ test("difficulty and hints stay matched as the hint count changes", async ({ pag
     document.documentElement.dataset.skin = "8bit";
   });
   for (const width of [320, 390, 431]) await measure(width);
+
+  await hint.hover();
+  await expect(page.getByRole("tooltip")).toHaveText("Review your hints for free");
+  await hint.click();
+  const review = page.getByRole("dialog", { name: "Your hints" });
+  await expect(review).toContainText("You can reread these hints for free.");
+  await expect(review).not.toContainText("points");
+  await expect(review.getByRole("button", { name: /^Reveal hint/ })).toHaveCount(0);
 });
 
 test("the pixel theme keeps touch targets and the date clear of the difficulty", async ({

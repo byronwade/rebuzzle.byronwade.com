@@ -55,6 +55,12 @@ export function HintBadge({
   };
 
   if (!hints || hints.length === 0) return null;
+  const reviewing = revealedHints >= hints.length;
+  const tooltip = reviewing
+    ? "Review your hints for free"
+    : scoreLocked
+      ? "Review hints or ask Eve"
+      : `Hints cost ${HINT_COST} points each`;
 
   return (
     <TooltipProvider delayDuration={300}>
@@ -72,30 +78,24 @@ export function HintBadge({
                 type="button"
               >
                 <LightbulbIcon data-icon="inline-start" className="mr-1.5 h-3.5 w-3.5" />
-                <span>
-                  {revealedHints >= hints.length
-                    ? "Review hints"
-                    : `Hint · ${hints.length - revealedHints}`}
-                </span>
+                <span>{reviewing ? "Review hints" : `Hint · ${hints.length - revealedHints}`}</span>
               </button>
             </DialogTrigger>
           </TooltipTrigger>
-          <TooltipContent>
-            {scoreLocked ? "Review hints or ask Eve" : `Hints cost ${HINT_COST} points each`}
-          </TooltipContent>
+          <TooltipContent>{tooltip}</TooltipContent>
         </Tooltip>
         <DialogContent className="mx-auto max-h-[90vh] max-w-[95vw] overflow-y-auto sm:max-w-[425px]">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <LightbulbIcon className="h-4 w-4 text-warning" />
-              Need a hint?
+              {reviewing ? "Your hints" : "Need a hint?"}
             </DialogTitle>
             <DialogDescription className="text-sm">
-              {scoreLocked
-                ? "Your score is saved. Use any remaining hints for free."
-                : "Each hint costs " +
-                  HINT_COST +
-                  " points. You can reread revealed hints for free."}
+              {reviewing
+                ? "You can reread these hints for free."
+                : scoreLocked
+                  ? "Your score is saved. Use any remaining hints for free."
+                  : `Each hint costs ${HINT_COST} points. You can reread revealed hints for free.`}
             </DialogDescription>
           </DialogHeader>
           <div aria-live="polite" className="space-y-3 py-4">
@@ -144,7 +144,7 @@ export function HintBadge({
               );
             })}
 
-            {revealedHints < hints.length && (
+            {!reviewing && (
               <div className="pt-2">
                 <Button
                   className="w-full"
