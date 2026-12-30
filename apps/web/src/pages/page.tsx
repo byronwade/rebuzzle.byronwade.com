@@ -12,7 +12,7 @@ import {
   generateHowToSchema,
 } from "@/lib/seo/structured-data";
 import type { Viewport } from "@/lib/seo/types";
-import type { homeData } from "@/server/page-data";
+import type { homeData } from "@/server/home-data";
 
 export const viewport: Viewport = {
   width: "device-width",

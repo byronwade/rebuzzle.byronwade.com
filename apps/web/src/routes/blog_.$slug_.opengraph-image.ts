@@ -1,5 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { openGraph } from "@/server/seo/open-graph";
 export const Route = createFileRoute("/blog_/$slug_/opengraph-image")({
-  server: { handlers: { GET: ({ params }) => openGraph(params.slug) } },
+  server: {
+    handlers: {
+      GET: async ({ params }) => {
+        const { openGraph } = await import("@/server/seo/open-graph");
+        return openGraph(params.slug);
+      },
+    },
+  },
 });

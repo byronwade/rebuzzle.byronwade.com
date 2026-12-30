@@ -2,6 +2,10 @@ const verify = jest.fn();
 const revoked = jest.fn();
 const stableZone = jest.fn();
 const getPuzzle = jest.fn();
+const published = jest.fn();
+jest.mock("@/lib/cache/daily-puzzle", () => ({
+  readPublishedDailyPuzzle: (date: string) => published(date),
+}));
 const getAttempt = jest.fn();
 const checkAdmin = jest.fn();
 jest.mock("@/db", () => ({
@@ -27,11 +31,14 @@ jest.mock("../puzzleGenerationActions", () => ({
   getTodaysPuzzle: (...args: unknown[]) => getPuzzle(...args),
 }));
 
+import { revalidateTag } from "../../cache";
+import { requestScope } from "../../request-scope";
 import { fetchGameOverSolution, loadDailyBoard } from "../gameActions";
 
 describe("daily board request", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    published.mockResolvedValue(null);
     verify.mockResolvedValue({ userId: "guest", iat: 42 });
     revoked.mockResolvedValue(false);
     stableZone.mockResolvedValue("America/New_York");
@@ -50,6 +57,16 @@ describe("daily board request", () => {
     });
     checkAdmin.mockResolvedValue(false);
   });
+  it("uses the validated request day for a visitor without account lookups", async () => {
+    verify.mockResolvedValueOnce(null);
+    const result = await loadDailyBoard(true);
+    expect(published).toHaveBeenCalledWith(result.puzzleDay);
+    expect(result.previewAllowed).toBe(false);
+    expect(stableZone).not.toHaveBeenCalled();
+    expect(revoked).not.toHaveBeenCalled();
+    expect(getAttempt).not.toHaveBeenCalled();
+    expect(checkAdmin).not.toHaveBeenCalled();
+  });
   it("uses one verified identity and calendar day for both reads without leaking the solution", async () => {
     const result = await loadDailyBoard(false);
     expect(verify).toHaveBeenCalledTimes(1);
@@ -61,6 +78,65 @@ describe("daily board request", () => {
     expect(checkAdmin).not.toHaveBeenCalled();
     expect(result.gameData.id).toBe("fixture");
     expect(JSON.stringify(result)).not.toContain("do not expose");
+  });
+  it("serves the published clue without generation or authoring details", async () => {
+    published.mockResolvedValueOnce({
+      id: "published",
+      puzzle: "A + B",
+      puzzleType: "rebus",
+      difficulty: 4,
+      answer: "private",
+      visual: {
+        mode: "composed",
+        layout: "free",
+        freeCanvasHeight: 780,
+        caption: "private",
+        layers: [
+          {
+            kind: "pictogram",
+            concept: "private",
+            svg: "<svg/>",
+            emojiFallback: "🌳",
+            x: 40,
+            y: 0,
+          },
+        ],
+      },
+    });
+    const result = await loadDailyBoard(false);
+    expect(published).toHaveBeenCalledWith(result.puzzleDay);
+    expect(getPuzzle).not.toHaveBeenCalled();
+    expect(result.gameData.visual).toMatchObject({
+      freeCanvasHeight: 780,
+      layers: [{ x: 40, y: 0 }],
+    });
+    expect(JSON.stringify(result)).not.toContain("private");
+  });
+  it("reuses the clue but rechecks identity, preview permissions and attempts on every visit", async () => {
+    revalidateTag("daily-puzzle");
+    const load = () => requestScope.run({ pending: [] }, () => loadDailyBoard(true));
+    published.mockResolvedValueOnce({
+      id: "published",
+      puzzle: "A",
+      difficulty: 4,
+      answer: "secret",
+    });
+    checkAdmin.mockResolvedValueOnce(true);
+    getAttempt.mockResolvedValueOnce({ hasAttempt: true, wasSuccessful: true });
+    expect(await load()).toMatchObject({
+      previewAllowed: true,
+      attemptStatus: { hasAttempt: true },
+    });
+    verify.mockResolvedValueOnce({ userId: "other", iat: 9 });
+    expect(await load()).toMatchObject({
+      previewAllowed: false,
+      attemptStatus: { hasAttempt: false },
+      gameData: { id: "published" },
+    });
+    expect(getAttempt.mock.calls.map(([id]) => id)).toEqual(["guest", "other"]);
+    expect(published).toHaveBeenCalledTimes(1);
+    expect(revoked).toHaveBeenCalledTimes(2);
+    revalidateTag("daily-puzzle");
   });
   it("does not let uncertainty reopen a locked day", async () => {
     getAttempt.mockRejectedValueOnce(new Error("fixture failure"));

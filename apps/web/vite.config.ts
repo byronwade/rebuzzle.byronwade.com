@@ -104,7 +104,24 @@ export default defineConfig(({ mode }) => {
       react(),
     ],
     environments: {
-      client: { optimizeDeps: { rolldownOptions: { plugins: workerCompatibilityPlugins } } },
+      client: {
+        optimizeDeps: { rolldownOptions: { plugins: workerCompatibilityPlugins } },
+        // Small, stateless icon chunks cost more requests than their contents.
+        // Keep every shared component, store and provider a single instance.
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                inlineChunks: {
+                  maxSize: 2300,
+                  maxDuplicatedSize: 9500,
+                  exclude: (id) => !id.replaceAll("\\", "/").includes("/lucide-react/"),
+                },
+              },
+            },
+          },
+        },
+      },
       ssr: { optimizeDeps: { rolldownOptions: { plugins: workerCompatibilityPlugins } } },
     },
     resolve: {

@@ -1,6 +1,7 @@
 import { HttpResponse } from "@/lib/http/response";
 import { getBaseUrl } from "@/lib/seo/utils";
 import { fetchAllBlogPosts } from "../actions/blogActions";
+import { escapeXml } from "../seo/escape-xml";
 
 /**
  * RSS Feed Generator
@@ -9,7 +10,7 @@ import { fetchAllBlogPosts } from "../actions/blogActions";
  */
 export async function GET() {
   try {
-    const baseUrl = getBaseUrl();
+    const baseUrl = escapeXml(getBaseUrl());
     const blogPosts = await fetchAllBlogPosts();
 
     // Generate RSS XML
@@ -17,16 +18,16 @@ export async function GET() {
       .slice(0, 20) // Limit to 20 most recent posts
       .map((post) => {
         const pubDate = new Date(post.date).toUTCString();
-        const link = `${baseUrl}/blog/${post.slug}`;
+        const link = `${baseUrl}/blog/${escapeXml(post.slug)}`;
         const description = post.excerpt || post.explanation || "Puzzle solution and explanation";
 
         return `    <item>
-      <title><![CDATA[${post.title}]]></title>
+      <title>${escapeXml(post.title)}</title>
       <link>${link}</link>
       <guid isPermaLink="true">${link}</guid>
-      <description><![CDATA[${description}]]></description>
+      <description>${escapeXml(description)}</description>
       <pubDate>${pubDate}</pubDate>
-      <category><![CDATA[${post.puzzleType || "puzzle"}]]></category>
+      <category>${escapeXml(post.puzzleType || "puzzle")}</category>
     </item>`;
       })
       .join("\n");
@@ -34,7 +35,7 @@ export async function GET() {
     const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
-    <title>Rebuzzle Blog - Puzzle Solutions & Tips</title>
+    <title>Rebuzzle Blog - Puzzle Solutions &amp; Tips</title>
     <link>${baseUrl}/blog</link>
     <description>Daily puzzle solutions, tips, and strategies for Rebuzzle - The ultimate Wordle alternative</description>
     <language>en-US</language>

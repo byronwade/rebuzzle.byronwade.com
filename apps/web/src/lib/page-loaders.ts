@@ -12,7 +12,7 @@ export const homeLoader = createServerFn({ method: "GET" })
     })
   )
   .handler(async ({ data }) => {
-    const module = await import("@/server/page-data");
+    const module = await import("@/server/home-data");
     return module.homeData(data);
   });
 export const blogLoader = createServerFn({ method: "GET" })

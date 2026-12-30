@@ -18,7 +18,6 @@ import {
   generateBlogListMetadata,
   generateBlogPostMetadata,
   generatePageMetadata,
-  generatePuzzleMetadata,
   generatePuzzleTypeMetadata,
 } from "@/lib/seo/metadata";
 import { PUZZLE_TYPE_INFO } from "@/lib/seo/puzzle-type-info";
@@ -35,57 +34,10 @@ import {
   fetchBlogPostsPaginated,
   fetchBlogPostWithStats,
 } from "./actions/blogActions";
-import {
-  type AttemptStatus,
-  fetchGameOverSolution,
-  loadDailyBoard,
-  type PublicGameData,
-} from "./actions/gameActions";
+import { fetchGameOverSolution } from "./actions/gameActions";
 import { getRequest } from "./request";
 
 export type PageInput = { params: Record<string, string>; search: Record<string, string> };
-export async function homeData({ search }: PageInput) {
-  if (
-    process.env.NODE_ENV !== "production" &&
-    process.env.REBUZZLE_E2E === "true" &&
-    search.test === "extended-daily"
-  ) {
-    const riddle = search.clue === "riddle";
-    return {
-      attemptStatus: { hasAttempt: false, wasSuccessful: false } as AttemptStatus,
-      gameData: {
-        id: "e2e-extended-daily",
-        puzzle: riddle
-          ? "I have a face that never smiles. I have two hands but no arms. I stand still while my hands move all day. A tiny wheel at my back lets you turn back time. What am I?"
-          : "🐝 + 4",
-        puzzleType: riddle ? "riddle" : "rebus",
-        explanation: "",
-        difficulty: 5,
-        leaderboard: [],
-        hints: ["Listen to the sounds.", "Say the two pieces together."],
-        metadata: { publishedAt: "2026-12-28" },
-        isCompleted: false,
-        blogPost: null,
-      } as PublicGameData,
-      previewAllowed: false,
-      puzzleDay: null,
-      e2e: { anonymous: search.player === "guest" },
-      head: metadataHead({ title: "Daily puzzle test" }),
-    };
-  }
-  return {
-    ...(await loadDailyBoard(search.preview === "true")),
-    e2e: null,
-    head: metadataHead(
-      generatePuzzleMetadata({
-        answer: "rebus puzzle",
-        puzzleType: "rebus",
-        difficulty: 5,
-        explanation: "Daily rebus puzzle game",
-      })
-    ),
-  };
-}
 export async function blogData(_input: PageInput) {
   const paginatedPosts = await fetchBlogPostsPaginated({ page: 1, limit: 20 });
   return {
