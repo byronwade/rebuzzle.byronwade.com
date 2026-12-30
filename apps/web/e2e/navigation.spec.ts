@@ -14,6 +14,20 @@ function watchLoads(page: Page): string[] {
 }
 
 test.describe("Getting around", () => {
+  test("the linked RSS feed parses as XML", async ({ page, request }) => {
+    const response = await request.get("/feed.xml");
+    expect(response.ok()).toBe(true);
+    expect(response.headers()["content-type"]).toContain("application/rss+xml");
+    const title = await page.evaluate(
+      (xml) => {
+        const doc = new DOMParser().parseFromString(xml, "application/xml");
+        return doc.querySelector("rss > channel > title")?.textContent;
+      },
+      await response.text()
+    );
+    expect(title).toBe("Rebuzzle Blog - Puzzle Solutions & Tips");
+  });
+
   test("a first visit loads a page's data once", async ({ page }) => {
     const loads = watchLoads(page);
     await page.goto("/terms");

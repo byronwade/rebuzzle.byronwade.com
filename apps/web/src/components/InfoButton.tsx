@@ -12,7 +12,6 @@ import {
 } from "@/components/ui/dialog";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { gameSettings, scoringConfig } from "@/lib/gameSettings";
-import { useIsClient } from "@/lib/hooks/use-is-client";
 import { getPuzzleQuestion } from "@/lib/puzzle-questions";
 import { cn } from "@/lib/utils";
 
@@ -23,11 +22,6 @@ interface InfoButtonProps {
 
 export function InfoButton({ className, puzzleType }: InfoButtonProps) {
   const [showInfoDialog, setShowInfoDialog] = useState(false);
-  const isMounted = useIsClient();
-  if (!isMounted) {
-    return null;
-  }
-
   return (
     <TooltipProvider delayDuration={300}>
       <Tooltip>

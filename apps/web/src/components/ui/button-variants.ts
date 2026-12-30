@@ -7,7 +7,7 @@ import { cva, type VariantProps } from "class-variance-authority";
  * - `brand` is the electric-blue action — one per view, for the move that
  *   starts play (Play, Submit guess, Share result).
  * - Utilities stay quiet (outline / secondary / ghost). Icon-only is a circle.
- * - Hover is colour only and gated to a real mouse; press is a 120ms nudge.
+ * - A primary game action has a raised lower edge that recedes on press.
  *
  * Peers in one action neighbourhood share height and radius (D-023).
  */
@@ -18,7 +18,8 @@ export const buttonVariants = cva(
       variant: {
         default:
           "bg-foreground text-background shadow-[var(--shadow-commit)] hover:bg-foreground/85",
-        brand: "bg-brand text-brand-foreground shadow-[var(--shadow-accent)] hover:bg-brand-hover",
+        brand:
+          "play-action min-h-[44px] bg-brand font-semibold text-brand-foreground hover:bg-brand-hover active:scale-100",
         destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
           "border border-border bg-card text-foreground hover:border-border-strong/70 hover:bg-muted",

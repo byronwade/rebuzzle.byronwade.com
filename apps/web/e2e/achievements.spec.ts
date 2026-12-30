@@ -63,7 +63,7 @@ async function solve(page: Page, onProgress: (route: Route) => Promise<void>) {
   const answer = page.getByRole("textbox", { name: "Your answer" });
   await expect(answer).toBeEnabled();
   await answer.fill("before");
-  await answer.press("Enter");
+  await answer.press("Control+Enter");
   await expect(page.getByText("Solved", { exact: true }).first()).toBeVisible();
 }
 

@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 export async function startDaily(
   page: Page,
-  options: { anonymous?: boolean; riddle?: boolean } = {}
+  options: { anonymous?: boolean; riddle?: boolean; letters?: boolean } = {}
 ) {
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -46,7 +46,12 @@ export async function startDaily(
   const search = new URLSearchParams({ test: "extended-daily" });
   if (options.anonymous) search.set("player", "guest");
   if (options.riddle) search.set("clue", "riddle");
+  if (options.letters) search.set("clue", "letters");
   await page.goto("/?" + search);
+  await waitForDaily(page);
+}
+
+export async function waitForDaily(page: Page) {
   // Guests can see an enabled server-rendered box before the game has hydrated.
   await expect(page.locator(".game-vv-shell")).toHaveAttribute("style", /--vv-height:/, {
     timeout: 45000,

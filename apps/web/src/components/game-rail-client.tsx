@@ -89,9 +89,9 @@ export function GameRail({ nextPlayTime, isPlaying }: GameRailProps) {
 
         <div className="mt-auto flex flex-col gap-4">
           <div className="touch-targets flex items-center gap-1.5 px-1">
-            <UserMenu isAuthenticated={isAuthenticated} />
+            <UserMenu compact isAuthenticated={isAuthenticated} />
             <div className="ml-auto flex items-center gap-1">
-              {isDesktop ? <NotificationBadge /> : null}
+              {isDesktop ? <NotificationBadge className="play-key" /> : null}
               <Link
                 aria-label="Support the developer"
                 className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"

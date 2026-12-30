@@ -1,7 +1,8 @@
 "use client";
 
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 import dynamic from "@/components/LazyComponent";
+import { DEV_MODE_STORAGE_KEY, isDevModeEnabled } from "@/lib/dev-mode";
 import { clearDocumentScrollLock } from "@/lib/document-scroll-lock";
 import { cn } from "@/lib/utils";
 import { DailyMasthead } from "./daily-play-client";
@@ -15,6 +16,23 @@ import { VisualViewportShell } from "./VisualViewportShell";
 const DevToolsPanel = dynamic(() => import("./DevToolsPanel").then((m) => m.DevToolsPanel), {
   ssr: false,
 });
+
+function subscribeToDevMode(refresh: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === DEV_MODE_STORAGE_KEY || event.key === null) refresh();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("rebuzzle:dev-mode", refresh);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("rebuzzle:dev-mode", refresh);
+  };
+}
+
+function OptionalDevTools() {
+  const enabled = useSyncExternalStore(subscribeToDevMode, isDevModeEnabled, () => false);
+  return enabled ? <DevToolsPanel /> : null;
+}
 
 interface LayoutProps {
   children: ReactNode;
@@ -112,7 +130,7 @@ function LayoutContent({
       </div>
 
       <SyncTimezoneCookie />
-      <DevToolsPanel />
+      <OptionalDevTools />
     </div>
   );
 

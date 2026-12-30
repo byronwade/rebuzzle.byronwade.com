@@ -1,5 +1,5 @@
 import { expect, type Locator, type Page, type Route, test } from "@playwright/test";
-import { startDaily } from "./daily-fixture";
+import { startDaily, waitForDaily } from "./daily-fixture";
 import { live } from "./live";
 
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
@@ -12,6 +12,34 @@ function pauseRequest() {
   });
   return { pending, release };
 }
+
+test("a guest can type on the server-rendered board before the game scripts arrive", async ({
+  page,
+}) => {
+  const scripts = pauseRequest();
+  await page.route("**/*", async (route) => {
+    if (route.request().resourceType() === "script") await scripts.pending;
+    await route.continue();
+  });
+  const field = page.getByRole("textbox", { name: "Your answer" });
+  const draft = "two words\nbefore load";
+  try {
+    await page.goto("/?test=extended-daily&player=guest&clue=letters", { waitUntil: "commit" });
+    await field.fill(draft);
+    await field.evaluate((el: HTMLTextAreaElement) => el.setSelectionRange(4, 9));
+    await expect(field).toBeFocused();
+    await expect(page.locator(".game-vv-shell")).not.toHaveAttribute("style", /--vv-height:/);
+  } finally {
+    scripts.release();
+  }
+  await waitForDaily(page);
+  await expect(field).toHaveValue(draft);
+  await expect(field).toBeFocused();
+  expect(
+    await field.evaluate((el: HTMLTextAreaElement) => [el.selectionStart, el.selectionEnd])
+  ).toEqual([4, 9]);
+  await expect(page.getByRole("button", { name: "Submit answer" })).toBeEnabled();
+});
 
 function wrongGuess(route: Route, line: string) {
   return route.fulfill({
@@ -61,6 +89,140 @@ async function box(field: Locator) {
     return { top: rect.top, bottom: rect.bottom, height: rect.height };
   });
 }
+
+test("the clue and the raised keys fit on small phones, with or without a keyboard", async ({
+  page,
+}) => {
+  await startDaily(page, { letters: true });
+  await page.evaluate(() => document.fonts.ready);
+  const field = page.getByRole("textbox", { name: "Your answer" });
+  const stage = page.locator(".puzzle-stage");
+  for (const width of [390, 320]) {
+    const height = width === 390 ? 844 : 568;
+    await page.setViewportSize({ width, height });
+    await visualBand(page, height);
+    const controls = page.getByRole("button", { name: "Show game instructions and information" });
+    const key = await controls.evaluate((node) => {
+      const face = getComputedStyle(node, "::before");
+      const rect = node.getBoundingClientRect();
+      return {
+        width: rect.width,
+        height: rect.height,
+        radius: parseFloat(face.borderRadius),
+        edge: face.boxShadow,
+        right: rect.right,
+      };
+    });
+    expect(key.width).toBeGreaterThanOrEqual(44);
+    expect(key.height).toBeGreaterThanOrEqual(44);
+    expect(key.right).toBeLessThanOrEqual(width);
+    expect(key.radius).toBeGreaterThan(0);
+    expect(key.radius).toBeLessThan(key.height / 2);
+    expect(key.edge).not.toBe("none");
+    const active = page.locator('.tab-bar [aria-current="page"]');
+    await expect(active).toBeVisible();
+    expect(await active.evaluate((node) => getComputedStyle(node).boxShadow)).not.toBe("none");
+    for (const small of [false, true]) {
+      if (small) {
+        await field.tap();
+        await field.fill("a guess");
+        await visualBand(page, Math.max(304, height - 310));
+      }
+      const bounds = await stage.evaluate((node) => {
+        const box = node.getBoundingClientRect();
+        const range = document.createRange();
+        range.selectNodeContents(node.querySelector(".puzzle-visual-lg, .puzzle-text-layer")!);
+        const clue = range.getBoundingClientRect();
+        const tools = document.querySelector(".puzzle-stage-tools")?.getBoundingClientRect();
+        return {
+          start: clue.left - box.left,
+          end: box.right - clue.right,
+          width: clue.width,
+          clearance: tools?.height ? clue.top - tools.bottom : null,
+          overflow: document.documentElement.scrollWidth - innerWidth,
+        };
+      });
+      expect(bounds.overflow).toBeLessThanOrEqual(0);
+      expect(bounds.start).toBeGreaterThanOrEqual(0);
+      expect(bounds.end).toBeGreaterThanOrEqual(0);
+      expect(bounds.width).toBeGreaterThan(80);
+      if (bounds.clearance !== null) expect(bounds.clearance).toBeGreaterThanOrEqual(0);
+      if (small) {
+        expect((await box(page.locator(".answer-bar"))).bottom).toBeLessThanOrEqual(
+          Math.max(304, height - 310)
+        );
+        await expect(field).toHaveValue("a guess");
+        await field.blur();
+        await visualBand(page, height);
+      }
+    }
+  }
+});
+
+test("the pixel theme keeps touch targets and the date clear of the difficulty", async ({
+  page,
+}) => {
+  await startDaily(page, { letters: true });
+  await page.evaluate(async () => {
+    document.documentElement.dataset.skin = "8bit";
+    await document.fonts.ready;
+  });
+  for (const width of [375, 320, 430]) {
+    await page.setViewportSize({ width, height: 667 });
+    await settle(page);
+    const sizes = await page.evaluate(() => {
+      const date = document.createRange();
+      date.selectNodeContents(document.querySelector(".daily-date")!);
+      const badge = document.querySelector(".daily-difficulty")!.getBoundingClientRect();
+      const keys = Array.from(
+        document.querySelectorAll(
+          "header.play-chrome :is(a,button), .puzzle-stage-tool, .answer-send, .tab-bar-item, .daily-hints"
+        )
+      );
+      return {
+        end: date.getBoundingClientRect().right,
+        start: badge.left,
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        small: keys
+          .filter((key) => {
+            const rect = key.getBoundingClientRect();
+            return (
+              rect.width &&
+              (rect.width < 44 || rect.height < 44 || rect.left < 0 || rect.right > innerWidth)
+            );
+          })
+          .map((key) => key.className),
+        input: parseFloat(getComputedStyle(document.querySelector("textarea")!).fontSize),
+      };
+    });
+    expect(sizes.overflow).toBeLessThanOrEqual(0);
+    expect(sizes.end).toBeLessThanOrEqual(sizes.start);
+    expect(sizes.small).toEqual([]);
+    expect(sizes.input).toBeGreaterThanOrEqual(16);
+  }
+});
+
+test("the account menu opens on the first keystroke and returns focus to the same key", async ({
+  page,
+}) => {
+  await startDaily(page);
+  const trigger = page.getByRole("button", { name: "Account menu", exact: true });
+  await trigger.focus();
+  await page.keyboard.press("ArrowDown");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await trigger.tap();
+  await expect(menu).toBeVisible();
+});
+
+test("a first tap opens the account menu on a new visit", async ({ page }) => {
+  await startDaily(page, { anonymous: true });
+  await page.getByRole("button", { name: /account menu/i }).tap();
+  await expect(page.getByRole("menu")).toBeVisible();
+});
 
 test("the whole answer row tracks a resizing layout without bouncing or losing the draft", async ({
   page,
@@ -145,12 +307,12 @@ test("the next guess can be typed while a reply is pending, without resubmitting
   await field.fill("first");
   await visualBand(page, 480);
   try {
-    await field.press("Enter");
+    await field.press("Control+Enter");
     await expect(check).toHaveAttribute("aria-busy", "true");
     expect(await field.isEditable()).toBe(true);
     await expect(field).toBeFocused();
     await field.fill("second");
-    await field.press("Enter");
+    await field.press("Control+Enter");
     await expect(check).toBeDisabled();
   } finally {
     release();
@@ -160,6 +322,32 @@ test("the next guess can be typed while a reply is pending, without resubmitting
   await expect(field).toHaveValue("second");
   await expect(field).toBeFocused();
   expect(submitted).toEqual(["first"]);
+});
+
+test("retyping the submitted text starts a fresh draft while the reply is pending", async ({
+  page,
+}) => {
+  await startDaily(page);
+  const field = page.getByRole("textbox", { name: "Your answer" });
+  const check = page.getByRole("button", { name: "Submit answer" });
+  const reply = pauseRequest();
+  await page.route("**/api/puzzles/guess", async (route) => {
+    await reply.pending;
+    await wrongGuess(route, "Try looking at the gaps.");
+  });
+  await field.fill("two");
+  try {
+    await field.press("Control+Enter");
+    await expect(check).toHaveAttribute("aria-busy", "true");
+    await field.fill("two more");
+    await field.fill("two");
+  } finally {
+    reply.release();
+  }
+  await expect(check).toHaveAttribute("aria-busy", "false");
+  await expect(page.getByText("Try looking at the gaps.")).toBeVisible();
+  await expect(field).toHaveValue("two");
+  await expect(field).toBeFocused();
 });
 
 test("a guest's first guess keeps the keyboard while their game is created", async ({ page }) => {
@@ -185,7 +373,7 @@ test("a guest's first guess keeps the keyboard while their game is created", asy
   await field.fill("first");
   await visualBand(page, 465);
   try {
-    await field.press("Enter");
+    await field.press("Control+Enter");
     await expect(check).toHaveAttribute("aria-busy", "true");
     await expect(field).toBeFocused();
     await expect(field).toBeEditable();
@@ -243,7 +431,7 @@ test("a duplicate guest guess reconciles without dropping the keyboard or the ne
   await visualBand(page, 465);
   try {
     const resync = page.waitForRequest("**/api/puzzle/session?*");
-    await field.press("Enter");
+    await field.press("Control+Enter");
     await resync;
     await expect(page.getByText(/Already tried/)).toBeVisible();
     await settle(page);
@@ -252,7 +440,7 @@ test("a duplicate guest guess reconciles without dropping the keyboard or the ne
     await expect(field).toBeEditable();
     await field.fill("second");
     await expect(check).toBeDisabled();
-    await field.press("Enter");
+    await field.press("Control+Enter");
   } finally {
     release();
   }
@@ -263,7 +451,7 @@ test("a duplicate guest guess reconciles without dropping the keyboard or the ne
   expect(submitted).toEqual(["first"]);
 });
 
-test("a composition Return cannot spend a turn", async ({ page }) => {
+test("plain Return and IME composition cannot spend a turn", async ({ page }) => {
   await startDaily(page);
   const field = page.getByRole("textbox", { name: "Your answer" });
   let submitted = 0;
@@ -272,13 +460,19 @@ test("a composition Return cannot spend a turn", async ({ page }) => {
     await route.fulfill({ status: 503, json: { success: false, error: "Please try again." } });
   });
   await field.fill("に");
-  await field.dispatchEvent("keydown", { key: "Enter", isComposing: true });
-  await field.dispatchEvent("keydown", { key: "Enter", keyCode: 229 });
+  await field.press("End");
+  await field.press("Enter");
+  await field.press("Shift+Enter");
+  await expect(field).toHaveValue("に\n\n");
+  await field.fill("に");
+  await field.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, isComposing: true });
+  await field.dispatchEvent("keydown", { key: "Enter", metaKey: true, keyCode: 229 });
+  await field.dispatchEvent("keydown", { key: "Enter", ctrlKey: true, repeat: true });
   await settle(page);
   await expect(field).toBeFocused();
   await expect(field).toHaveValue("に");
   expect(submitted).toBe(0);
-  await field.press("Enter");
+  await field.press("Meta+Enter");
   await expect.poll(() => submitted).toBe(1);
 });
 
@@ -391,7 +585,7 @@ test("a long clue can scroll, and new feedback stays above the keyboard", async 
   await page.evaluate(() => document.fonts.ready);
   await visualBand(page, 215, 50);
   await expect(page.getByText(/a face that never smiles/)).toBeVisible();
-  await field.press("Enter");
+  await field.press("Control+Enter");
   const reply = page.getByText(/What do the hands point to/);
   await expect(reply).toBeInViewport({ ratio: 0.98, timeout: 4000 });
   expect(await stage.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
@@ -457,10 +651,10 @@ test("an error can be dismissed above a multiline answer on the smallest phone",
   const draft = "one\ntwo\nthree\nfour\nfive";
   await field.fill(draft);
   await visualBand(page, 232, 76);
-  await field.press("Enter");
+  await field.press("Control+Enter");
   await expect(field).toHaveValue("");
   await field.fill(draft);
-  await field.press("Enter");
+  await field.press("Control+Enter");
   await expect(alert).toBeVisible();
   const answer = await box(row);
   expect(answer.bottom).toBeLessThanOrEqual(303);

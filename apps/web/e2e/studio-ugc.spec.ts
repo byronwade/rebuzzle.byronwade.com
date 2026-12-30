@@ -27,6 +27,38 @@ test.describe("Studio UGC public surfaces", () => {
     ).toBeVisible();
   });
 
+  test("the Studio key clears the phone tabs and presses without motion when requested", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/studio");
+    await live(page);
+    const key = page.getByRole("link", { name: /log in to open studio|create a free account/i });
+    const bottomKey = page.getByRole("link", { name: /browse player puzzles/i });
+    await expect(bottomKey).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const tabs = await page.getByRole("navigation", { name: "Game menu" }).boundingBox();
+    const bottom = await bottomKey.boundingBox();
+    expect(bottom!.y + bottom!.height).toBeLessThanOrEqual(tabs!.y);
+    for (const reducedMotion of ["no-preference", "reduce"] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await key.hover();
+      await expect(key).toHaveCSS("box-shadow", /0px 3px 0px/);
+      await page.mouse.down();
+      try {
+        await expect(key).toHaveCSS("box-shadow", "none");
+        if (reducedMotion === "reduce") {
+          await expect(key).toHaveCSS("transform", "none");
+        } else {
+          await expect(key).not.toHaveCSS("transform", "none");
+        }
+      } finally {
+        await page.mouse.move(2, 2);
+        await page.mouse.up();
+      }
+    }
+  });
+
   test("studio is linked from the site chrome", async ({ page }) => {
     await page.goto("/");
     const studio = page.getByRole("link", { name: /^studio$/i }).first();
@@ -89,13 +121,13 @@ test.describe("Playing a community puzzle", () => {
 
     const answer = page.getByRole("textbox", { name: "Your answer" });
     await answer.fill("tulip");
-    await answer.press("Enter");
+    await answer.press("Control+Enter");
     await expect(page.getByText("Not quite")).toBeVisible();
     await expect(page.getByText("2 attempts left")).toBeVisible();
 
     await page.getByRole("button", { name: /^Hint/ }).click();
     await answer.fill("sunflower");
-    await answer.press("Enter");
+    await answer.press("Control+Enter");
     await expect(page.getByText("You got it! Sun plus flower.")).toBeVisible();
     await expect(answer).toBeDisabled();
     await expect(page.getByRole("button", { name: "Guess" })).toBeDisabled();

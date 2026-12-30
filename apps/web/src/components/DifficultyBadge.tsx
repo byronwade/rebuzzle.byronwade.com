@@ -34,7 +34,7 @@ export function DifficultyBadge({
         <span aria-hidden className={cn("h-1.5 w-1.5 rounded-full", accents.dot)} />
         {name}
         {typeof difficulty === "number" ? (
-          <span className="font-mono text-[11px] tabular-nums opacity-60">{difficulty}/10</span>
+          <span className="text-[11px] tabular-nums">{difficulty}/10</span>
         ) : null}
       </span>
       {showDescription ? (

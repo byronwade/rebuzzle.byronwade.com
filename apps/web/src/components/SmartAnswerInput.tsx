@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight, KeyboardOff } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 interface SmartAnswerInputProps {
@@ -23,19 +23,42 @@ export function SmartAnswerInput({
   isSubmitting = false,
   className,
 }: SmartAnswerInputProps) {
-  const [value, setValue] = useState("");
-
+  const [hasDraft, setHasDraft] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pending = useRef(false);
-  const trimmed = value.trim();
-  const canSubmit = trimmed.length > 0 && !(disabled || isSubmitting);
+  const edits = useRef(0);
+  const canSubmit = hasDraft && !(disabled || isSubmitting);
+
+  const syncField = useCallback((field: HTMLTextAreaElement) => {
+    setHasDraft(field.value.trim().length > 0);
+    if (CSS.supports("field-sizing", "content")) return;
+    field.style.height = "auto";
+    field.style.height = `${Math.min(Math.max(field.scrollHeight, MIN_BAR_HEIGHT), MAX_BAR_HEIGHT)}px`;
+  }, []);
+
+  // Keep the browser's live value and selection. The player may have started
+  // typing on the server-rendered board before React attached its listeners.
+  const attach = useCallback(
+    (field: HTMLTextAreaElement | null) => {
+      textareaRef.current = field;
+      if (field) syncField(field);
+    },
+    [syncField]
+  );
 
   const submit = async () => {
-    if (!canSubmit || pending.current) return;
+    const field = textareaRef.current;
+    if (!field || disabled || isSubmitting || pending.current) return;
+    const answer = field.value.trim();
+    if (!answer) return;
+    const revision = edits.current;
     pending.current = true;
     try {
-      // The player can start the next draft before the server confirms this one.
-      if (await onSubmit(trimmed)) setValue((draft) => (draft === value ? "" : draft));
+      // A newer draft can have exactly the same text as the submitted one.
+      if ((await onSubmit(answer)) && textareaRef.current === field && edits.current === revision) {
+        field.value = "";
+        syncField(field);
+      }
     } finally {
       pending.current = false;
     }
@@ -54,17 +77,19 @@ export function SmartAnswerInput({
   }, [disabled]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
+    if (
+      e.key !== "Enter" ||
+      !(e.ctrlKey || e.metaKey) ||
+      e.shiftKey ||
+      e.altKey ||
+      e.nativeEvent.isComposing ||
+      e.keyCode === 229
+    ) {
+      return;
+    }
     e.preventDefault();
     if (!e.repeat) void submit();
   };
-
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea || CSS.supports("field-sizing", "content")) return;
-    textarea.style.height = "auto";
-    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, MIN_BAR_HEIGHT), MAX_BAR_HEIGHT)}px`;
-  }, [value]);
 
   return (
     <div className={cn("w-full", className)}>
@@ -77,6 +102,7 @@ export function SmartAnswerInput({
         <textarea
           name="answer"
           aria-label="Your answer"
+          aria-description="Enter starts a new line. Press Control or Command plus Enter to check."
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
@@ -87,15 +113,17 @@ export function SmartAnswerInput({
             disabled && "cursor-not-allowed"
           )}
           disabled={disabled}
-          enterKeyHint="go"
+          enterKeyHint="enter"
           inputMode="text"
-          onChange={(event) => setValue(event.target.value)}
+          onInput={(event) => {
+            edits.current++;
+            syncField(event.currentTarget);
+          }}
           onKeyDown={handleKeyDown}
           placeholder="Type your answer…"
-          ref={textareaRef}
+          ref={attach}
           rows={1}
           spellCheck={false}
-          value={value}
         />
 
         <button
@@ -108,6 +136,8 @@ export function SmartAnswerInput({
         </button>
         <button
           aria-label="Submit answer"
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+          title="Check answer (Ctrl or ⌘ + Enter)"
           aria-busy={isSubmitting}
           className={cn(
             "answer-send mb-0.5 flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-lg px-4 font-semibold text-sm",

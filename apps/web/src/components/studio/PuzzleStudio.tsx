@@ -1022,7 +1022,7 @@ export function PuzzleStudio() {
 
   if (!isAuthenticated || isGuest) {
     return (
-      <div className="mx-auto max-w-page px-4 py-12 md:px-6 md:py-16">
+      <div className="mx-auto max-w-page px-4 py-6 md:px-6 md:py-16">
         <div className="max-w-2xl">
           <PageHeader
             className="mb-0 md:mb-0"
@@ -1030,7 +1030,7 @@ export function PuzzleStudio() {
             eyebrow="Studio"
             title="Make a rebus in three steps."
           />
-          <ol className="mt-10 border-border border-t">
+          <ol className="mt-6 border-border border-t md:mt-10">
             {[
               {
                 title: "Build the board",
@@ -1047,7 +1047,7 @@ export function PuzzleStudio() {
               },
             ].map((step, i) => (
               <li
-                className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-4 border-border border-b py-5 md:grid-cols-[3.5rem_minmax(0,1fr)]"
+                className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3 border-border border-b py-3 md:grid-cols-[3.5rem_minmax(0,1fr)] md:gap-4 md:py-5"
                 key={step.title}
               >
                 <span className="pt-1 font-mono text-subtle text-xs tabular-nums">0{i + 1}</span>
@@ -1060,8 +1060,8 @@ export function PuzzleStudio() {
               </li>
             ))}
           </ol>
-          <div className="mt-10 flex flex-col gap-2 sm:flex-row">
-            <Button asChild size="lg">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row md:mt-10">
+            <Button asChild size="lg" variant="brand">
               <Link href={isGuest ? "/signup?next=/studio" : "/login?next=/studio"}>
                 {isGuest ? "Create a free account" : "Log in to open Studio"}
               </Link>

@@ -18,12 +18,15 @@ import {
   writeAppSettings,
 } from "@/lib/app-settings";
 import type { ReactionTier } from "@/lib/game/reactions";
-import { PRIMARY_TABS } from "@/lib/game-menu";
+import { GAME_MENU, PRIMARY_TABS } from "@/lib/game-menu";
 import { notifyLocalStorage, useLocalStorageJson } from "@/lib/hooks/use-local-storage";
 import { playInterfaceSound } from "@/lib/interface-sounds";
 import { cn } from "@/lib/utils";
 
-const PLAY_MENU = PRIMARY_TABS;
+// The phone keeps its five tabs. Desktop also has room for the puzzle editor.
+const PLAY_MENU = GAME_MENU.filter(
+  (item) => PRIMARY_TABS.includes(item) || item.href === "/studio"
+);
 
 export function DailyMasthead({ puzzleType }: { puzzleType?: string }) {
   const { isAuthenticated } = useAuth();
@@ -39,7 +42,7 @@ export function DailyMasthead({ puzzleType }: { puzzleType?: string }) {
           >
             <RebuzzleLogo size="lg" className="play-brand" />
           </AppLink>
-          <nav aria-label="Primary" className="hidden items-center gap-2 lg:flex">
+          <nav aria-label="Primary" className="hidden items-center gap-1 lg:flex xl:gap-2">
             {PLAY_MENU.map(({ href, label }) => (
               <AppLink
                 href={href}
@@ -55,7 +58,7 @@ export function DailyMasthead({ puzzleType }: { puzzleType?: string }) {
             ))}
           </nav>
           <div className="flex items-center gap-0.5 sm:gap-2">
-            <div className="hidden sm:block">
+            <div className="hidden sm:block lg:hidden xl:block">
               <PlayerHud nextPlayTime={null} showCountdown={false} />
             </div>
             <NotificationBadge className="play-key" />

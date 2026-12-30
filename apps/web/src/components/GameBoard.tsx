@@ -63,10 +63,36 @@ import { useGameContext } from "./GameContext";
 import { GuessThread, type ThreadTurn } from "./GuessThread";
 import { HintBadge } from "./HintBadge";
 import { KeyboardAwareLayout } from "./KeyboardAwareLayout";
+import lazyComponent from "./LazyComponent";
 import { PuzzleStage } from "./PuzzleStage";
 import { RevealDock } from "./progression/reveal-dock";
 import { SmartAnswerInput } from "./SmartAnswerInput";
-import { preloadRewards, SolveResultCard } from "./SolveResultCard";
+import type { SolveResultCardProps } from "./SolveResultCard";
+
+// The result UI is only useful after a guess. Start downloading it alongside
+// the first submission and keep the results link usable if the chunk fails.
+const loadResult = () => import("./SolveResultCard");
+const SolveResultCard = lazyComponent<SolveResultCardProps>(
+  () =>
+    loadResult()
+      .then((module) => module.SolveResultCard)
+      .catch(() => ResultLink),
+  {
+    loading: () => (
+      <p role="status" className="p-4 text-center">
+        Loading results…
+      </p>
+    ),
+  }
+);
+
+function ResultLink({ resultsHref }: SolveResultCardProps) {
+  return (
+    <a className="play-key inline-flex min-h-11 items-center px-4" href={resultsHref}>
+      View results
+    </a>
+  );
+}
 
 interface UserStats {
   streak: number;
@@ -797,7 +823,9 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     // Start audio while the browser still considers this a direct user gesture.
     void playInterfaceSound("submit");
     // Any guess can end the day, so what it earned should be ready to show.
-    preloadRewards();
+    void loadResult()
+      .then((module) => module.preloadRewards())
+      .catch(() => {});
 
     // Must have a session cookie before scoring. ensureGuest sets cookies even
     // if React auth state hasn't re-rendered yet — continue after success.
@@ -1717,10 +1745,14 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                           <div className="daily-heading">
                             <h1 className="daily-title">
                               <span className="daily-date">
-                                Daily puzzle
                                 {dateLabel ? (
-                                  <span className="whitespace-nowrap">{` · ${dateLabel}`}</span>
-                                ) : null}
+                                  <span className="whitespace-nowrap">
+                                    <span className="max-[370px]:sr-only">Daily puzzle · </span>
+                                    {dateLabel}
+                                  </span>
+                                ) : (
+                                  "Daily puzzle"
+                                )}
                               </span>
                               {puzzleType === "rebus" ? "Rebus" : getPuzzleTypeName(puzzleType)}
                             </h1>

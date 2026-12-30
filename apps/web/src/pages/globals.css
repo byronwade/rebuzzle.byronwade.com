@@ -32,8 +32,8 @@
     --primary-foreground: 40 38% 95.1%;
 
     /* — Electric blue: design.thorbis.com accent oklch(55.8% .188 264.4) — */
-    --brand: 223 73% 55.3%; /* #3a6ae0 */
-    --brand-hover: 223 75% 63.4%; /* #5b84e8 */
+    --brand: 222.65 72.8% 55.3%; /* #3a6ae0 */
+    --brand-hover: 223 73% 48%;
     --brand-foreground: 0 0% 100%;
 
     --secondary: 39 16% 93.4%;
@@ -49,7 +49,7 @@
     --border: 38 14% 86.8%;
     --border-strong: 36 8% 70%;
     --input: 38 13% 83%;
-    --ring: 223 73% 55.3%;
+    --ring: var(--brand);
 
     /* — Status words (design.thorbis.com closed set) — */
     --link: 223 73% 48%;
@@ -60,11 +60,12 @@
     --destructive-foreground: 0 0% 100%;
 
     /* — Game & progression tokens mapped 1:1 to Thorbis tokens — */
-    --play-outline: hsl(var(--border));
-    --play-shadow: transparent;
-    --play-tint: hsl(var(--inset));
+    --play-outline: color-mix(in srgb, hsl(var(--foreground)) 44%, hsl(var(--card)));
+    --play-shadow: hsl(var(--foreground) / 0.22);
+    --play-tint: color-mix(in srgb, hsl(var(--brand)) 7%, hsl(var(--card)));
     --play-blue: hsl(var(--brand));
-    --play-edge: hsl(var(--brand-hover));
+    --play-edge: color-mix(in srgb, hsl(var(--brand)) 62%, hsl(0 0% 4%));
+    --play-hover: color-mix(in srgb, hsl(var(--brand)) 90%, hsl(0 0% 4%));
     --play-bar: hsl(var(--brand));
     --play-accent: hsl(var(--link));
     --medal-outline: hsl(var(--border-strong));
@@ -139,8 +140,8 @@
     --primary: 40 38% 95.1%;
     --primary-foreground: 0 0% 3.9%;
 
-    --brand: 223 73% 55.3%;
-    --brand-hover: 223 75% 63.4%;
+    --brand: 222.65 72.8% 55.3%;
+    --brand-hover: 223 73% 48%;
     --brand-foreground: 0 0% 100%;
 
     --secondary: 40 1% 14.2%;
@@ -164,11 +165,12 @@
     --destructive: 16 78% 60%;
     --destructive-foreground: 0 0% 100%;
 
-    --play-outline: hsl(var(--border));
-    --play-shadow: transparent;
-    --play-tint: hsl(var(--inset));
+    --play-outline: color-mix(in srgb, hsl(var(--foreground)) 44%, hsl(var(--card)));
+    --play-shadow: hsl(var(--foreground) / 0.22);
+    --play-tint: color-mix(in srgb, hsl(var(--brand)) 7%, hsl(var(--card)));
     --play-blue: hsl(var(--brand));
-    --play-edge: hsl(var(--brand-hover));
+    --play-edge: color-mix(in srgb, hsl(var(--brand)) 62%, hsl(0 0% 4%));
+    --play-hover: color-mix(in srgb, hsl(var(--brand)) 90%, hsl(0 0% 4%));
     --play-bar: hsl(var(--brand));
     --play-accent: hsl(var(--link));
     --medal-outline: hsl(var(--border-strong));
@@ -521,12 +523,12 @@
   }
 
   .rail-item[aria-current="page"] {
-    @apply bg-card text-foreground;
-    box-shadow: var(--shadow-border), var(--shadow-sm);
+    @apply bg-brand font-semibold text-brand-foreground;
+    box-shadow: 0 3px 0 var(--play-edge);
   }
 
   .rail-item[aria-current="page"] .rail-item-icon {
-    @apply bg-brand text-brand-foreground;
+    @apply bg-white/15 text-brand-foreground;
   }
 
   /* The next page is on its way. Waits first, so a quick one never shows it. */
@@ -553,14 +555,6 @@
 
   .tab-bar-item {
     @apply flex h-14 flex-col items-center justify-center gap-1 font-medium text-subtle text-xs transition-colors hover:text-foreground;
-  }
-
-  .tab-bar-item[aria-current="page"] {
-    @apply text-foreground;
-  }
-
-  .tab-bar-item[aria-current="page"] svg {
-    @apply text-brand;
   }
 
   /* Caption label — 12px, medium, sentence case. Thorbis has no all-caps kickers. */
@@ -1130,7 +1124,7 @@
 .puzzle-stage {
   --stage-pad: clamp(1.75rem, 7vh, 3.5rem);
   --stage-min: clamp(150px, 28vh, 280px);
-  --stage-scale: 1.2;
+  --stage-scale: 1;
   --stage-radius: 14px;
 }
 
@@ -1244,6 +1238,8 @@
 .puzzle-stage-content {
   position: relative;
   width: 100%;
+  min-width: 0;
+  container-type: inline-size;
   transform: scale(var(--stage-scale));
   transform-origin: center;
   transition: transform 420ms var(--ease);
@@ -1455,6 +1451,15 @@
   textarea,
   select {
     font-size: max(1rem, 16px);
+  }
+}
+
+/* Sticky navigation should never cover a field or a button brought into
+   view by Tab, an anchor or scrollIntoView. The fixed play screen manages
+   its own visual viewport. */
+@media (max-width: 1023px) {
+  html:has(.tab-bar):not([data-form-keyboard], :has(.game-vv-shell)) {
+    scroll-padding-block: calc(var(--header-height) + 8px) calc(80px + env(safe-area-inset-bottom));
   }
 }
 
@@ -1747,6 +1752,11 @@ html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
 .daily-board[data-fresh] {
   justify-content: safe center;
 }
+/* The clue is already in the HTML. Don't gate the first paint on a staggered entrance. */
+.daily-board[data-fresh] .play-stage > *,
+.daily-board[data-fresh] .puzzle-stage .rb-enter {
+  animation:none;
+}
 .daily-board[data-fresh] .puzzle-area {
   flex: 0 1 auto;
 }
@@ -1781,7 +1791,7 @@ html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
   box-shadow: 0 3px 0 hsl(var(--foreground) / 0.1);
 }
 .daily-board .puzzle-stage-plate:not(.puzzle-stage-plate--paper) {
-  background: #202124;
+  background: #171717;
   background-image: radial-gradient(circle, rgb(255 255 255 / 0.075) 0.8px, transparent 1px);
   background-size: 18px 18px;
 }
@@ -1825,9 +1835,9 @@ html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
 }
 .daily-mark[data-state="current"]{
   color:hsl(var(--brand-foreground));
-  border-color:hsl(var(--brand));
-  background:hsl(var(--brand));
-  box-shadow:none;
+  border-color:var(--play-edge);
+  background:var(--play-blue);
+  box-shadow:0 2px 0 var(--play-edge);
 }
 .daily-mark:is([data-state="close"],[data-state="warm"]){
   color:hsl(var(--warning));
@@ -1840,31 +1850,37 @@ html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
   border-color:hsl(var(--success) / 0.45);
 }
 .daily-board .answer-bar {
-  background:hsl(var(--inset));
-  border:1px solid hsl(var(--input));
-  border-radius:var(--radius);
-  box-shadow:var(--shadow-field);
+  background:hsl(var(--card));
+  border:1.5px solid hsl(var(--foreground) / 0.48);
+  border-radius:.875rem;
+  box-shadow:0 2px 0 var(--play-shadow);
   transform:none;
 }
 .daily-board .answer-bar:focus-within {
   border-color:hsl(var(--ring));
   box-shadow:0 0 0 1px var(--focus-edge), 0 0 0 4px var(--focus-halo);
   outline:none;
-  transform:none;
 }
 .daily-board .answer-send {
-  background:hsl(var(--foreground));
-  color:hsl(var(--background));
-  border-radius:calc(var(--radius) - 2px);
-  box-shadow:var(--shadow-commit);
+  background:var(--play-blue);
+  color:hsl(var(--brand-foreground));
+  border-radius:.625rem;
+  box-shadow:0 3px 0 var(--play-edge);
+  font-weight:700;
 }
 .daily-board .answer-send:disabled {
   opacity:1;
-  color:hsl(var(--subtle-foreground));
-  background:hsl(var(--muted));
-  box-shadow:var(--shadow-border);
+  transform:none;
+  color:hsl(var(--muted-foreground));
+  background:hsl(var(--inset));
+  box-shadow:0 2px 0 hsl(var(--border-strong));
 }
-.daily-board .answer-send:enabled:hover { background:hsl(var(--foreground) / 0.88); color:hsl(var(--background)); }
+.daily-board .answer-send:enabled:hover { background:var(--play-hover); }
+.daily-board .answer-send:enabled:active,
+.daily-card .daily-hints:active,
+.play-chrome .play-link[aria-current="page"]:active,
+.tab-bar .tab-bar-item[aria-current="page"]:active,
+.play-cta:active { box-shadow:none; }
 @media (prefers-reduced-motion:no-preference) {
   .daily-mark[data-settle] { animation:daily-stamp 260ms cubic-bezier(.22,.8,.3,1) both; }
   .daily-board .answer-send:enabled:active { transform:translateY(2px); box-shadow:none; }
@@ -1889,67 +1905,100 @@ html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
   .daily-board .puzzle-stage[data-state="hero"] { --stage-min:90px; --stage-pad:0.5rem; }
 }
 
-/* Play chrome & cards — pure design.thorbis.com planar sheets, 1px rims, ink commits. */
+/* Raised keys and card edges use Thorbis surface and brand colors. */
 .play-chrome .play-brand {
   font-family: var(--font-sans);
   font-size: clamp(1.125rem, 4vw, 1.25rem);
   letter-spacing: -0.03em;
   font-weight: 600;
 }
-.play-chrome .play-key {
+.play-chrome .play-brand > span { font-size:inherit; }
+.play-chrome .bar-content > a, .play-chrome .play-link { min-height:44px; }
+:is(.play-chrome, .game-rail) .play-key {
   position:relative;
   isolation:isolate;
   width:44px;
   height:44px;
   flex:none;
-  color:hsl(var(--muted-foreground));
+  color:hsl(var(--foreground));
   background:transparent;
 }
-.play-chrome .play-key:hover { color:hsl(var(--foreground)); }
-.play-chrome .play-key::before {
+:is(.play-chrome, .game-rail) .play-key::before {
   content:"";
   position:absolute;
   z-index:-1;
-  inset:4px;
-  border:1px solid hsl(var(--border));
+  inset:3px 2px 4px;
+  border:1.5px solid var(--play-outline);
   background:hsl(var(--card));
-  border-radius:9999px;
-  box-shadow:var(--shadow-sm);
+  border-radius:12px;
+  box-shadow:0 2px 0 var(--play-outline);
 }
-.play-chrome .play-key:hover::before { background:hsl(var(--muted)); }
-.play-chrome .play-key:active::before { box-shadow:none; }
-.play-chrome .play-link {
-  border-radius:var(--radius);
-  font-weight:500;
+:is(.play-chrome, .game-rail) .play-key:hover::before { background:var(--play-tint); }
+:is(.play-chrome, .game-rail) .play-key:active::before,
+.rail-item[aria-current="page"]:active { box-shadow:none; }
+.play-chrome .play-link[aria-current="page"], .tab-bar .tab-bar-item[aria-current="page"] {
+  background:var(--play-blue);
+  color:hsl(var(--brand-foreground));
+  box-shadow:0 3px 0 var(--play-edge);
 }
-.play-chrome .play-link[aria-current="page"] {
-  background:hsl(var(--accent));
-  color:hsl(var(--foreground));
-  box-shadow:var(--shadow-border);
-}
-.tab-bar { padding-top:0.375rem; padding-bottom:calc(0.5rem + env(safe-area-inset-bottom)); }
+.play-chrome .play-link { border-radius:0.75rem; font-weight:650; }
+.tab-bar { padding-top:0.4375rem; padding-bottom:calc(0.625rem + env(safe-area-inset-bottom)); }
 .tab-bar .tab-bar-item {
   height:3.125rem;
-  font-size:clamp(.65rem,2.9vw,.75rem);
-  border-radius:var(--radius);
-  color:hsl(var(--subtle-foreground));
-  font-weight:500;
+  font-size:clamp(.625rem,2.68vw,.75rem);
+  border-radius:0.8125rem;
+  color:hsl(var(--muted-foreground));
+  font-weight:600;
 }
-/* Pixel letters are a full em wide, so five labels need smaller ones. */
-html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px); }
-.tab-bar .tab-bar-item[aria-current="page"] {
-  background:transparent;
+/* The pixel face is a full em wide. Keep captions readable, preserve
+   spatial clues on one line and keep 44px targets even at the 12px root. */
+html[data-skin="8bit"] .tab-bar .tab-bar-item {
+  height:50px;
+  font-size:clamp(7px,1.95vw,9px);
+}
+html[data-skin="8bit"] :is(.daily-date, .daily-difficulty, .daily-board textarea) {
+  font-family:var(--font-inter), system-ui, sans-serif;
+  letter-spacing:0;
+}
+html[data-skin="8bit"] .daily-date { font-size:11px; }
+html[data-skin="8bit"] .daily-difficulty > span { font-size:12px; }
+html[data-skin="8bit"] .daily-board textarea { font-size:16px; }
+html[data-skin="8bit"] .daily-card .puzzle-stage[data-state="hero"] .puzzle-stage-plate {
+  padding-top:max(60px, var(--stage-pad));
+}
+html[data-skin="8bit"] .daily-board :is(.puzzle-visual-lg, .puzzle-visual-md) { font-size:clamp(20px, 9cqi, 42px); }
+html[data-skin="8bit"] :is(.puzzle-stage-tool, .answer-hide, .answer-send, .daily-hints, .play-cta) { min-height:44px; }
+html[data-skin="8bit"] :is(.puzzle-stage-tool, .answer-hide, .answer-send) { min-width:44px; }
+html[data-skin="8bit"] .daily-card .daily-hints {
   color:hsl(var(--foreground));
-  box-shadow:none;
+  font-size:10px;
+  padding-inline:8px;
 }
-.tab-bar .tab-bar-item[aria-current="page"] svg { color:hsl(var(--brand)); }
-.tab-bar-item:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
+@media (max-width:430px) {
+  html[data-skin="8bit"] .play-chrome .play-brand { font-size:clamp(11px,3.6vw,14px); gap:6px; }
+  html[data-skin="8bit"] .play-chrome .bar-content { padding-inline:8px; gap:2px; }
+  html[data-skin="8bit"] .daily-card .daily-difficulty > span > span:last-child { display:none; }
+}
+@media (max-width:360px) {
+  html[data-skin="8bit"] .play-chrome .play-brand { font-size:10px; }
+}
+.play-action {
+  box-shadow:0 3px 0 var(--play-edge);
+  touch-action:manipulation;
+}
+.play-action:active { box-shadow:none; }
+/* Keep the focus indicator separate from the key's shadow, even while pressed. */
+:is(.tab-bar-item, .play-action, .play-link, .rail-item, .daily-hints, .answer-send, .puzzle-stage-tool):focus-visible {
+  outline:2px solid hsl(var(--ring));
+  outline-offset:2px;
+}
 .daily-card {
   width:100%;
-  border:1px solid hsl(var(--border));
-  border-radius:var(--radius-sheet);
+  border:2px solid var(--play-outline);
+  border-radius:1.25rem;
   background:hsl(var(--card));
-  box-shadow:var(--shadow-sm);
+  box-shadow:0 4px 0 var(--play-outline);
+  margin-bottom:4px;
   overflow:clip;
 }
 .daily-card .daily-heading {
@@ -1960,11 +2009,11 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
 .daily-card .daily-title {
   display:flex;
   flex-direction:column;
-  gap:0.125rem;
-  font-size:clamp(1.25rem,4vw,1.5rem);
-  line-height:1.2;
-  letter-spacing:-.022em;
-  font-weight:600;
+  gap:0.175rem;
+  font-size:clamp(1.375rem,4.8vw,1.75rem);
+  line-height:1.15;
+  letter-spacing:-.045em;
+  font-weight:750;
   min-width:0;
   flex:1 1 7rem;
 }
@@ -1972,13 +2021,17 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
   font-size:0.75rem;
   letter-spacing:0;
   line-height:1.4;
-  font-weight:500;
-  color:hsl(var(--muted-foreground));
+  font-weight:650;
+  color:var(--play-accent);
 }
 .daily-card .puzzle-stage .puzzle-stage-plate {
   border:none;
   box-shadow:none;
   border-radius:0;
+}
+.daily-card .puzzle-stage[data-state="hero"] .puzzle-stage-plate {
+  /* Give the two utility keys their own space even with a tall or multiline clue. */
+  padding-block:max(3.65rem, var(--stage-pad)) max(1.5rem, calc(var(--stage-pad) - 1rem));
 }
 .daily-card .puzzle-stage .puzzle-stage-plate--paper {
   background:hsl(var(--card));
@@ -1998,6 +2051,8 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
   color:#201b14;
 }
 .puzzle-stage-tool {
+  border-radius:.75rem;
+  box-shadow:0 2px 0 rgb(32 27 20 / .2);
   color:#201b14;
   background:rgb(32 27 20 / 0.05);
   border:1px solid rgb(32 27 20 / 0.14);
@@ -2009,8 +2064,10 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
 .dark .daily-card .puzzle-stage:not(:has(.puzzle-pictogram, img)) ~ .puzzle-stage-tools .puzzle-stage-tool {
   color:#f7f4ee;
   background:rgb(247 244 238 / 0.07);
-  border-color:rgb(247 244 238 / 0.16);
+  border-color:rgb(247 244 238 / 0.28);
+  box-shadow:0 2px 0 rgb(247 244 238 / .22);
 }
+.daily-card .puzzle-stage-tool:active { box-shadow:none; }
 .puzzle-stage[data-surface="cinema"] ~ .puzzle-stage-tools .puzzle-stage-tool:hover,
 .dark .daily-card .puzzle-stage:not(:has(.puzzle-pictogram, img)) ~ .puzzle-stage-tools .puzzle-stage-tool:hover {
   background:rgb(247 244 238 / 0.13);
@@ -2021,45 +2078,45 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
 .daily-card .daily-turns {
   margin:0;
   padding:0.75rem 1rem;
-  background:hsl(var(--inset));
+  background:var(--play-tint);
   border-top:1px solid hsl(var(--border));
 }
 .daily-card .puzzle-stage-toggle-hint { margin:0; padding:.375rem 0; }
 .daily-card .daily-hints {
-  color:hsl(var(--warning));
-  background:hsl(var(--warning) / 0.1);
-  border:1px solid hsl(var(--warning) / 0.28);
-  border-radius:9999px;
+  color:color-mix(in srgb, hsl(var(--warning)) 72%, hsl(var(--foreground)));
+  background:color-mix(in srgb, hsl(var(--warning)) 13%, hsl(var(--card)));
+  border:1px solid hsl(var(--warning) / .66);
+  border-radius:0.75rem;
+  box-shadow:0 2px 0 hsl(var(--warning) / .7);
+  font-weight:650;
 }
-.daily-card .daily-hints:hover { background:hsl(var(--warning) / 0.16); }
-.daily-card .daily-hints:active { background:hsl(var(--warning) / 0.22); }
+.daily-card .daily-hints:hover { background:color-mix(in srgb, hsl(var(--warning)) 20%, hsl(var(--card))); }
 .daily-board .solve-result-card, .play-card {
-  border:1px solid hsl(var(--border));
-  border-radius:var(--radius-sheet);
+  border:2px solid var(--play-outline);
+  border-radius:1.25rem;
   background:hsl(var(--card));
-  box-shadow:var(--shadow-sm);
+  box-shadow:0 4px 0 var(--play-outline);
 }
 
 /* Levels, ranks and medals. The full screen has a stylesheet of its own. */
 @layer components {
   .play-cta {
-    display:inline-flex;
+    display:flex;
     align-items:center;
     justify-content:center;
     width:100%;
-    min-height:2.75rem;
+    min-height:3.25rem;
     padding:.5rem 1.25rem;
-    border-radius:var(--radius);
-    background:hsl(var(--foreground));
-    box-shadow:var(--shadow-commit);
-    color:hsl(var(--background));
-    font-weight:500;
-    font-size:0.9375rem;
+    border-radius:.875rem;
+    background:var(--play-blue);
+    box-shadow:0 4px 0 var(--play-edge);
+    margin-bottom:4px;
+    color:hsl(var(--brand-foreground));
+    font-weight:700;
     touch-action:manipulation;
-    transition:background-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
   }
-  .play-cta:hover { background:hsl(var(--foreground) / 0.88); }
-  .play-cta:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
+  .play-cta:hover { background:var(--play-hover); }
+  .play-cta:focus-visible { outline:3px solid hsl(var(--ring)); outline-offset:3px; }
   .medal-art { display:block; flex:none; overflow:visible; stroke-linejoin:round; }
   .medal-number {
     font-family:var(--font-sans);
@@ -2137,8 +2194,13 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
   .daily-board .play-dock { padding-top:.5rem; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .play-chrome .play-key:active { transform:scale(0.97); }
-  .play-cta:active { transform:scale(0.985); box-shadow:var(--shadow-border); }
+  .play-chrome :is(.play-key, .play-link), .game-rail :is(.play-key, .rail-item), .tab-bar .tab-bar-item,
+  .daily-hints, .play-cta, .puzzle-stage-tool, .daily-board .answer-send {
+    transition:transform 100ms var(--ease), background-color 120ms ease, box-shadow 100ms ease;
+  }
+  .play-chrome :is(.play-key, .play-link):active, .game-rail :is(.play-key, .rail-item):active, .tab-bar .tab-bar-item:active,
+  .daily-card .daily-hints:active, .puzzle-stage-tool:active, .play-action:active { transform:translateY(2px); }
+  .play-cta:active { transform:translateY(3px); }
   .level-bar > [data-grow] { animation:level-fill 700ms var(--ease) 200ms backwards; }
   /* Third place comes up first. */
   .podium-block { animation:podium-rise 420ms var(--ease) calc((4 - var(--place)) * 80ms) backwards; }
