@@ -11,11 +11,11 @@ export const SECURITY_HEADERS: Record<string, string> = {
     : "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com${development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: https: blob:",
-    `connect-src 'self'${development ? " ws: wss:" : ""}`,
+    `connect-src 'self' https://cloudflareinsights.com${development ? " ws: wss:" : ""}`,
     "frame-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",

@@ -4,6 +4,7 @@ import type { UserPuzzleSubmission } from "@/db/models";
 import { timeframeStart } from "@/db/operations";
 import { getAuthenticatedUser } from "@/lib/auth-middleware";
 import { getCachedLeaderboardData } from "@/lib/cache/leaderboard";
+import { toPublicVisual } from "@/lib/game/public-visual";
 import { resolveCurrentStreak } from "@/lib/game/retention-stats";
 import {
   BOARD_SIZE,
@@ -49,12 +50,15 @@ export async function homeData({ search }: PageInput) {
     process.env.REBUZZLE_E2E === "true" &&
     search.test === "extended-daily"
   ) {
+    const riddle = search.clue === "riddle";
     return {
       attemptStatus: { hasAttempt: false, wasSuccessful: false } as AttemptStatus,
       gameData: {
         id: "e2e-extended-daily",
-        puzzle: "🐝 + 4",
-        puzzleType: "rebus",
+        puzzle: riddle
+          ? "I have a face that never smiles. I have two hands but no arms. I stand still while my hands move all day. A tiny wheel at my back lets you turn back time. What am I?"
+          : "🐝 + 4",
+        puzzleType: riddle ? "riddle" : "rebus",
         explanation: "",
         difficulty: 5,
         leaderboard: [],
@@ -65,13 +69,13 @@ export async function homeData({ search }: PageInput) {
       } as PublicGameData,
       previewAllowed: false,
       puzzleDay: null,
-      e2e: true,
+      e2e: { anonymous: search.player === "guest" },
       head: metadataHead({ title: "Daily puzzle test" }),
     };
   }
   return {
     ...(await loadDailyBoard(search.preview === "true")),
-    e2e: false,
+    e2e: null,
     head: metadataHead(
       generatePuzzleMetadata({
         answer: "rebus puzzle",
@@ -125,6 +129,18 @@ export async function puzzleTypeData({ params }: PageInput) {
     ),
   };
 }
+function sanitizeSubmissionVisual(
+  visual: UserPuzzleSubmission["visual"],
+  fallback: string
+): UserPuzzleSubmission["visual"] {
+  return (toPublicVisual(visual) ?? {
+    mode: "unicode",
+    layout: "row",
+    layers: [],
+    unicodeFallback: fallback,
+  }) as unknown as UserPuzzleSubmission["visual"];
+}
+
 function publicPuzzle(row: UserPuzzleSubmission) {
   return {
     id: row.id,
@@ -133,7 +149,7 @@ function publicPuzzle(row: UserPuzzleSubmission) {
     username: row.username,
     status: row.status,
     rebusPuzzle: row.rebusPuzzle,
-    visual: row.visual,
+    visual: sanitizeSubmissionVisual(row.visual, row.rebusPuzzle),
   };
 }
 export async function communityData(_input: PageInput) {
@@ -152,7 +168,7 @@ export async function communityPuzzleData({ params }: PageInput) {
     status: found.status,
     puzzleId: found.puzzleId,
     rebusPuzzle: found.rebusPuzzle,
-    visual: found.visual,
+    visual: sanitizeSubmissionVisual(found.visual, found.rebusPuzzle),
     hints: found.hints,
     techniqueId: found.techniqueId,
   };

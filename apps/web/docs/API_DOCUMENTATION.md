@@ -463,7 +463,8 @@ Choose one scheduled email. The player comes from the session. `preference` is `
 Turn off every subscription that belongs to the signed-in player. A form post to
 `/api/notifications/email/unsubscribe?email=…` turns off that one address without a session: mail apps
 send `List-Unsubscribe=One-Click` and get JSON, and the `/unsubscribe` page is redirected back to
-itself. `GET` with the same query does it too and answers JSON with `format=json`.
+itself. `GET` changes nothing, because mail scanners open links: it leads to that page, which asks
+first.
 
 **Request Body (JSON):** the player's own `userId` or `email`.
 

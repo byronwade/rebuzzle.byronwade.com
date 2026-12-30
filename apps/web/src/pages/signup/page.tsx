@@ -199,7 +199,7 @@ export default function SignupPage() {
 
   return (
     <AuthShell
-      description="Free, and it keeps your streak, points and achievements on every device."
+      description="Free, and it keeps your streak, points and medals on every device."
       footer={
         <p>
           Already have an account?{" "}
@@ -308,4 +308,4 @@ export default function SignupPage() {
   );
 }
 
-const SIGNUP_PERKS = ["Streak and stats", "Leaderboard rank", "Achievements", "Daily reminders"];
+const SIGNUP_PERKS = ["Streak and stats", "Leaderboard rank", "Medals", "Daily reminders"];

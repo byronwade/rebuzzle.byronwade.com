@@ -4,27 +4,24 @@ import { sanitizePictogramSvg } from "@/ai/puzzle-agent/visual/sanitize-svg";
 
 /** Selection metadata only; grading and publication independently recheck approval. */
 export async function listApprovedOriginalArtwork() {
-  const rows = await Promise.all(
-    listOriginalPictogramCandidates().map(async (asset) => {
-      try {
-        const approved = await originalArtworkPromotionService.findEligible(asset.assetId);
-        const svg = sanitizePictogramSvg(asset.svg);
-        if (!approved || approved.assetId !== asset.assetId || !svg) return null;
-        return {
-          id: asset.assetId,
-          concept: asset.concept,
-          canonicalConcept: asset.concept,
-          svg,
-          approvedReadings: [...asset.approvedReadings],
-          searchAliases: [...asset.searchAliases],
-          commonConfusions: [...asset.commonConfusions],
-          readingPolicyVersion: asset.readingPolicyVersion,
-          provenance: asset.provenance,
-        };
-      } catch {
-        return null;
-      }
-    })
-  );
-  return rows.filter((row): row is NonNullable<typeof row> => row !== null);
+  const eligible = await originalArtworkPromotionService.listEligibleAssetIds().catch(() => null);
+  if (!eligible?.size) return [];
+  return listOriginalPictogramCandidates().flatMap((asset) => {
+    if (!eligible.has(asset.assetId)) return [];
+    const svg = sanitizePictogramSvg(asset.svg);
+    if (!svg) return [];
+    return [
+      {
+        id: asset.assetId,
+        concept: asset.concept,
+        canonicalConcept: asset.concept,
+        svg,
+        approvedReadings: [...asset.approvedReadings],
+        searchAliases: [...asset.searchAliases],
+        commonConfusions: [...asset.commonConfusions],
+        readingPolicyVersion: asset.readingPolicyVersion,
+        provenance: asset.provenance,
+      },
+    ];
+  });
 }

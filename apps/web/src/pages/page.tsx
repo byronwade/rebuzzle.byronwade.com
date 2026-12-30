@@ -23,9 +23,8 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: light)", color: "#f7f4ee" },
     { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
   ],
-  // Android/Chrome: shrink the layout viewport with the keyboard so flex shells
-  // and dvh track the visible band. iOS Safari ignores this (no-op) and we pin
-  // to visualViewport in VisualViewportShell instead.
+  // Prefer a resized layout. VisualViewportShell handles browsers that pan or
+  // shrink just the visual viewport as well.
   // https://developer.chrome.com/blog/viewport-resize-behavior
   interactiveWidget: "resizes-content",
 };
@@ -59,17 +58,21 @@ function PuzzleContent({ params }: { params: { preview: boolean; test: string } 
 
   if (e2e)
     return (
-      <Layout isGamePage puzzleType="rebus">
+      <Layout isGamePage puzzleType={gameData.puzzleType}>
         <AuthProvider
-          initialSession={{
-            authenticated: true,
-            user: {
-              id: "e2e-player",
-              username: "Player",
-              email: "player@example.com",
-              isGuest: false,
-            },
-          }}
+          initialSession={
+            e2e.anonymous
+              ? { authenticated: false, user: null }
+              : {
+                  authenticated: true,
+                  user: {
+                    id: "e2e-player",
+                    username: "Player",
+                    email: "player@example.com",
+                    isGuest: false,
+                  },
+                }
+          }
         >
           <GameBoard gameData={gameData} />
         </AuthProvider>

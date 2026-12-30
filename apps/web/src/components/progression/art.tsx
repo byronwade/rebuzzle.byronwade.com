@@ -21,15 +21,15 @@ import type { Tier } from "@/lib/progression/types";
  */
 
 export const TIER_COLOR: Readonly<Record<Tier, { fill: string; ink: string }>> = {
-  bronze: { fill: "#e0955a", ink: "#2b1606" },
-  silver: { fill: "#cfd6e2", ink: "#1b2233" },
-  gold: { fill: "#ffc73d", ink: "#2c1e00" },
-  diamond: { fill: "#8fdcf5", ink: "#06293a" },
-  hidden: { fill: "#264fc5", ink: "#ffc73d" },
-  impossible: { fill: "#171b2d", ink: "#ffffff" },
+  bronze: { fill: "#c77d48", ink: "#201b14" },
+  silver: { fill: "#dcd8cf", ink: "#201b14" },
+  gold: { fill: "#eab842", ink: "#201b14" },
+  diamond: { fill: "#8ac7e0", ink: "#0f2430" },
+  hidden: { fill: "#3a6ae0", ink: "#f7f4ee" },
+  impossible: { fill: "#201b14", ink: "#f7f4ee" },
 };
 
-const GOLD = "#ffc73d";
+const GOLD = "#eab842";
 
 function MedalNumber({ target, tier, fill }: { target: number; tier: Tier; fill: string }) {
   if (tier === "hidden") return null;
@@ -95,7 +95,7 @@ function Engraving({ tier }: { tier: Tier }) {
 function Lace({ won }: { won: number }) {
   return (
     <>
-      {won < 1 ? <path d={LACE} fill="none" stroke="#6b7394" strokeWidth="1.1" /> : null}
+      {won < 1 ? <path d={LACE} fill="none" stroke="#6e6a63" strokeWidth="1.1" /> : null}
       {won > 0 ? (
         <path
           className="medal-lace"
@@ -111,7 +111,7 @@ function Lace({ won }: { won: number }) {
         <circle
           cx={x.toFixed(2)}
           cy={y.toFixed(2)}
-          fill={won < 1 ? "#b4bad3" : "#fff"}
+          fill={won < 1 ? "#8f8b84" : "#fff"}
           key={x}
           r="1.6"
         />
@@ -150,7 +150,7 @@ export function MedalArt({
       <>
         <path d={body} fill={fill} stroke="var(--medal-outline)" strokeWidth="2.5" />
         <Lace won={progress} />
-        <MedalNumber fill="#b4bad3" target={target} tier={tier} />
+        <MedalNumber fill="#8f8b84" target={target} tier={tier} />
       </>
     ) : (
       <>
@@ -242,8 +242,8 @@ export function RankEmblem({ emblem, reached = true, bare = false, className }: 
     <svg aria-hidden="true" className={`medal-art ${className ?? ""}`} viewBox="0 0 100 100">
       {bare ? null : reached ? (
         <>
-          <circle cx="50" cy="55" fill="#142976" r="43" />
-          <circle cx="50" cy="50" fill="#264fc5" r="43" />
+          <circle cx="50" cy="55" fill="#1e3f99" r="43" />
+          <circle cx="50" cy="50" fill="#3a6ae0" r="43" />
         </>
       ) : (
         <circle

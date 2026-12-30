@@ -125,10 +125,12 @@ export function BrowserReminder() {
   return (
     <Section>
       <RadioGroup
+        aria-busy={busy}
         aria-label="Reminder time"
         className="grid-cols-3 gap-2"
-        disabled={busy}
         onValueChange={(value) => {
+          // Ignored rather than disabled while saving, or arrow keys would lose their place.
+          if (busy) return;
           const next = Number(value) as ReminderHour;
           setHour(next);
           if (isOn) void change(() => changeReminderHour(next));

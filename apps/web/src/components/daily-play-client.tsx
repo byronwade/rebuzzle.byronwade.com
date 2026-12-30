@@ -18,13 +18,12 @@ import {
   writeAppSettings,
 } from "@/lib/app-settings";
 import type { ReactionTier } from "@/lib/game/reactions";
-import { GAME_MENU } from "@/lib/game-menu";
+import { PRIMARY_TABS } from "@/lib/game-menu";
 import { notifyLocalStorage, useLocalStorageJson } from "@/lib/hooks/use-local-storage";
 import { playInterfaceSound } from "@/lib/interface-sounds";
 import { cn } from "@/lib/utils";
 
-// How to play has its own button in this masthead.
-const PLAY_MENU = GAME_MENU.filter(({ href }) => href !== "/how-it-works");
+const PLAY_MENU = PRIMARY_TABS;
 
 export function DailyMasthead({ puzzleType }: { puzzleType?: string }) {
   const { isAuthenticated } = useAuth();
@@ -55,14 +54,14 @@ export function DailyMasthead({ puzzleType }: { puzzleType?: string }) {
               </AppLink>
             ))}
           </nav>
-          <div className="touch-targets flex items-center gap-0.5 sm:gap-2">
+          <div className="flex items-center gap-0.5 sm:gap-2">
             <div className="hidden sm:block">
               <PlayerHud nextPlayTime={null} showCountdown={false} />
             </div>
-            <NotificationBadge />
+            <NotificationBadge className="play-key" />
             <SoundSwitch enabled={sound} />
             <InfoButton puzzleType={puzzleType} />
-            <UserMenu isAuthenticated={isAuthenticated} />
+            <UserMenu compact isAuthenticated={isAuthenticated} />
           </div>
         </div>
       </header>

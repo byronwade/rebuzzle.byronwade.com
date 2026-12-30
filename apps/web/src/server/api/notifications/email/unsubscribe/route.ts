@@ -95,44 +95,9 @@ export async function POST(req: Request) {
 
 /**
  * GET /api/notifications/email/unsubscribe
- * Turns off the subscription the link names. Emails link to the page instead, because mail
- * scanners open links.
+ * Changes nothing. Mail scanners open this address too, so it leads to the page that asks first.
  */
-export async function GET(req: Request) {
-  try {
-    const url = new URL(req.url);
-    const wantsJson =
-      url.searchParams.get("format") === "json" ||
-      (req.headers.get("accept") || "").includes("application/json");
-
-    if (!(await turnOffByLink(url))) {
-      if (wantsJson) {
-        return HttpResponse.json(
-          { success: false, error: "Email or user ID is required" },
-          { status: 400 }
-        );
-      }
-      return HttpResponse.redirect(new URL("/unsubscribe?error=missing-params", req.url));
-    }
-
-    if (wantsJson) {
-      return HttpResponse.json({
-        success: true,
-        message: "Email notifications disabled",
-      });
-    }
-    return HttpResponse.redirect(new URL("/unsubscribe?success=true", req.url));
-  } catch (error) {
-    console.error("[Notifications] Unsubscribe error:", error);
-    const wantsJson =
-      new URL(req.url).searchParams.get("format") === "json" ||
-      (req.headers.get("accept") || "").includes("application/json");
-    if (wantsJson) {
-      return HttpResponse.json(
-        { success: false, error: "Failed to disable email notifications" },
-        { status: 500 }
-      );
-    }
-    return HttpResponse.redirect(new URL("/unsubscribe?error=server-error", req.url));
-  }
+export function GET(req: Request) {
+  const { search } = new URL(req.url);
+  return HttpResponse.redirect(new URL(`/unsubscribe${search}`, req.url));
 }

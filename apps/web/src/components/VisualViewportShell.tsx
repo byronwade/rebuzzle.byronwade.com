@@ -2,9 +2,10 @@
 
 import { type ReactNode, useEffect, useRef } from "react";
 import {
-  getVisualViewportFrame,
+  activeEditor,
   subscribeVisualViewportGeometry,
   useVisualViewportFrame,
+  type VisualViewportFrame,
 } from "@/lib/hooks/useVisualViewport";
 import { cn } from "@/lib/utils";
 
@@ -13,8 +14,7 @@ interface VisualViewportShellProps {
   className?: string;
 }
 
-function applyShellGeometry(el: HTMLElement) {
-  const frame = getVisualViewportFrame();
+function applyShellGeometry(el: HTMLElement, frame: VisualViewportFrame) {
   const height = Math.max(frame.height, 0);
   const top = frame.top;
 
@@ -23,8 +23,6 @@ function applyShellGeometry(el: HTMLElement) {
   el.style.height = height > 0 ? `${height}px` : "100dvh";
   el.style.transform = top > 0 ? `translate3d(0, ${top}px, 0)` : "none";
   el.style.setProperty("--vv-height", height > 0 ? `${height}px` : "100dvh");
-  el.style.setProperty("--vv-top", `${top}px`);
-  el.style.setProperty("--keyboard-inset", `${frame.keyboardInset}px`);
 }
 
 /**
@@ -44,12 +42,37 @@ export function VisualViewportShell({ children, className }: VisualViewportShell
     const el = ref.current;
     if (!el) return;
 
-    el.style.willChange = "transform, height";
-
-    applyShellGeometry(el);
-    return subscribeVisualViewportGeometry(() => {
-      applyShellGeometry(el);
+    // The fresh puzzle is centred. Measure once on focus, before the first resize.
+    // Spend the empty space below the answer before moving the answer itself.
+    let restingBottom = 0;
+    let tabHeight = 0;
+    let row: HTMLElement | null = null;
+    const rememberAnswer = () => {
+      const answer = activeEditor()?.closest<HTMLElement>(".answer-bar");
+      if (!answer || !el.contains(answer) || el.hasAttribute("data-typing")) return;
+      row = answer;
+      restingBottom = Math.round(answer.getBoundingClientRect().bottom);
+      tabHeight = el.querySelector<HTMLElement>(".tab-bar")?.offsetHeight ?? 0;
+    };
+    rememberAnswer();
+    el.addEventListener("focusin", rememberAnswer);
+    const unsubscribe = subscribeVisualViewportGeometry((next) => {
+      applyShellGeometry(el, next);
+      const editor = activeEditor();
+      if (!row?.isConnected || (editor && !row.contains(editor)) || !next.keyboardRise) {
+        el.removeAttribute("data-typing");
+        return;
+      }
+      // Leave the tabs alone for browser toolbar changes. Once the keyboard
+      // takes their place, reclaim those pixels without moving the field.
+      el.dataset.typing = next.isKeyboardOpen ? "keyboard" : "adjusting";
+      const available = next.height - (next.isKeyboardOpen ? 0 : tabHeight);
+      el.style.setProperty("--answer-space", `${Math.max(10, available - restingBottom)}px`);
     });
+    return () => {
+      el.removeEventListener("focusin", rememberAnswer);
+      unsubscribe();
+    };
   }, []);
 
   return (

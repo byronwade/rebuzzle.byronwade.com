@@ -1,0 +1,156 @@
+import type { PuzzleVisual } from "@/lib/gameSettings";
+
+export interface LocalJournalEntry {
+  puzzleId: string;
+  puzzleDate: string;
+  puzzleType: string;
+  clue: string;
+  answer: string;
+  explanation: string;
+  won: boolean;
+  attempts: number;
+  hintsUsed: number | null;
+  visual?: PuzzleVisual;
+  hints: string[];
+  note: string;
+  noteRevision: number;
+}
+
+const MAX_THOUGHT_LENGTH = 600;
+
+function journalStorageKey(userId: string | null | undefined): string {
+  return `rebuzzle:journal:${userId || "guest"}`;
+}
+
+function thoughtStorageKey(userId: string | null | undefined, puzzleId: string): string {
+  return `rebuzzle:daily-thought:${userId || "guest"}:${puzzleId}`;
+}
+
+export function readLocalJournal(userId: string | null | undefined): LocalJournalEntry[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = window.localStorage.getItem(journalStorageKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is LocalJournalEntry =>
+        Boolean(item) &&
+        typeof item.puzzleId === "string" &&
+        typeof item.puzzleDate === "string" &&
+        typeof item.answer === "string"
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function recordLocalJournalEntry(
+  userId: string | null | undefined,
+  entry: Omit<LocalJournalEntry, "note" | "noteRevision"> & {
+    note?: string;
+    noteRevision?: number;
+  }
+): void {
+  if (typeof window === "undefined" || !entry.puzzleId || !entry.answer) return;
+  try {
+    const current = readLocalJournal(userId);
+    const existing = current.find((item) => item.puzzleId === entry.puzzleId);
+    const merged: LocalJournalEntry = {
+      ...entry,
+      note: entry.note ?? existing?.note ?? "",
+      noteRevision: entry.noteRevision ?? existing?.noteRevision ?? 0,
+    };
+    const next = [merged, ...current.filter((item) => item.puzzleId !== entry.puzzleId)]
+      .sort((a, b) => b.puzzleDate.localeCompare(a.puzzleDate))
+      .slice(0, 365);
+    window.localStorage.setItem(journalStorageKey(userId), JSON.stringify(next));
+  } catch {
+    // Storage quota or privacy mode must never interrupt gameplay.
+  }
+}
+
+export function updateLocalJournalNote(
+  userId: string | null | undefined,
+  puzzleId: string,
+  note: string,
+  noteRevision = 0
+): LocalJournalEntry[] {
+  const current = readLocalJournal(userId);
+  const next = current.map((item) =>
+    item.puzzleId === puzzleId ? { ...item, note, noteRevision } : item
+  );
+  if (typeof window !== "undefined") {
+    try {
+      window.localStorage.setItem(journalStorageKey(userId), JSON.stringify(next));
+    } catch {}
+  }
+  return next;
+}
+
+export function exportJournalText(entries: readonly LocalJournalEntry[]): string {
+  if (entries.length === 0) return "Rebuzzle Journal\n\nNo completed puzzles saved yet.";
+  const lines = ["Rebuzzle Journal", "================", ""];
+  for (const entry of entries) {
+    const outcome = entry.won
+      ? `Solved in ${entry.attempts} ${entry.attempts === 1 ? "guess" : "guesses"}`
+      : "Revealed";
+    lines.push(`${entry.puzzleDate} · ${entry.puzzleType.toUpperCase()} · ${outcome}`);
+    if (entry.clue) lines.push(`Clue: ${entry.clue}`);
+    lines.push(`Answer: ${entry.answer}`);
+    if (entry.explanation) lines.push(`Why: ${entry.explanation}`);
+    if (entry.note.trim()) lines.push(`Note: ${entry.note.trim()}`);
+    lines.push("");
+  }
+  return lines.join("\n");
+}
+
+export function readDailyThought(
+  userId: string | null | undefined,
+  puzzleId: string | null | undefined,
+  expiresAt?: Date | string | null
+): string {
+  if (typeof window === "undefined" || !puzzleId) return "";
+  if (expiresAt) {
+    const expiryMs = typeof expiresAt === "string" ? Date.parse(expiresAt) : expiresAt.getTime();
+    if (Number.isFinite(expiryMs) && expiryMs <= Date.now()) {
+      clearDailyThought(userId, puzzleId);
+      return "";
+    }
+  }
+  try {
+    return (window.localStorage.getItem(thoughtStorageKey(userId, puzzleId)) ?? "").slice(
+      0,
+      MAX_THOUGHT_LENGTH
+    );
+  } catch {
+    return "";
+  }
+}
+
+export function writeDailyThought(
+  userId: string | null | undefined,
+  puzzleId: string | null | undefined,
+  thought: string
+): string {
+  const clipped = thought.slice(0, MAX_THOUGHT_LENGTH);
+  if (typeof window === "undefined" || !puzzleId) return clipped;
+  try {
+    if (!clipped.trim()) {
+      window.localStorage.removeItem(thoughtStorageKey(userId, puzzleId));
+    } else {
+      window.localStorage.setItem(thoughtStorageKey(userId, puzzleId), clipped);
+    }
+  } catch {}
+  return clipped;
+}
+
+export function clearDailyThought(
+  userId: string | null | undefined,
+  puzzleId: string | null | undefined
+): void {
+  if (typeof window === "undefined" || !puzzleId) return;
+  try {
+    window.localStorage.removeItem(thoughtStorageKey(userId, puzzleId));
+  } catch {}
+}

@@ -69,14 +69,29 @@ export async function POST(request: Request) {
       notificationType === "REFUND" ||
       notificationType === "REVOKE";
     if (isRefundReversed || isRevocation) {
+      const environment = String(transaction.environment ?? data.environment ?? "unknown");
       await db.storeKitOps.applyNotification({
         transactionId: transaction.transactionId,
         productId: transaction.productId,
-        environment: String(transaction.environment ?? data.environment ?? "unknown"),
+        environment,
         notificationType,
         signedDate,
         revoked: !isRefundReversed,
       });
+      if (
+        typeof transaction.originalTransactionId === "string" &&
+        transaction.originalTransactionId &&
+        transaction.originalTransactionId !== transaction.transactionId
+      ) {
+        await db.storeKitOps.applyNotification({
+          transactionId: transaction.originalTransactionId,
+          productId: transaction.productId,
+          environment,
+          notificationType,
+          signedDate,
+          revoked: !isRefundReversed,
+        });
+      }
     }
   } catch (error) {
     console.error("Unable to persist App Store revocation notification:", error);

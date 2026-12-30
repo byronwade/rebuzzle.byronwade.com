@@ -3,7 +3,7 @@ import { getAuthenticatedUser } from "@/lib/auth-middleware";
 import { sendNotificationWelcomeEmail } from "@/lib/notifications/email-service";
 import { GET as status } from "../status/route";
 import { POST as subscribe } from "../subscribe/route";
-import { POST as unsubscribe } from "../unsubscribe/route";
+import { GET as openLink, POST as unsubscribe } from "../unsubscribe/route";
 
 jest.mock("@/db/mongodb", () => ({ getCollection: jest.fn() }));
 jest.mock("@/lib/auth-middleware", () => ({ getAuthenticatedUser: jest.fn() }));
@@ -191,6 +191,16 @@ describe("the link in an email", () => {
       );
     }
     expect((await press("", new URLSearchParams(oneClick))).status).toBe(400);
+  });
+
+  it("changes nothing when it is only opened, as mail scanners do", () => {
+    const link =
+      "https://rebuzzle.test/api/notifications/email/unsubscribe?email=player%40example.com";
+    expect(openLink(new Request(link)).headers.get("location")).toBe(
+      "https://rebuzzle.test/unsubscribe?email=player%40example.com"
+    );
+    expect(updateOne).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
   });
 
   it("brings the button on our own page back to that page", async () => {

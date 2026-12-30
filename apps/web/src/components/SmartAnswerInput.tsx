@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, KeyboardOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -27,37 +27,31 @@ export function SmartAnswerInput({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const pending = useRef(false);
-  const refocusAfterSubmitRef = useRef(false);
   const trimmed = value.trim();
   const canSubmit = trimmed.length > 0 && !(disabled || isSubmitting);
 
   const submit = async () => {
     if (!canSubmit || pending.current) return;
     pending.current = true;
-    refocusAfterSubmitRef.current = document.activeElement === textareaRef.current;
     try {
+      // The player can start the next draft before the server confirms this one.
       if (await onSubmit(trimmed)) setValue((draft) => (draft === value ? "" : draft));
     } finally {
       pending.current = false;
     }
   };
 
-  useEffect(() => {
-    if (isSubmitting || disabled || !refocusAfterSubmitRef.current) return;
-    refocusAfterSubmitRef.current = false;
-    // Only when focus fell to the page; a player who moved to another control keeps it.
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    textareaRef.current?.focus({ preventScroll: true });
-  }, [isSubmitting, disabled]);
-
   // With a mouse and keyboard, start ready to type. Touch devices wait for a tap so the
   // keyboard doesn't cover the puzzle on load.
   useEffect(() => {
-    if (window.matchMedia("(pointer: fine)").matches) {
+    if (
+      !disabled &&
+      document.activeElement === document.body &&
+      window.matchMedia("(pointer: fine)").matches
+    ) {
       textareaRef.current?.focus({ preventScroll: true });
     }
-  }, []);
+  }, [disabled]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || e.keyCode === 229) return;
@@ -77,7 +71,7 @@ export function SmartAnswerInput({
       <div
         className={cn(
           "answer-bar flex items-end gap-2 rounded-xl border border-input bg-inset py-1.5 pr-1.5 pl-4 shadow-[var(--shadow-field)]",
-          (disabled || isSubmitting) && "opacity-60"
+          disabled && "opacity-60"
         )}
       >
         <textarea
@@ -90,9 +84,9 @@ export function SmartAnswerInput({
             "max-h-[112px] min-h-[44px] min-w-0 flex-1 [field-sizing:content] resize-none border-0 bg-transparent py-3 text-base text-foreground outline-none",
             "placeholder:text-subtle focus-visible:shadow-none",
             "touch-manipulation [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-            (disabled || isSubmitting) && "cursor-not-allowed"
+            disabled && "cursor-not-allowed"
           )}
-          disabled={disabled || isSubmitting}
+          disabled={disabled}
           enterKeyHint="go"
           inputMode="text"
           onChange={(event) => setValue(event.target.value)}
@@ -105,6 +99,14 @@ export function SmartAnswerInput({
         />
 
         <button
+          aria-label="Hide keyboard"
+          className="answer-hide h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground focus-ring"
+          onClick={() => textareaRef.current?.blur()}
+          type="button"
+        >
+          <KeyboardOff aria-hidden className="size-5" />
+        </button>
+        <button
           aria-label="Submit answer"
           aria-busy={isSubmitting}
           className={cn(
@@ -114,9 +116,13 @@ export function SmartAnswerInput({
           )}
           disabled={!canSubmit}
           onClick={() => void submit()}
+          onPointerDown={(event) => {
+            // Tapping Check must not dismiss and reopen a keyboard already in use.
+            if (document.activeElement === textareaRef.current) event.preventDefault();
+          }}
           type="button"
         >
-          Check
+          <span className="answer-label">Check</span>
           {isSubmitting ? (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
           ) : (

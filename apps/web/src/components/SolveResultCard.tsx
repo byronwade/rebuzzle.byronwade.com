@@ -4,6 +4,7 @@ import { Check, Flame, Lock, Trophy } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
+import { DailySolvePulseCard } from "@/components/daily-parity-controls-client";
 import { EnhancedShareButton } from "@/components/EnhancedShareButton";
 import lazyComponent from "@/components/LazyComponent";
 import { RewardsPlaceholder, RewardsUnavailable } from "@/components/progression/rewards-states";
@@ -400,6 +401,24 @@ export function SolveResultCard({
             {success || showAnswer ? "Full results" : "See the answer"}
           </Link>
         </Button>
+      </div>
+
+      <DailySolvePulseCard
+        attempts={attempts}
+        className="mt-3"
+        puzzleId={puzzleId}
+        solved={success}
+      />
+
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/50 px-3.5 py-2.5 text-xs">
+        <span className="text-muted-foreground">Want another clue while today resets?</span>
+        <Link
+          className="focus-ring inline-flex min-h-9 items-center font-semibold text-foreground underline-offset-4 hover:underline"
+          data-testid="practicePastPuzzleLink"
+          href="/archive"
+        >
+          Practice a past puzzle →
+        </Link>
       </div>
 
       {puzzleId ? (

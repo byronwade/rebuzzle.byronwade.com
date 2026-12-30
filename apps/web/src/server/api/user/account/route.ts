@@ -42,6 +42,7 @@ export async function DELETE(request: Request) {
           "dailyProgressBackfills",
           "practiceRoundTokens",
           "journalNotes",
+          "storeKitAccountEntitlements",
           "gameSessions",
           "userAchievements",
           "pushSubscriptions",

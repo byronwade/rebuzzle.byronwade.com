@@ -11,6 +11,11 @@ export function createMongoOriginalArtworkPromotionRepository(): OriginalArtwork
     async find(assetId) {
       return collection().findOne({ _id: assetId });
     },
+    async findApproved(assetIds) {
+      return collection()
+        .find({ _id: { $in: assetIds }, status: "approved" }, { projection: { auditHistory: 0 } })
+        .toArray();
+    },
     async save(record, expectedStatusVersion) {
       if (expectedStatusVersion === 0) {
         try {

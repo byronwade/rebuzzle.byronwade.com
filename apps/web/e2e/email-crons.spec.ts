@@ -15,7 +15,9 @@ test.describe("Notification cron contracts", () => {
     expect(res.status()).toBe(401);
   });
 
-  test("cron accepts Bearer CRON_SECRET (503 without a database or puzzle)", async ({ request }) => {
+  test("cron accepts Bearer CRON_SECRET (503 without a database or puzzle)", async ({
+    request,
+  }) => {
     for (const job of ["send-notifications", "send-blog-emails", "streak-reminder"]) {
       const response = await request.get(`/api/cron/${job}`, {
         headers: { Authorization: `Bearer ${CRON_SECRET}` },
@@ -24,10 +26,14 @@ test.describe("Notification cron contracts", () => {
     }
   });
 
-  test("unsubscribe JSON endpoint is public (not 401)", async ({ request }) => {
-    const res = await request.get(
-      "/api/notifications/email/unsubscribe?email=e2e-player%40example.com&format=json"
-    );
-    expect(res.status()).not.toBe(401);
+  test("a mail app's unsubscribe button works signed out, and opening the link only asks", async ({
+    request,
+  }) => {
+    const link = "/api/notifications/email/unsubscribe?email=e2e-player%40example.com";
+    const pressed = await request.post(link, { form: { "List-Unsubscribe": "One-Click" } });
+    expect(pressed.status()).not.toBe(401);
+    const opened = await request.get(link, { maxRedirects: 0 });
+    expect(opened.status()).toBe(307);
+    expect(opened.headers().location).toContain("/unsubscribe?email=e2e-player%40example.com");
   });
 });

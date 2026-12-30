@@ -126,7 +126,9 @@ Tests exercise domain behavior without paid model calls or real notification del
 
 `wrangler.jsonc` names `rebuzzle-byronwade-com`, targets `2026-12-26`, enables Node compatibility, uses smart placement, and enables warning/error logs. Production builds suppress log/info/debug calls, automatic invocation logs are disabled, and observability redacts query strings. It contains no custom-domain routes or DNS mutations.
 
-Cloudflare builds every push in the repository root with `npm run build`. It then runs `npx wrangler deploy` for `main` and `npx wrangler preview` for other branches. The tracked `.wrangler/deploy/config.json` in that folder points Wrangler at the built Worker, `apps/web/dist/server/wrangler.json`. The result shows up on the commit as the check “Workers Builds”.
+Cloudflare builds every push in the repository root with `npm run build`, and uploads `main` with `npx wrangler deploy`. The tracked `.wrangler/deploy/config.json` in that folder points Wrangler at the built Worker, `apps/web/dist/server/wrangler.json`. The result shows up on the commit as the check “Workers Builds”.
+
+On other branches that check fails, because it runs `npx wrangler preview` and `wrangler.jsonc` has no `previews` block. Previews are public and get none of the production secrets, so adding one is a separate decision.
 
 To release by hand instead:
 

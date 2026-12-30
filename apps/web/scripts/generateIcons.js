@@ -65,6 +65,20 @@ async function ico(sizes) {
   return Buffer.concat([head, ...images]);
 }
 
+/** The mark on a warm light tile, for dark surfaces. */
+const lightMark = (size) =>
+  svg(
+    "-1 -1 43 43",
+    size,
+    `<g transform="rotate(-6 20 20)"><rect width="33" height="32" x="2" y="7" fill="#cfc7b8" rx="10"/><rect width="33" height="32" x="2" y="5" fill="#f7f4ee" rx="10"/><path stroke="#264fc5" stroke-linecap="round" stroke-width="4" d="${EYES}"/><path stroke="#264fc5" stroke-linecap="round" stroke-width="2.8" d="${SMILE}"/>${spark}</g>`
+  );
+
+/** Eve beside the Rebuzzle wordmark, for email headers and brand lockups. */
+const lockup = (width, height) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 212 44"${
+    width && height ? ` width="${width}" height="${height}"` : ""
+  }><g transform="translate(2 1) rotate(-6 20 20)"><rect width="33" height="32" x="2" y="7" fill="#142976" rx="10"/><rect width="33" height="32" x="2" y="5" fill="#264fc5" rx="10"/>${face}${spark}</g><text x="52" y="30" fill="#201b14" font-family="Inter, ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif" font-size="24" font-weight="700" letter-spacing="-0.96">Rebuzzle</text></svg>`;
+
 async function main() {
   const files = {
     "icon.svg": mark(),
@@ -76,8 +90,15 @@ async function main() {
     "icon-maskable-512x512.png": await png(tile(512)),
     "apple-touch-icon.png": await png(tile(180)),
     "badge-96x96.png": await png(badge(96)),
+    "brand/favicon-16.png": await png(mark(16)),
+    "brand/favicon-32.png": await png(mark(32)),
     "brand/logo-mark.svg": mark(),
     "brand/logo-mark.png": await png(mark(512)),
+    "brand/logo-mark-light.svg": lightMark(),
+    "brand/logo-mark-light.png": await png(lightMark(512)),
+    "brand/logo-lockup.svg": lockup(),
+    "brand/logo-lockup.png": await png(lockup(424, 88)),
+    "brand/logo-email.png": await png(lockup(318, 66)),
   };
   for (const [name, content] of Object.entries(files)) {
     await writeFile(join(__dirname, "../public", name), content);

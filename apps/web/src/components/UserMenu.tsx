@@ -20,9 +20,10 @@ import { VisualThemeMenuItems } from "./VisualThemeMenuItems";
 
 type UserMenuProps = {
   isAuthenticated: boolean;
+  compact?: boolean;
 };
 
-export function UserMenu({ isAuthenticated }: UserMenuProps) {
+export function UserMenu({ isAuthenticated, compact = false }: UserMenuProps) {
   const { user, isLoading, isGuest } = useAuth();
   const router = useRouter();
 
@@ -49,7 +50,7 @@ export function UserMenu({ isAuthenticated }: UserMenuProps) {
     return (
       <Button
         aria-label="Loading account menu"
-        className="h-8 w-8 rounded-full p-0"
+        className={compact ? "play-key p-0" : "h-8 w-8 rounded-full p-0"}
         disabled
         size="icon"
         variant="ghost"
@@ -69,7 +70,11 @@ export function UserMenu({ isAuthenticated }: UserMenuProps) {
         <DropdownMenuTrigger asChild>
           <Button
             aria-label="Guest account menu"
-            className="group h-8 gap-1.5 rounded-full border border-warning/40 border-dashed bg-transparent pr-2 pl-1 hover:border-warning hover:bg-warning/10"
+            className={
+              compact
+                ? "play-key p-0"
+                : "group h-8 gap-1.5 rounded-full border border-warning/40 border-dashed bg-transparent pr-2 pl-1 hover:border-warning hover:bg-warning/10"
+            }
             size="sm"
             variant="ghost"
           >
@@ -80,10 +85,12 @@ export function UserMenu({ isAuthenticated }: UserMenuProps) {
                 {avatarProps.initials}
               </AvatarFallback>
             </Avatar>
-            <ChevronDown
-              className="h-3.5 w-3.5 text-subtle transition-transform group-data-[state=open]:rotate-180"
-              data-icon="inline-end"
-            />
+            {!compact && (
+              <ChevronDown
+                className="h-3.5 w-3.5 text-subtle transition-transform group-data-[state=open]:rotate-180"
+                data-icon="inline-end"
+              />
+            )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
@@ -165,19 +172,21 @@ export function UserMenu({ isAuthenticated }: UserMenuProps) {
         <DropdownMenuTrigger asChild>
           <Button
             aria-label="Account menu"
-            className="group h-8 gap-1.5 rounded-full border border-border bg-card pr-2 pl-1 hover:bg-muted"
+            className={
+              compact
+                ? "play-key p-0"
+                : "group h-8 gap-1.5 rounded-full border border-border bg-card pr-2 pl-1 hover:bg-muted"
+            }
             size="sm"
             variant="ghost"
           >
-            <Avatar className="h-6 w-6 ring-0">
-              <AvatarFallback className="bg-inset font-medium text-muted-foreground text-xs">
-                ?
-              </AvatarFallback>
-            </Avatar>
-            <ChevronDown
-              className="h-3.5 w-3.5 text-subtle transition-transform group-data-[state=open]:rotate-180"
-              data-icon="inline-end"
-            />
+            <User aria-hidden className="size-[18px]" />
+            {!compact && (
+              <ChevronDown
+                className="h-3.5 w-3.5 text-subtle transition-transform group-data-[state=open]:rotate-180"
+                data-icon="inline-end"
+              />
+            )}
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
@@ -241,7 +250,11 @@ export function UserMenu({ isAuthenticated }: UserMenuProps) {
       <DropdownMenuTrigger asChild>
         <Button
           aria-label="Account menu"
-          className="group h-8 gap-1.5 rounded-full border border-border bg-card pr-2 pl-1 hover:bg-muted"
+          className={
+            compact
+              ? "play-key p-0"
+              : "group h-8 gap-1.5 rounded-full border border-border bg-card pr-2 pl-1 hover:bg-muted"
+          }
           size="sm"
           variant="ghost"
         >
@@ -252,10 +265,12 @@ export function UserMenu({ isAuthenticated }: UserMenuProps) {
               {avatarProps.initials}
             </AvatarFallback>
           </Avatar>
-          <ChevronDown
-            className="h-3.5 w-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
-            data-icon="inline-end"
-          />
+          {!compact && (
+            <ChevronDown
+              className="h-3.5 w-3.5 text-muted-foreground transition-transform group-data-[state=open]:rotate-180"
+              data-icon="inline-end"
+            />
+          )}
         </Button>
       </DropdownMenuTrigger>
       <UserMenuAccountContent

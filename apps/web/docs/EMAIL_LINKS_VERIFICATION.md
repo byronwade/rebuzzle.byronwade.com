@@ -21,6 +21,6 @@ start with `NEXT_PUBLIC_APP_URL`. `email-service.test.ts` checks the unsubscribe
 2. “Turn off emails” posts a form to `/api/notifications/email/unsubscribe?email=…` and returns to the
    page. It works without JavaScript.
 3. The same address is in the `List-Unsubscribe` header, so mail apps can show their own button
-   (RFC 8058). They get a plain answer instead of a redirect.
+   (RFC 8058). They get a plain answer instead of a redirect. Opening it leads to the same page.
 
 Account mail (password reset and password changed) has no unsubscribe link.

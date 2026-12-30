@@ -30,9 +30,18 @@ test("compiles independently of supplied artifacts and freezes all profile geome
   for (const profile of profiles) {
     const bytes = await validateCanonicalBoard(canonicalBoardForProfile(board, profile.profileId));
     // Compare pixels independently of the PNG encoder's compression format.
-    const expected = await sharp(bytes).ensureAlpha().raw().toBuffer();
-    const actual = await sharp(profile.pixels).ensureAlpha().raw().toBuffer();
-    expect(actual).toEqual(expected);
+    const expected = await sharp(bytes).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    const actual = await sharp(profile.pixels)
+      .ensureAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    expect(actual.info).toMatchObject({
+      width: expected.info.width,
+      height: expected.info.height,
+      channels: expected.info.channels,
+    });
+    // Native byte equality avoids making Jest visit millions of Buffer properties.
+    expect(actual.data.equals(expected.data)).toBe(true);
   }
   expect(Object.keys(board.profileVariants ?? {})).toEqual([
     "compact-320",
@@ -62,7 +71,8 @@ test("fails closed for remote images, missing pictograms and unsupported mode", 
 });
 test("rejects modified, oversized and mismatched artifacts, on the server and in the browser", async () => {
   const board = await compiler.compileCanonicalBoard(visual);
-  await expect(readCanonicalPng(board)).resolves.toEqual(await validateCanonicalBoard(board));
+  const browserPng = await readCanonicalPng(board);
+  expect(Buffer.from(browserPng).equals(await validateCanonicalBoard(board))).toBe(true);
 
   const wide = Buffer.from(board.pngDataUrl.slice(22), "base64");
   wide.writeUInt32BE(2049, 16);
@@ -152,7 +162,9 @@ test("legacy canonical boards without profile rasters use the shared responsive 
   expect(actual.map((profile) => profile.height)).toEqual(
     expected.map((profile) => profile.height)
   );
-  expect(actual.map((profile) => Buffer.from(profile.pixels))).toEqual(
-    expected.map((profile) => Buffer.from(profile.pixels))
-  );
+  for (const [index, profile] of actual.entries()) {
+    const reference = expected[index]!;
+    expect(profile.profileId).toBe(reference.profileId);
+    expect(Buffer.from(profile.pixels).equals(reference.pixels)).toBe(true);
+  }
 }, 30_000);

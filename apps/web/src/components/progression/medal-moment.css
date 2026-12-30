@@ -34,35 +34,35 @@ html:has(.moment[open]) {
 }
 
 .moment[data-field="rank"] {
-  --field: #264fc5;
-  --on: #fff;
-  --soft: #d3defc;
-  --rim: #0e1d57;
-  --bar: #ffc73d;
-  --key: #fff;
-  --key-on: #142976;
-  --key-edge: #142976;
+  --field: #3a6ae0;
+  --on: #f7f4ee;
+  --soft: #dbe6fc;
+  --rim: #1e3f99;
+  --bar: #eab842;
+  --key: #fdfcfa;
+  --key-on: #201b14;
+  --key-edge: #1e3f99;
 }
 
 .moment[data-field="gold"] {
-  --field: #ffd05a;
-  --on: #231900;
-  --soft: #5d4504;
-  --rim: #252a3c;
-  --bar: #264fc5;
+  --field: #eab842;
+  --on: #201b14;
+  --soft: #5c4206;
+  --rim: #201b14;
+  --bar: #3a6ae0;
   --key: #201b14;
-  --key-on: #fff;
+  --key-on: #f7f4ee;
   --key-edge: #8a6106;
 }
 
 .dark .moment[data-field="gold"] {
-  --field: #241a03;
-  --on: #ffefc6;
+  --field: #1e1605;
+  --on: #f7f4ee;
   --soft: #d8b968;
   --rim: #9a7a2c;
-  --bar: #ffc73d;
-  --key: #ffc73d;
-  --key-on: #201600;
+  --bar: #eab842;
+  --key: #eab842;
+  --key-on: #201b14;
   --key-edge: #8f6709;
 }
 
@@ -71,9 +71,9 @@ html:has(.moment[open]) {
   --on: #06222f;
   --soft: #28566a;
   --rim: #123344;
-  --bar: #264fc5;
+  --bar: #3a6ae0;
   --key: #0b2a38;
-  --key-on: #fff;
+  --key-on: #f7f4ee;
   --key-edge: #5fb3cf;
 }
 
@@ -82,31 +82,31 @@ html:has(.moment[open]) {
   --on: #d9f5fe;
   --soft: #8fc3d6;
   --rim: #4a8aa3;
-  --bar: #8fdcf5;
-  --key: #8fdcf5;
+  --bar: #8ac7e0;
+  --key: #8ac7e0;
   --key-on: #06222f;
   --key-edge: #2b7d9c;
 }
 
 .moment[data-field="hidden"] {
-  --field: #16245c;
-  --on: #fff;
-  --soft: #c4cff5;
-  --rim: #070d2a;
-  --bar: #ffc73d;
-  --key: #fff;
-  --key-on: #142976;
-  --key-edge: #4b63b8;
+  --field: #17275e;
+  --on: #f7f4ee;
+  --soft: #c9d5f8;
+  --rim: #0d1636;
+  --bar: #eab842;
+  --key: #f7f4ee;
+  --key-on: #201b14;
+  --key-edge: #3a6ae0;
 }
 
 .moment[data-field="impossible"] {
-  --field: #0d1020;
-  --on: #fff;
-  --soft: #b4bad3;
-  --rim: #ffc73d;
-  --bar: #ffc73d;
-  --key: #ffc73d;
-  --key-on: #201600;
+  --field: #0a0a0a;
+  --on: #f7f4ee;
+  --soft: #b7b7b7;
+  --rim: #eab842;
+  --bar: #eab842;
+  --key: #eab842;
+  --key-on: #201b14;
   --key-edge: #8f6709;
 }
 

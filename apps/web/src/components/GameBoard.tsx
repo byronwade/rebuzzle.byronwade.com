@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { X } from "lucide-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -21,6 +30,7 @@ import {
 import { buildGameOverHref, markJustSolvedInSession } from "@/lib/game/game-over-href";
 import { guessKey } from "@/lib/game/guess-key";
 import { classifyGuessResponse } from "@/lib/game/guess-response-outcome";
+import { clearDailyThought, recordLocalJournalEntry } from "@/lib/game/local-journal";
 import { isComebackVisit, recordPlayDay, shouldPromptGuestSave } from "@/lib/game/play-days";
 import type { GuessReaction, ReactionTier } from "@/lib/game/reactions";
 import { parseBeatMeChallenge, shouldReportShareArrival } from "@/lib/game/share-challenge";
@@ -47,6 +57,7 @@ import { useAuth } from "./AuthProvider";
 import { ChatLockedDock } from "./ChatLockedDock";
 import { CreatorAttribution } from "./CreatorAttribution";
 import { DifficultyBadge } from "./DifficultyBadge";
+import { DailyThoughtButton, PuzzleStudyButton } from "./daily-parity-controls-client";
 import { DailyTurns, usePlayPreferences } from "./daily-play-client";
 import { useGameContext } from "./GameContext";
 import { GuessThread, type ThreadTurn } from "./GuessThread";
@@ -276,6 +287,14 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   /** Celebrate when the locked dock + result card land — not at guess submit. */
   const pendingCelebrationRef = useRef(false);
   const [acceptedTurn, setAcceptedTurn] = useState<number | null>(null);
+  const typingReply = useRef<HTMLParagraphElement>(null);
+  // A tall clue can put the newest reply just below the fold. Move only the
+  // inner scroller, once per confirmed guess. Rereading the clue stays possible.
+  useLayoutEffect(() => {
+    if (acceptedTurn === null) return;
+    const stage = typingReply.current?.closest(".play-stage");
+    if (stage) stage.scrollTop = stage.scrollHeight;
+  }, [acceptedTurn]);
   /** The day ended on this screen, rather than being loaded already finished. */
   const [finishedHere, setFinishedHere] = useState(false);
   const [revealDock, setRevealDock] = useState<HTMLElement | null>(null);
@@ -361,18 +380,23 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   };
 
   const { ensureGuest, isCreating: isCreatingGuest } = useLazyGuest();
+  const firstGuestGame = useRef<{ board: string; owner: string } | null>(null);
   // Board is interactive without a guest session; guest is created on first guess.
   const guestReady = !authLoading;
   const { startGame, endGame, setGameState: setContextGameState } = useGameContext();
 
   // Restore today's server-owned attempt history before treating the board as new.
   useEffect(() => {
+    const firstGame = firstGuestGame.current;
+    firstGuestGame.current = null;
     if (!userId || !gameData.id) return;
-    // A guest's first guess creates the session (and this userId) while it is being
-    // scored; that guess owns the board state, and the new session had nothing to restore.
+    // Auth can render after a fast first guess finishes. There is no earlier session
+    // to load for a newly created guest. Consume that exception once for this board
+    // and owner only. Explicit reconciliation still reads the server's history.
+    const startedHere = firstGame?.owner === userId && firstGame.board === gameData.id;
     const restoreSnapshot = submissions.current.snapshot();
     const reconciling = refresh?.board === gameData.id && refresh.owner === userId;
-    if (!reconciling && restoreSnapshot.busy) {
+    if (!reconciling && (startedHere || restoreSnapshot.busy)) {
       setSessionRestored(true);
       return;
     }
@@ -777,6 +801,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
     // Must have a session cookie before scoring. ensureGuest sets cookies even
     // if React auth state hasn't re-rendered yet — continue after success.
+    let submittedOwner = userId ?? null;
     if (!userId) {
       const created = await ensureGuest().catch(() => null);
       if (!created) {
@@ -788,6 +813,11 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         });
         void playInterfaceSound("failure");
         return false;
+      }
+      submittedOwner = created.userId;
+      if (created.isNewGuest && submittedOwner) {
+        firstGuestGame.current = { board: gameData.id, owner: submittedOwner };
+        setSessionRestored(true);
       }
     }
 
@@ -855,7 +885,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       if (response.status === 409 && result.duplicateGuess) {
         // The server may have accepted a prior submission whose response was lost.
         setError({ message: "Already tried. Your turns are unchanged." });
-        setRefresh({ board: gameData.id, owner: userId ?? null });
+        setRefresh({ board: gameData.id, owner: submittedOwner });
         return false;
       }
       const outcome = classifyGuessResponse(response.status, result);
@@ -879,7 +909,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       if (outcome === "locked") {
         // Another client may have finished on any turn. Fetch the real history
         // and result instead of inventing a final guess or replaying feedback.
-        setRefresh({ board: gameData.id, owner: userId ?? null });
+        setRefresh({ board: gameData.id, owner: submittedOwner });
         toast({
           title: "This daily is complete",
           description: "Refreshing your saved result…",
@@ -1422,6 +1452,40 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const chatLocked = gameState.gameOver;
   const lastTurn = turns.at(-1);
 
+  useEffect(() => {
+    if (!gameState.gameOver || !gameData.id) return;
+    clearDailyThought(userId, gameData.id);
+    if (!revealedAnswer) return;
+    recordLocalJournalEntry(userId, {
+      puzzleId: gameData.id,
+      puzzleDate: dailyDate ?? getLocalPuzzleDate(),
+      puzzleType,
+      clue: puzzleDisplay,
+      answer: revealedAnswer,
+      explanation: revealedExplanation ?? "",
+      won: gameState.wasSuccessful,
+      attempts: gameState.finalAttempts || gameState.guessHistory.length || 1,
+      hintsUsed: gameState.hintsUsed,
+      visual: gameData.visual,
+      hints: Array.isArray(gameData.hints) ? gameData.hints : [],
+    });
+  }, [
+    dailyDate,
+    gameData.hints,
+    gameData.id,
+    gameData.visual,
+    gameState.finalAttempts,
+    gameState.gameOver,
+    gameState.guessHistory.length,
+    gameState.hintsUsed,
+    gameState.wasSuccessful,
+    puzzleDisplay,
+    puzzleType,
+    revealedAnswer,
+    revealedExplanation,
+    userId,
+  ]);
+
   // Quiet confetti only — no fullscreen celebration chrome.
   useEffect(() => {
     if (!chatLocked || !gameState.wasSuccessful || !pendingCelebrationRef.current) return;
@@ -1593,6 +1657,12 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const awaitingScoreLockDecision =
     gameState.scoreLocked && gameState.phase === "score_locked" && !continuedScoreLock;
   const sessionRestorePending = Boolean(userId) && !sessionRestored;
+  const restoringAfterGuess = refresh?.board === gameData.id && refresh.owner === userId;
+  // An existing player may have finished the game on another device. Wait for
+  // that first snapshot before enabling typing. Rechecking a guess on this
+  // board must never disable the field the player is already using.
+  const loadingHistory =
+    sessionRestorePending && !restoringAfterGuess && !gameState.isSubmitting && !isCreatingGuest;
 
   // Puzzle data is already on the server-rendered board — never blank it for
   // auth/guest warm-up. Guest creation only disables submit (below).
@@ -1619,12 +1689,11 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           const canToggleStage =
             isNarrowViewport && (hasThread || gameState.gameOver) && !keyboardOpen;
 
-          const fresh =
-            !hasThread && !keyboardOpen && !gameState.gameOver && !gameState.scoreLocked;
+          const fresh = !hasThread && !gameState.gameOver && !gameState.scoreLocked;
           return (
             <div
               className="daily-board flex h-full min-h-0 flex-col"
-              data-fresh={fresh || undefined}
+              data-fresh={(fresh && !keyboardOpen) || undefined}
               data-finished={gameState.gameOver || undefined}
             >
               <div className="puzzle-area flex min-h-0 flex-1 flex-col overflow-hidden">
@@ -1633,24 +1702,25 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                     "play-stage flex min-h-0 flex-1 flex-col items-center px-4 md:px-6",
                     stageScrollable
                       ? "touch-pan-y justify-start gap-3 overflow-y-auto overscroll-y-contain py-[clamp(0.5rem,2vh,1rem)] pb-4"
-                      : keyboardOpen
-                        ? "overflow-hidden"
-                        : "overflow-y-auto overscroll-y-contain",
+                      : "overflow-y-auto overscroll-y-contain",
                     !(stageScrollable || keyboardOpen) &&
                       (hasThread && isNarrowViewport && !stageExpanded
                         ? "justify-start py-[clamp(0.5rem,2vh,1rem)]"
                         : "justify-center justify-[safe_center] py-[clamp(0.5rem,2vh,1rem)]"),
-                    keyboardOpen && !stageScrollable && "justify-start gap-1 pt-1 pb-0"
+                    keyboardOpen && !stageScrollable && "gap-1 pt-2 pb-0"
                   )}
                 >
                   <div className="flex w-full max-w-2xl shrink-0 flex-col items-center">
                     <section aria-label="Puzzle" className="w-full shrink-0">
-                      <div className={cn(showStageChrome && !keyboardOpen && "daily-card")}>
-                        {showStageChrome && !keyboardOpen ? (
+                      <div className={cn(showStageChrome && "daily-card")}>
+                        {showStageChrome ? (
                           <div className="daily-heading">
                             <h1 className="daily-title">
                               <span className="daily-date">
-                                Daily puzzle{dateLabel ? ` · ${dateLabel}` : ""}
+                                Daily puzzle
+                                {dateLabel ? (
+                                  <span className="whitespace-nowrap">{` · ${dateLabel}`}</span>
+                                ) : null}
                               </span>
                               {puzzleType === "rebus" ? "Rebus" : getPuzzleTypeName(puzzleType)}
                             </h1>
@@ -1685,17 +1755,41 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                           </div>
                         ) : null}
 
-                        <PuzzleStage
-                          onToggleSize={
-                            canToggleStage ? () => setStageExpanded((prev) => !prev) : undefined
-                          }
-                          puzzle={puzzleDisplay}
-                          puzzleType={puzzleType}
-                          sizeExpanded={stageExpanded}
-                          state={stageState}
-                          visual={gameData.visual}
-                        />
-                        {fresh && (
+                        <div className="relative">
+                          <PuzzleStage
+                            onToggleSize={
+                              canToggleStage ? () => setStageExpanded((prev) => !prev) : undefined
+                            }
+                            puzzle={puzzleDisplay}
+                            puzzleType={puzzleType}
+                            sizeExpanded={stageExpanded}
+                            state={stageState}
+                            visual={gameData.visual}
+                          />
+                          {showStageChrome && !keyboardOpen ? (
+                            <div className="puzzle-stage-tools absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+                              <DailyThoughtButton
+                                disabled={gameState.gameOver}
+                                expiresAt={gameState.nextPlayTime}
+                                puzzleId={gameData.id}
+                                userId={userId}
+                              />
+                              <PuzzleStudyButton
+                                difficulty={
+                                  typeof currentEventPuzzle?.difficulty === "number"
+                                    ? currentEventPuzzle.difficulty
+                                    : undefined
+                                }
+                                puzzle={puzzleDisplay}
+                                puzzleTypeLabel={
+                                  puzzleType === "rebus" ? "Rebus" : getPuzzleTypeName(puzzleType)
+                                }
+                                visual={gameData.visual}
+                              />
+                            </div>
+                          ) : null}
+                        </div>
+                        {(fresh || (keyboardOpen && !gameState.scoreLocked)) && (
                           <DailyTurns
                             turns={turns}
                             maximum={gameSettings.maxAttempts}
@@ -1773,14 +1867,16 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
                     {keyboardOpen && lastTurn ? (
                       <p
+                        aria-live="polite"
+                        ref={typingReply}
                         className={cn(
-                          "mt-1.5 w-full truncate text-center text-xs leading-5",
+                          "mt-3 w-full break-words text-center text-sm leading-5",
                           lastTurn.tier === "close" || lastTurn.tier === "warm"
                             ? "text-warning"
                             : "text-muted-foreground"
                         )}
                       >
-                        <span className="font-medium text-xs text-subtle">{lastTurn.text}</span>
+                        <span className="font-medium text-subtle">{lastTurn.text}</span>
                         <span className="mx-1.5 text-border-strong">·</span>
                         Eve · {lastTurn.line}
                       </p>
@@ -1816,19 +1912,26 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
               {/* Error display - positioned above input area */}
               {error && (
-                <div className="rb-enter mx-4 mb-2 flex justify-center" role="alert">
-                  <div className="rounded-lg border border-destructive/25 bg-card p-4 text-center shadow-lg">
-                    <p className="font-medium text-destructive text-sm">{error.message}</p>
-                    {error.details && (
-                      <p className="mt-1.5 text-muted-foreground text-xs">{error.details}</p>
-                    )}
+                <div className="rb-enter mx-4 mb-1 flex justify-center" role="alert">
+                  <div className="flex w-full max-w-2xl items-center gap-2 rounded-lg border border-destructive/25 bg-card pl-3 text-left">
+                    <div className="min-w-0 flex-1 break-words py-1.5">
+                      <p className="font-medium text-destructive text-sm">{error.message}</p>
+                      {error.details && (
+                        <p className="mt-1.5 text-muted-foreground text-xs">{error.details}</p>
+                      )}
+                    </div>
                     <Button
-                      className="mt-3"
+                      aria-label="Dismiss"
+                      className="size-11 shrink-0"
                       onClick={() => setError(null)}
-                      size="sm"
-                      variant="outline"
+                      onPointerDown={(event) => {
+                        if (document.activeElement?.closest(".answer-bar")) event.preventDefault();
+                      }}
+                      size="icon"
+                      type="button"
+                      variant="ghost"
                     >
-                      Dismiss
+                      <X aria-hidden className="size-4" />
                     </Button>
                   </div>
                 </div>
@@ -1838,7 +1941,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                 aria-label={chatLocked ? "What’s next" : "Answer input"}
                 className={cn(
                   "input-area play-dock z-30 shrink-0 px-4 md:px-6",
-                  keyboardOpen ? "pt-1.5 pb-1.5" : "pt-5 pb-safe-lg"
+                  keyboardOpen ? "pt-1.5 pb-1.5" : "pt-3 pb-3 lg:pt-5 lg:pb-safe-lg"
                 )}
               >
                 <div className="mx-auto max-w-2xl">
@@ -1913,14 +2016,10 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                       ) : null}
                       {!awaitingScoreLockDecision && (
                         <SmartAnswerInput
-                          disabled={
-                            gameState.gameOver ||
-                            gameState.isSubmitting ||
-                            sessionRestorePending ||
-                            awaitingScoreLockDecision ||
-                            (!userId && isCreatingGuest)
+                          disabled={gameState.gameOver || loadingHistory}
+                          isSubmitting={
+                            gameState.isSubmitting || isCreatingGuest || sessionRestorePending
                           }
-                          isSubmitting={gameState.isSubmitting || isCreatingGuest}
                           onSubmit={handleGuess}
                         />
                       )}

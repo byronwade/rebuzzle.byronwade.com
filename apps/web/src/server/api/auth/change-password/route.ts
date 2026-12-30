@@ -114,10 +114,14 @@ export async function POST(request: Request) {
       email: user.email,
       isGuest: false,
     });
-    const response = HttpResponse.json({
-      success: true,
-      message: "Password has been changed successfully. A confirmation email has been sent.",
-    });
+    const response = HttpResponse.json(
+      {
+        success: true,
+        token,
+        message: "Password has been changed successfully. A confirmation email has been sent.",
+      },
+      { headers: { "Cache-Control": "private, no-store" } }
+    );
     return setAuthCookie(response, token);
   } catch (error) {
     console.error("Change password error:", error);

@@ -54,23 +54,23 @@ export const DIFFICULTY_ACCENTS: Record<
 > = {
   Hard: {
     badge: "border-link/25 bg-link/10 text-link",
-    glow: "shadow-[0_0_24px_-10px_rgba(0,112,243,0.5)]",
+    glow: "",
     dot: "bg-link",
   },
   Difficult: {
-    badge: "border-warning/30 bg-warning/10 text-[#ab570a] dark:text-warning",
-    glow: "shadow-[0_0_24px_-10px_rgba(245,166,35,0.5)]",
+    badge: "border-warning/30 bg-warning/10 text-warning",
+    glow: "",
     dot: "bg-warning",
   },
   Evil: {
-    badge: "border-[#ff0080]/25 bg-[#ff0080]/10 text-[#c0005f] dark:text-[#ff4da6]",
-    glow: "shadow-[0_0_24px_-10px_rgba(255,0,128,0.5)]",
-    dot: "bg-[#ff0080]",
+    badge: "border-destructive/30 bg-destructive/10 text-destructive",
+    glow: "",
+    dot: "bg-destructive",
   },
   Impossible: {
     badge: "border-transparent bg-foreground text-background",
-    glow: "shadow-[0_0_28px_-8px_rgba(121,40,202,0.55)]",
-    dot: "bg-[#00dfd8]",
+    glow: "",
+    dot: "bg-brand",
   },
 };
 

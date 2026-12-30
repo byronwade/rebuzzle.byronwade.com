@@ -16,6 +16,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
 import { BrowserReminder } from "@/components/BrowserReminder";
+import { DeleteAccountCard } from "@/components/delete-account-card-client";
 import { EmailNotificationForm } from "@/components/EmailNotificationForm";
 import Layout from "@/components/Layout";
 import { PageHeader } from "@/components/PageHeader";
@@ -539,6 +540,7 @@ export default function SettingsPage() {
               description="Delete the preferences and past results this browser remembers."
               label="Clear this device"
             />
+            <DeleteAccountCard />
           </SettingsSection>
 
           <SettingsSection

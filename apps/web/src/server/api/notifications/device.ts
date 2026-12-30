@@ -100,21 +100,42 @@ export function deviceHandler(operation: Operation) {
       const p256dh = keys.p256dh;
       if (operation === "verify") {
         const saved = await devices.findOne(
-          { _id, endpoint, userId, auth, p256dh, dailyOptIn: true },
-          {
-            projection: { _id: 0, id: 1, hour: 1, timeZone: 1 },
-          }
+          { _id, endpoint, auth, p256dh, dailyOptIn: true },
+          { projection: { _id: 0, id: 1, hour: 1, timeZone: 1, userId: 1, updatedAt: 1 } }
         );
-        return response(
-          saved
-            ? {
-                enabled: true,
-                subscriptionId: saved.id,
-                hour: saved.hour,
-                timeZone: saved.timeZone,
-              }
-            : { enabled: false }
-        );
+        if (!saved) return response({ enabled: false });
+        const { id, hour } = saved;
+        let { timeZone } = saved;
+        if (saved.userId !== userId) {
+          // Only this browser knows its address and keys. A reminder chosen here, often before
+          // signing in, follows the player who uses it now and skips the days they have played.
+          const now = new Date();
+          timeZone = await resolveStableJourneyTimeZone(userId, timeZone);
+          // Only move the version we checked. Another tab can change the reminder or
+          // sign in to a different account while we look up the player's time zone.
+          const moved = await devices.updateOne(
+            {
+              _id,
+              endpoint,
+              auth,
+              p256dh,
+              dailyOptIn: true,
+              id,
+              userId: saved.userId,
+              updatedAt: saved.updatedAt,
+            },
+            {
+              $set: {
+                userId,
+                timeZone,
+                nextReminderAt: nextReminder(now, timeZone, hour),
+                updatedAt: now,
+              },
+            }
+          );
+          if (!moved.matchedCount) return response({ enabled: false });
+        }
+        return response({ enabled: true, subscriptionId: id, hour, timeZone });
       }
       if (
         body.dailyOptIn !== true ||

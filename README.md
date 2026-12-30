@@ -82,7 +82,7 @@ Root `dev`, `lint`, `test` and `typecheck` use Turbo across workspaces that expo
 4. Verify database connectivity, secrets, scheduled jobs and providers in the intended staging environment.
 5. Let the lead approve publication and a separate DNS cutover. Keep the existing production site available until verification is complete.
 
-`build` never deploys. Cloudflare's Git connection does: a push to `main` uploads the Worker, and a push to another branch creates a preview. Neither changes DNS. The [web release guide](apps/web/README.md#cloudflare-workers-release) describes artifacts, secrets, schedules and rollback boundaries.
+`build` never deploys. Cloudflare's Git connection does: every push to `main` uploads the Worker, without changing DNS. The [web release guide](apps/web/README.md#cloudflare-workers-release) describes artifacts, secrets, schedules and rollback boundaries.
 
 ## Contributing
 

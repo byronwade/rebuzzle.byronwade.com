@@ -2,7 +2,7 @@ import type { UserStats } from "@/db/models";
 import { getCollection } from "@/db/mongodb";
 import { authorizeCron } from "@/lib/cron/auth";
 import { getAppUrl } from "@/lib/env";
-import { resolveCurrentStreak } from "@/lib/game/retention-stats";
+import { hasPlayedToday, resolveCurrentStreak } from "@/lib/game/retention-stats";
 import { HttpResponse } from "@/lib/http/response";
 import { deliverEmails, logDeliveryFailure } from "@/lib/notifications/deliver";
 import { sendStreakAtRiskEmail } from "@/lib/notifications/email-service";
@@ -12,20 +12,20 @@ const headers = { "Cache-Control": "private, no-store" };
 const MIN_STREAK = 3;
 const DAY_MS = 86_400_000;
 
-/** Live streaks of at least three days with no play yet today, by player. */
+/** Live streaks of at least three days with no play yet on the player's own day, by player. */
 async function streaksWaiting(ids: string[], now: Date): Promise<Map<string, number>> {
-  const today = new Date(now.toISOString().slice(0, 10));
-  const lapsedBefore = new Date(today.getTime() - 30 * DAY_MS);
+  const lapsedBefore = new Date(now.getTime() - 30 * DAY_MS);
   const waiting = new Map<string, number>();
   for (let i = 0; i < ids.length; i += 500) {
     const candidates = await getCollection<UserStats>("userStats")
       .find({
         userId: { $in: ids.slice(i, i + 500) },
         streak: { $gte: MIN_STREAK },
-        lastPlayDate: { $lt: today, $gte: lapsedBefore },
+        lastPlayDate: { $gte: lapsedBefore },
       })
       .toArray();
     for (const stats of candidates) {
+      if (hasPlayedToday(stats, now)) continue;
       // A streak that already ended on missed days is not waiting for anyone.
       const streak = resolveCurrentStreak(stats, now);
       if (streak >= MIN_STREAK) waiting.set(stats.userId, streak);

@@ -1,46 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-async function startDaily(page: Page) {
-  await page.route("**/api/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
-    if (path === "/api/auth/session") {
-      await route.fulfill({
-        json: {
-          authenticated: true,
-          user: { id: "e2e-player", username: "Player", isGuest: false },
-        },
-      });
-    } else if (path === "/api/puzzle/session") {
-      await route.fulfill({
-        json: {
-          success: true,
-          puzzleId: "e2e-extended-daily",
-          attempts: [],
-          hintsUsed: 0,
-          attemptsLeft: 3,
-          maxAttempts: 3,
-          gameOver: false,
-          scoreLocked: false,
-          phase: "scored",
-          playMode: "extended",
-        },
-      });
-    } else if (path === "/api/puzzles/guess") {
-      await route.fulfill({ status: 503, json: { success: false, error: "Please try again." } });
-    } else {
-      await route.fulfill({
-        json: {
-          success: true,
-          stats: { points: 10, streak: 2, maxStreak: 3, totalGames: 3, wins: 2, level: 1 },
-          solves: [],
-          percentiles: [],
-        },
-      });
-    }
-  });
-  await page.goto("/?test=extended-daily");
-  await expect(page.getByRole("textbox", { name: "Your answer" })).toBeEnabled({ timeout: 45000 });
-}
+import { expect, test } from "@playwright/test";
+import { startDaily } from "./daily-fixture";
 
 test("daily board and answer fit the viewport", async ({ page }, testInfo) => {
   test.setTimeout(120_000);
@@ -58,6 +17,38 @@ test("daily board and answer fit the viewport", async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height });
     await expect(page.getByRole("region", { name: "Puzzle" })).toBeInViewport();
     await expect(page.getByRole("textbox", { name: "Your answer" })).toBeInViewport();
+    const controls = await page
+      .locator("header.play-chrome :is(a, button), .answer-bar :is(button, textarea)")
+      .evaluateAll((buttons) =>
+        buttons
+          .filter(
+            (button): button is HTMLElement =>
+              button instanceof HTMLElement && button.getClientRects().length > 0
+          )
+          .map((button) => {
+            const { left, right } = button.getBoundingClientRect();
+            return {
+              name: button.getAttribute("aria-label"),
+              left,
+              right,
+              width: button.offsetWidth,
+              height: button.offsetHeight,
+              header: Boolean(button.closest("header")),
+            };
+          })
+      );
+    expect(controls.filter((control) => control.header).length).toBeGreaterThanOrEqual(5);
+    expect(controls.filter((control) => !control.header).length).toBeGreaterThanOrEqual(2);
+    for (const [index, control] of controls.entries()) {
+      const context = `${control.name} at ${width}px`;
+      expect(control.width, context).toBeGreaterThanOrEqual(44);
+      expect(control.height, context).toBeGreaterThanOrEqual(44);
+      expect(control.right, context).toBeLessThanOrEqual(width);
+      const previous = controls[index - 1];
+      if (previous && control.header === previous.header) {
+        expect(control.left, context).toBeGreaterThanOrEqual(previous.right);
+      }
+    }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       width
     );
@@ -164,7 +155,7 @@ test("a hint can be reread, a repeat costs nothing and a slow AI reply never gat
     await expect(field).toHaveValue("  BEE   hive  ");
     await expect(marks).toContainText("2 guesses left");
     expect(guesses).toHaveLength(1);
-    expect(guesses[0].hintsUsed).toBe(1);
+    expect(guesses[0]?.hintsUsed).toBe(1);
     await field.fill("before");
     await field.press("Enter");
     await expect(page.getByText("The sounds bee and four make before.")).toBeVisible({

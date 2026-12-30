@@ -20,11 +20,10 @@ const HOUR = 3_600_000;
 const publicKeyPattern = /^B[A-Za-z0-9_-]{86}$/;
 const shortKey = /^[A-Za-z0-9_-]{22}$/;
 export function pushCredentials() {
-  const {
-    VAPID_EMAIL: subject,
-    VAPID_PUBLIC_KEY: publicKey,
-    VAPID_PRIVATE_KEY: privateKey,
-  } = process.env;
+  const subject =
+    process.env.VAPID_EMAIL || process.env.NEXT_PUBLIC_APP_URL || process.env.VITE_APP_URL;
+  const publicKey = process.env.VAPID_PUBLIC_KEY || process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const privateKey = process.env.VAPID_PRIVATE_KEY;
   if (
     !subject ||
     !publicKey ||

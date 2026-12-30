@@ -10,8 +10,13 @@
 import { useCallback, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 
+interface GuestSession {
+  userId: string | null;
+  isNewGuest: boolean;
+}
+
 interface LazyGuestResult {
-  ensureGuest: () => Promise<boolean>;
+  ensureGuest: () => Promise<GuestSession | null>;
   isCreating: boolean;
   error: string | null;
 }
@@ -21,17 +26,17 @@ interface LazyGuestResult {
  * first guess). The endpoint is rate limited per IP, so duplicate or looping
  * requests can lock a whole household or classroom out of playing.
  */
-let inFlight: Promise<boolean> | null = null;
+let inFlight: Promise<GuestSession | null> | null = null;
 
 export function useLazyGuest(): LazyGuestResult {
   const { isAuthenticated, userId, refreshAuth } = useAuth();
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const ensureGuest = useCallback(async (): Promise<boolean> => {
+  const ensureGuest = useCallback(async (): Promise<GuestSession | null> => {
     // Already authenticated (either registered or guest)
     if (isAuthenticated && userId) {
-      return true;
+      return { userId, isNewGuest: false };
     }
 
     if (inFlight) {
@@ -41,7 +46,7 @@ export function useLazyGuest(): LazyGuestResult {
     setIsCreating(true);
     setError(null);
 
-    inFlight = (async (): Promise<boolean> => {
+    inFlight = (async (): Promise<GuestSession | null> => {
       try {
         // The guest cookie identifies a returning guest
         const response = await fetch("/api/auth/guest/lazy", {
@@ -55,6 +60,7 @@ export function useLazyGuest(): LazyGuestResult {
           const data = (await response.json()) as {
             success?: boolean;
             user?: { id: string };
+            isNewGuest?: boolean;
             alreadyAuthenticated?: boolean;
             isAuthenticated?: boolean;
             error?: string;
@@ -67,17 +73,17 @@ export function useLazyGuest(): LazyGuestResult {
             // Refresh auth context to pick up new / existing session
             await refreshAuth();
             setIsCreating(false);
-            return true;
+            return { userId: data.user.id, isNewGuest: data.isNewGuest === true };
           }
           // Legacy response shape — cookie already present
           if (data.alreadyAuthenticated || data.isAuthenticated) {
             await refreshAuth();
             setIsCreating(false);
-            return true;
+            return { userId: null, isNewGuest: false };
           }
           setError(data.error || "Failed to create guest session");
           setIsCreating(false);
-          return false;
+          return null;
         }
 
         setError(
@@ -86,11 +92,11 @@ export function useLazyGuest(): LazyGuestResult {
             : "Failed to create guest session"
         );
         setIsCreating(false);
-        return false;
+        return null;
       } catch (err) {
         setError(err instanceof Error ? err.message : "Unknown error");
         setIsCreating(false);
-        return false;
+        return null;
       }
     })();
 

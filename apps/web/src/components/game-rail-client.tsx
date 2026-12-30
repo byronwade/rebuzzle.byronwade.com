@@ -4,7 +4,7 @@ import { Heart } from "lucide-react";
 import { AppLink as Link } from "@/components/AppLink";
 import { SignedOutOnly } from "@/components/signed-out-only-client";
 import { TooltipProvider } from "@/components/ui/tooltip";
-import { GAME_MENU, isMenuItemActive, MORE_LINKS } from "@/lib/game-menu";
+import { GAME_MENU, isMenuItemActive, MORE_LINKS, PRIMARY_TABS } from "@/lib/game-menu";
 import { useMediaQuery } from "@/lib/hooks/useMediaQuery";
 import { usePathname } from "@/lib/navigation";
 import { useAuth } from "./AuthProvider";
@@ -43,9 +43,9 @@ export function GameRail({ nextPlayTime, isPlaying }: GameRailProps) {
 
         <PlayerHud expanded nextPlayTime={nextPlayTime} showCountdown={!isPlaying} />
 
-        <nav aria-label="Primary">
+        <nav aria-label="Primary" className="space-y-4">
           <ul className="flex flex-col gap-1">
-            {GAME_MENU.map((item) => {
+            {PRIMARY_TABS.map((item) => {
               const Icon = item.icon;
               return (
                 <li key={item.href}>
@@ -63,6 +63,28 @@ export function GameRail({ nextPlayTime, isPlaying }: GameRailProps) {
               );
             })}
           </ul>
+          <div className="border-border border-t pt-3">
+            <p className="mb-1.5 px-2 font-medium text-[11px] text-subtle">Explore</p>
+            <ul className="flex flex-col gap-0.5">
+              {GAME_MENU.slice(PRIMARY_TABS.length).map((item) => {
+                const Icon = item.icon;
+                return (
+                  <li key={item.href}>
+                    <Link
+                      aria-current={isMenuItemActive(pathname, item.href) ? "page" : undefined}
+                      className="rail-item"
+                      href={item.href}
+                    >
+                      <span className="rail-item-icon">
+                        <Icon aria-hidden className="size-[18px]" />
+                      </span>
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         </nav>
 
         <div className="mt-auto flex flex-col gap-4">

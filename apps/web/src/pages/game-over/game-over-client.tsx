@@ -17,6 +17,7 @@ import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
 import { Confetti } from "@/components/Confetti";
 import { CountdownTimer } from "@/components/CountdownTimer";
+import { DailySolvePulseCard } from "@/components/daily-parity-controls-client";
 import { EnhancedShareButton } from "@/components/EnhancedShareButton";
 import Layout from "@/components/Layout";
 import { StatusPage } from "@/components/StatusPage";
@@ -636,15 +637,20 @@ export default function GameOverClient({ gameData, searchParams: params }: GameO
             streak={streak}
             success={success}
           />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <Button asChild className="h-11 sm:h-9" variant="outline">
+              <Link href="/archive">Practice archive</Link>
+            </Button>
             <Button asChild className="h-11 sm:h-9" variant="outline">
               <Link href="/leaderboard">Leaderboard</Link>
             </Button>
-            <Button asChild className="h-11 sm:h-9" variant="outline">
-              <Link href="/blog">Puzzle tips</Link>
+            <Button asChild className="col-span-2 h-11 sm:col-span-1 sm:h-9" variant="outline">
+              <Link href="/journey">Your journey</Link>
             </Button>
           </div>
         </div>
+
+        <DailySolvePulseCard attempts={attempts} puzzleId={gameData.puzzleId} solved={success} />
 
         {/* Both feedback questions in one quiet panel — they feed the self-learning loop */}
         <section className="space-y-5 rounded-xl border border-border bg-card px-5 py-5">

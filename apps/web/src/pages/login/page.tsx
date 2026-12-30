@@ -149,7 +149,7 @@ export default function LoginPage() {
 
   return (
     <AuthShell
-      description="Keep your streak, points and achievements on every device."
+      description="Keep your streak, points and medals on every device."
       footer={
         <>
           <p>

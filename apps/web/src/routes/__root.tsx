@@ -17,6 +17,7 @@ import { ThemeHotkey } from "@/components/ThemeHotkey";
 import { THEME_BOOTSTRAP, ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/toaster";
 import { VisualThemeProvider } from "@/components/VisualThemeProvider";
+import { useFormKeyboard } from "@/lib/hooks/useFormKeyboard";
 import { sessionLoader } from "@/lib/page-loaders";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import {
@@ -86,6 +87,7 @@ export const Route = createRootRoute({
   errorComponent: AppFailed,
 });
 function App() {
+  useFormKeyboard();
   const session = Route.useLoaderData();
   return (
     <PageErrorBoundary>

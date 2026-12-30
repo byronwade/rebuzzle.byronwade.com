@@ -37,7 +37,19 @@ it("draws the same Eve as the header", () => {
   const paths = (svg: string) => Array.from(svg.matchAll(/ d="([^"]+)"/g), ([, d]) => d);
   const eve = paths(renderToStaticMarkup(createElement(RebuzzleMark)));
   expect(eve).toHaveLength(3);
-  for (const file of ["icon.svg", "favicon.svg", "brand/logo-mark.svg"]) {
+  for (const file of [
+    "icon.svg",
+    "favicon.svg",
+    "brand/logo-mark.svg",
+    "brand/logo-mark-light.svg",
+    "brand/logo-lockup.svg",
+  ]) {
     expect(paths(read(file).toString())).toEqual(eve);
   }
+  expect(sizeOf("brand/favicon-16.png")).toBe("16x16");
+  expect(sizeOf("brand/favicon-32.png")).toBe("32x32");
+  expect(sizeOf("brand/logo-mark.png")).toBe("512x512");
+  expect(sizeOf("brand/logo-mark-light.png")).toBe("512x512");
+  expect(sizeOf("brand/logo-lockup.png")).toBe("424x88");
+  expect(sizeOf("brand/logo-email.png")).toBe("318x66");
 });

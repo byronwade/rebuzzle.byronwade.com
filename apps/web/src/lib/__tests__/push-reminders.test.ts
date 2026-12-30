@@ -122,14 +122,52 @@ it("uses authenticated ownership and an explicit choice of hour on one browser",
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-it("does not prompt, assign an owner, opt back in or send on verification", async () => {
+it("does not prompt, create, opt back in or send on verification", async () => {
   expect(await (await verify(request(input))).json()).toMatchObject({ enabled: false });
+  // The address alone is not proof: the keys have to match too.
   expect(findOne.mock.calls[0][0]).toMatchObject({
-    userId: "me",
+    ...row.keys,
     dailyOptIn: true,
     endpoint: row.endpoint,
   });
+  findOne.mockResolvedValue(reminder);
+  expect(await (await verify(request(input))).json()).toMatchObject({
+    enabled: true,
+    subscriptionId: "sample",
+    hour: 9,
+  });
   expect(updateOne).not.toHaveBeenCalled();
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it("hands a reminder chosen as a guest to the player who signs in on that browser", async () => {
+  findOne.mockResolvedValue({ ...reminder, userId: "guest", timeZone: "Asia/Tokyo" });
+  expect(await (await verify(request(input))).json()).toMatchObject({
+    enabled: true,
+    subscriptionId: "sample",
+    hour: 9,
+    timeZone: "America/New_York",
+  });
+  const [filter, write, options] = updateOne.mock.calls[0];
+  // A concurrent sign-in or settings edit on this browser must win over a stale verify.
+  expect(filter).toMatchObject({
+    endpoint: row.endpoint,
+    ...row.keys,
+    dailyOptIn: true,
+    userId: "guest",
+    id: reminder.id,
+    updatedAt: reminder.updatedAt,
+  });
+  expect(write.$set).toEqual({
+    userId: "me",
+    timeZone: "America/New_York",
+    nextReminderAt: expect.any(Date),
+    updatedAt: expect.any(Date),
+  });
+  expect(options).toBeUndefined();
+  // Another tab turned it off in the meantime.
+  updateOne.mockResolvedValue({ acknowledged: true, modifiedCount: 0, matchedCount: 0 });
+  expect(await (await verify(request(input))).json()).toEqual({ success: true, enabled: false });
   expect(fetchMock).not.toHaveBeenCalled();
 });
 

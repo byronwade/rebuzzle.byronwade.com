@@ -18,46 +18,59 @@
 
 @layer base {
   :root {
-    /* — Surfaces (light) — canvas cream, paper sheet, warm well — */
-    --background: 40 38% 95.1%; /* canvas  #f7f4ee */
-    --foreground: 33 22% 10.2%; /* ink     #201b14 */
-    --card: 40 54% 98.7%; /* panel   #fdfcfa — the sheet */
+    /* — Surfaces (light) — design.thorbis.com: canvas cream, paper sheet, warm well — */
+    --background: 40 38% 95.1%; /* canvas  #f7f4ee · oklch(96.8% .009 84.6) */
+    --foreground: 33 22% 10.2%; /* ink     #201b14 · oklch(22.4% .014 72) */
+    --card: 40 54% 98.7%; /* panel   #fdfcfa · oklch(99.15% .0035 84.6) */
     --card-foreground: 33 22% 10.2%;
     --popover: 40 54% 98.7%;
     --popover-foreground: 33 22% 10.2%;
-    --inset: 40 24% 90.8%; /* field   #ede9e2 — one step darker */
+    --inset: 40 24% 90.8%; /* field   #ede9e2 · oklch(93.2% .012 84.6) */
 
     /* — Commit is ink — */
     --primary: 33 22% 10.2%;
     --primary-foreground: 40 38% 95.1%;
 
-    /* — Electric blue: the one accent — */
+    /* — Electric blue: design.thorbis.com accent oklch(55.8% .188 264.4) — */
     --brand: 223 73% 55.3%; /* #3a6ae0 */
     --brand-hover: 223 75% 63.4%; /* #5b84e8 */
     --brand-foreground: 0 0% 100%;
 
-    --secondary: 39 14% 94.2%;
+    --secondary: 39 16% 93.4%;
     --secondary-foreground: 33 22% 10.2%;
-    --muted: 39 14% 94.2%; /* hover — ink 5% into paper */
-    --muted-foreground: 34 4% 36%; /* marker */
-    /* 4.6:1 on canvas, 5:1 on panel: the floor for 12px text (WCAG AA). */
-    --subtle-foreground: 34 3% 43%;
-    --accent: 38 10% 91.6%; /* selected — ink 8% into paper */
+    --muted: 39 16% 93.4%; /* hover — ink 5% into paper */
+    --muted-foreground: 34 6% 35%; /* body / marker */
+    /* >= 4.8:1 on canvas and panel (WCAG AA). */
+    --subtle-foreground: 34 5% 42%;
+    --accent: 38 14% 91.2%; /* selected — ink 8% into paper */
     --accent-foreground: 33 22% 10.2%;
 
-    /* — Rims — a stroke that follows a rounded figure, never a divider — */
-    --border: 38 9% 89.8%;
-    --border-strong: 36 4% 72.1%;
-    --input: 38 9% 86%;
+    /* — Rims — 1px stroke that follows a rounded figure (D-017) — */
+    --border: 38 14% 86.8%;
+    --border-strong: 36 8% 70%;
+    --input: 38 13% 83%;
     --ring: 223 73% 55.3%;
 
-    /* — Status words (reserved — not a rainbow) — */
-    --link: 223 73% 50%;
-    --link-deep: 223 73% 42%;
-    --success: 142 76% 28%; /* 4.7:1 on canvas, 5:1 on panel */
-    --warning: 36 100% 36%;
-    --destructive: 358 68% 50%;
+    /* — Status words (design.thorbis.com closed set) — */
+    --link: 223 73% 48%;
+    --link-deep: 223 73% 40%;
+    --success: 149 56% 29%;
+    --warning: 36 92% 34%;
+    --destructive: 18 72% 45%;
     --destructive-foreground: 0 0% 100%;
+
+    /* — Game & progression tokens mapped 1:1 to Thorbis tokens — */
+    --play-outline: hsl(var(--border));
+    --play-shadow: transparent;
+    --play-tint: hsl(var(--inset));
+    --play-blue: hsl(var(--brand));
+    --play-edge: hsl(var(--brand-hover));
+    --play-bar: hsl(var(--brand));
+    --play-accent: hsl(var(--link));
+    --medal-outline: hsl(var(--border-strong));
+    --medal-card: hsl(var(--card));
+    --medal-text: hsl(var(--foreground));
+    --medal-muted: hsl(var(--muted-foreground));
 
     /* — Quiet extras: marks, never jobs — */
     --pumpkin: 23 77% 43.4%;
@@ -114,14 +127,14 @@
   }
 
   .dark {
-    /* — Surfaces (dark) — near-black void, the sheet, a darker well — */
-    --background: 0 0% 3.9%; /* canvas  #0a0a0a */
-    --foreground: 40 38% 95.1%; /* cream   #f7f4ee */
-    --card: 0 0% 9.1%; /* panel   #171717 */
+    /* — Surfaces (dark) — design.thorbis.com: warm cream on a cool achromatic void — */
+    --background: 0 0% 3.9%; /* canvas  #0a0a0a · oklch(14.5% 0 none) */
+    --foreground: 40 38% 95.1%; /* cream   #f7f4ee · oklch(96.8% .009 84.6) */
+    --card: 0 0% 9.1%; /* panel   #171717 · oklch(20.5% 0 none) */
     --card-foreground: 40 38% 95.1%;
     --popover: 40 1% 13%; /* lift — overlays sit above the sheet */
     --popover-foreground: 40 38% 95.1%;
-    --inset: 0 0% 3.1%; /* field   #080808 */
+    --inset: 0 0% 3.1%; /* field   #080808 — one step darker */
 
     --primary: 40 38% 95.1%;
     --primary-foreground: 0 0% 3.9%;
@@ -133,23 +146,35 @@
     --secondary: 40 1% 14.2%;
     --secondary-foreground: 40 38% 95.1%;
     --muted: 40 1% 14.2%; /* hover — cream 6% into panel */
-    --muted-foreground: 0 0% 71.8%; /* marker #b7b7b7 */
-    --subtle-foreground: 40 2% 56.4%;
+    --muted-foreground: 0 0% 71.8%; /* marker #b7b7b7 · oklch(78% 0 none) */
+    --subtle-foreground: 40 2% 58%;
     --accent: 40 1% 16.8%; /* selected — cream 9% into panel */
     --accent-foreground: 40 38% 95.1%;
 
-    --border: 40 1% 17.7%;
+    --border: 40 1% 18.5%;
     --border-strong: 40 2% 33.1%;
-    --input: 40 1% 20%;
+    --input: 40 1% 21%;
     --ring: 223 75% 63.4%;
 
     --link: 223 75% 68%;
     --link-deep: 223 75% 76%;
-    --success: 142 60% 45%;
-    --warning: 43 100% 50.1%;
+    --success: 149 52% 50%;
+    --warning: 43 96% 56%;
     --pumpkin: 23 77% 60%;
-    --destructive: 358 75% 59.1%;
+    --destructive: 16 78% 60%;
     --destructive-foreground: 0 0% 100%;
+
+    --play-outline: hsl(var(--border));
+    --play-shadow: transparent;
+    --play-tint: hsl(var(--inset));
+    --play-blue: hsl(var(--brand));
+    --play-edge: hsl(var(--brand-hover));
+    --play-bar: hsl(var(--brand));
+    --play-accent: hsl(var(--link));
+    --medal-outline: hsl(var(--border-strong));
+    --medal-card: hsl(var(--card));
+    --medal-text: hsl(var(--foreground));
+    --medal-muted: hsl(var(--muted-foreground));
 
     --chart-1: 223 75% 63.4%;
     --chart-2: 142 60% 45%;
@@ -1036,7 +1061,6 @@
 
 /* Idle: present but clearly not armed, so the bar never reflows as you type. */
 .answer-send:disabled {
-  transform: scale(0.88);
   opacity: 0.25;
 }
 
@@ -1426,12 +1450,37 @@
    ============================================================ */
 
 @supports (-webkit-touch-callout: none) {
-  /* Stop iOS zooming the viewport on input focus */
-  input,
+  /* Preserve larger text while keeping form controls out of Safari's auto-zoom range. */
+  input:not([type="checkbox"], [type="radio"]),
   textarea,
   select {
-    font-size: 16px;
+    font-size: max(1rem, 16px);
   }
+}
+
+/* Scrollable forms need room below even the last field for an overlay keyboard.
+   A layout-resizing keyboard already gives the document that scroll range. */
+html[data-form-keyboard] {
+  scroll-behavior: auto;
+}
+html[data-form-keyboard] body {
+  padding-bottom: var(--form-inset);
+}
+html[data-form-keyboard] .tab-bar {
+  visibility: hidden;
+  pointer-events: none;
+}
+html[data-form-keyboard] :is(input, textarea, [contenteditable="true"]) {
+  scroll-margin-block: 12px;
+}
+html[data-form-keyboard] [role="dialog"]:not([data-radix-popper-content-wrapper] *) {
+  top: calc(var(--form-top) + var(--form-height) / 2);
+  max-height: calc(var(--form-height) - 1.5rem);
+  overflow-y: auto;
+}
+html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
+  max-height: min(var(--radix-popover-content-available-height, 100dvh), calc(var(--form-height) - 1.5rem));
+  overflow-y: auto;
 }
 
 .visual-viewport-shell {
@@ -1448,16 +1497,78 @@
   overflow: hidden;
 }
 
-.keyboard-visible .puzzle-area {
+.keyboard-visible .daily-board .puzzle-area {
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   overflow: hidden;
+  container: typing-space / size;
 }
 
-.keyboard-visible .input-area {
-  flex: 0 0 auto;
-  /* Safe-area already cleared by the shell height; keep a tight dock. */
-  padding-bottom: 0.5rem;
+/* Keep the familiar clue and its marks when they fit. Only the space left
+   above the answer matters, including when the keyboard resizes the page. */
+.keyboard-visible .daily-board .play-stage {
+  flex: 1 1 0;
+  justify-content: safe center;
+}
+.keyboard-visible .puzzle-stage[data-state="compact"] .puzzle-visual-lg {
+  font-size: clamp(2rem, 12vw, 3.5rem);
+}
+@container typing-space (min-height: 310px) {
+  .daily-board .puzzle-stage[data-state="compact"] {
+    --stage-min: 10rem;
+  }
+}
+@container typing-space (min-height: 390px) {
+  .daily-board .puzzle-stage[data-state="compact"] {
+    --stage-min: 13rem;
+  }
+}
+@container typing-space (max-height: 283px) {
+  .daily-card .daily-turns {
+    display: none;
+  }
+}
+@container typing-space (max-height: 224px) {
+  .daily-card .daily-heading {
+    display: none;
+  }
+}
+
+.answer-hide {
+  display: none;
+}
+
+.keyboard-visible .answer-hide {
+  display: inline-flex;
+}
+
+@media (max-width: 374px) {
+  .keyboard-visible .answer-label {
+    display: none;
+  }
+  .keyboard-visible .answer-send {
+    width: 44px;
+    padding-inline: 0;
+  }
+}
+
+/* Reserve the initial answer position until the visible band reaches it.
+   The row, focus ring and Check then follow the same edge on every frame. */
+.game-vv-shell[data-typing] .daily-board {
+  justify-content: flex-end;
+}
+.game-vv-shell[data-typing] .daily-board .input-area {
+  padding-bottom: var(--answer-space, 10px);
+}
+.game-vv-shell[data-typing="keyboard"] .tab-bar {
+  display: none;
+}
+.game-vv-shell[data-typing] [role="alert"] {
+  min-height: 0;
+  overflow-y: auto;
+}
+.game-vv-shell[data-typing] .answer-bar textarea {
+  max-height: clamp(44px, calc(var(--vv-height) - 7rem), 112px);
 }
 
 /*
@@ -1485,6 +1596,7 @@
 .visual-viewport-shell.keyboard-open .play-chrome {
   max-height: 0;
   opacity: 0;
+  visibility: hidden;
   border-bottom-color: transparent;
   pointer-events: none;
 }
@@ -1681,13 +1793,13 @@
 }
 .daily-board .puzzle-stage-glow { display:none; }
 .daily-board .puzzle-stage-caption {
-  margin-top:1rem;
+  margin-top:0.625rem;
   font-size:0.875rem;
   color:hsl(var(--muted-foreground));
 }
 .daily-board .play-dock {
   background: hsl(var(--background));
-  padding-top:clamp(0.625rem,2vh,1.25rem);
+  padding-top:clamp(0.375rem,1.4vh,0.875rem);
 }
 .daily-turns {
   margin:0 auto 0.875rem;
@@ -1698,56 +1810,61 @@
   place-items:center;
   width:2.375rem;
   height:2.25rem;
-  border-radius:0.625rem;
-  border:1px solid hsl(var(--foreground) / 0.25);
-  background:hsl(var(--foreground) / 0.06);
+  border-radius:var(--radius);
+  border:1px solid hsl(var(--border-strong));
+  background:hsl(var(--card));
   color:hsl(var(--muted-foreground));
-  font-size:1rem;
-  font-weight:700;
+  font-size:0.9375rem;
+  font-weight:600;
   font-variant-numeric:tabular-nums;
 }
 .daily-mark[data-state="open"]{
   background:transparent;
   border-style:dashed;
-  border-color:hsl(var(--foreground) / 0.4);
+  border-color:hsl(var(--border-strong));
 }
 .daily-mark[data-state="current"]{
-  color:white;
-  border-color:#2757c7;
-  background:#2e5bd0;
-  box-shadow:0 2px 0 #21449a;
+  color:hsl(var(--brand-foreground));
+  border-color:hsl(var(--brand));
+  background:hsl(var(--brand));
+  box-shadow:none;
 }
 .daily-mark:is([data-state="close"],[data-state="warm"]){
   color:hsl(var(--warning));
-  background:hsl(var(--warning) / 0.11);
-  border-color:hsl(var(--warning) / 0.6);
+  background:hsl(var(--warning) / 0.12);
+  border-color:hsl(var(--warning) / 0.45);
 }
 .daily-mark[data-state="correct"]{
   color:hsl(var(--success));
-  background:hsl(var(--success) / 0.11);
-  border-color:hsl(var(--success) / 0.6);
+  background:hsl(var(--success) / 0.12);
+  border-color:hsl(var(--success) / 0.45);
 }
 .daily-board .answer-bar {
-  background:hsl(var(--card));
-  border:1px solid hsl(var(--foreground) / 0.24);
-  box-shadow:0 2px 0 hsl(var(--foreground) / 0.1);
+  background:hsl(var(--inset));
+  border:1px solid hsl(var(--input));
+  border-radius:var(--radius);
+  box-shadow:var(--shadow-field);
+  transform:none;
 }
 .daily-board .answer-bar:focus-within {
-  outline:2px solid hsl(var(--brand));
-  outline-offset:3px;
+  border-color:hsl(var(--ring));
+  box-shadow:0 0 0 1px var(--focus-edge), 0 0 0 4px var(--focus-halo);
+  outline:none;
+  transform:none;
 }
 .daily-board .answer-send {
   background:hsl(var(--foreground));
   color:hsl(var(--background));
-  box-shadow:0 2px 0 hsl(var(--foreground) / 0.18);
+  border-radius:calc(var(--radius) - 2px);
+  box-shadow:var(--shadow-commit);
 }
 .daily-board .answer-send:disabled {
   opacity:1;
-  color:hsl(var(--muted-foreground));
-  background:hsl(var(--inset));
-  box-shadow:none;
+  color:hsl(var(--subtle-foreground));
+  background:hsl(var(--muted));
+  box-shadow:var(--shadow-border);
 }
-.daily-board .answer-send:enabled:hover { background:#2e5bd0; color:white; }
+.daily-board .answer-send:enabled:hover { background:hsl(var(--foreground) / 0.88); color:hsl(var(--background)); }
 @media (prefers-reduced-motion:no-preference) {
   .daily-mark[data-settle] { animation:daily-stamp 260ms cubic-bezier(.22,.8,.3,1) both; }
   .daily-board .answer-send:enabled:active { transform:translateY(2px); box-shadow:none; }
@@ -1772,30 +1889,12 @@
   .daily-board .puzzle-stage[data-state="hero"] { --stage-min:90px; --stage-pad:0.5rem; }
 }
 
-/* The play screen uses the same solid tile shapes and colors as the iOS game. */
-.play-chrome, .daily-board, .tab-bar, .medals {
-  --play-outline:#252a3c;
-  --play-tint:#ecf0ff;
-  --play-blue:#264fc5;
-  --play-edge:#142976;
-  --play-bar:#264fc5;
-  --play-accent:#264fc5;
-  --medal-outline:var(--play-outline);
-  --medal-card:hsl(var(--card));
-  --medal-text:hsl(var(--foreground));
-  --medal-muted:hsl(var(--muted-foreground));
-}
-.dark :is(.play-chrome,.daily-board,.tab-bar,.medals) {
-  --play-outline:#9298ac;
-  --play-tint:#242e49;
-  --play-bar:#4d76e8;
-  --play-accent:#a6beff;
-}
+/* Play chrome & cards — pure design.thorbis.com planar sheets, 1px rims, ink commits. */
 .play-chrome .play-brand {
-  font-family: "Arial Rounded MT Bold", var(--font-inter), sans-serif;
-  font-size: clamp(1.25rem,5vw,1.6rem);
-  letter-spacing: -0.06em;
-  font-weight: 820;
+  font-family: var(--font-sans);
+  font-size: clamp(1.125rem, 4vw, 1.25rem);
+  letter-spacing: -0.03em;
+  font-weight: 600;
 }
 .play-chrome .play-key {
   position:relative;
@@ -1803,46 +1902,54 @@
   width:44px;
   height:44px;
   flex:none;
-  color:hsl(var(--foreground));
+  color:hsl(var(--muted-foreground));
   background:transparent;
 }
+.play-chrome .play-key:hover { color:hsl(var(--foreground)); }
 .play-chrome .play-key::before {
   content:"";
   position:absolute;
   z-index:-1;
-  inset:3px 2px 4px;
-  border:1.5px solid var(--play-outline);
+  inset:4px;
+  border:1px solid hsl(var(--border));
   background:hsl(var(--card));
-  border-radius:12px;
-  box-shadow:0 2px 0 var(--play-outline);
+  border-radius:9999px;
+  box-shadow:var(--shadow-sm);
 }
-.play-chrome .play-key:hover::before { background:var(--play-tint); }
+.play-chrome .play-key:hover::before { background:hsl(var(--muted)); }
 .play-chrome .play-key:active::before { box-shadow:none; }
-.play-chrome .play-link[aria-current="page"], .tab-bar .tab-bar-item[aria-current="page"] {
-  background:var(--play-blue);
-  color:white;
-  box-shadow:0 3px 0 var(--play-edge);
+.play-chrome .play-link {
+  border-radius:var(--radius);
+  font-weight:500;
 }
-.play-chrome .play-link { border-radius:0.75rem; font-weight:650; }
-.tab-bar { padding-top:0.4375rem; padding-bottom:calc(0.625rem + env(safe-area-inset-bottom)); }
+.play-chrome .play-link[aria-current="page"] {
+  background:hsl(var(--accent));
+  color:hsl(var(--foreground));
+  box-shadow:var(--shadow-border);
+}
+.tab-bar { padding-top:0.375rem; padding-bottom:calc(0.5rem + env(safe-area-inset-bottom)); }
 .tab-bar .tab-bar-item {
   height:3.125rem;
   font-size:clamp(.65rem,2.9vw,.75rem);
-  border-radius:0.8125rem;
-  color:hsl(var(--muted-foreground));
-  font-weight:600;
+  border-radius:var(--radius);
+  color:hsl(var(--subtle-foreground));
+  font-weight:500;
 }
 /* Pixel letters are a full em wide, so five labels need smaller ones. */
 html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px); }
-.tab-bar .tab-bar-item[aria-current="page"] svg { color:white; }
+.tab-bar .tab-bar-item[aria-current="page"] {
+  background:transparent;
+  color:hsl(var(--foreground));
+  box-shadow:none;
+}
+.tab-bar .tab-bar-item[aria-current="page"] svg { color:hsl(var(--brand)); }
 .tab-bar-item:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
 .daily-card {
   width:100%;
-  border:2px solid var(--play-outline);
-  border-radius:1.25rem;
+  border:1px solid hsl(var(--border));
+  border-radius:var(--radius-sheet);
   background:hsl(var(--card));
-  box-shadow:0 4px 0 var(--play-outline);
-  margin-bottom:4px;
+  box-shadow:var(--shadow-sm);
   overflow:clip;
 }
 .daily-card .daily-heading {
@@ -1853,11 +1960,11 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
 .daily-card .daily-title {
   display:flex;
   flex-direction:column;
-  gap:0.175rem;
-  font-size:clamp(1.375rem,4.8vw,1.75rem);
-  line-height:1.15;
-  letter-spacing:-.045em;
-  font-weight:800;
+  gap:0.125rem;
+  font-size:clamp(1.25rem,4vw,1.5rem);
+  line-height:1.2;
+  letter-spacing:-.022em;
+  font-weight:600;
   min-width:0;
   flex:1 1 7rem;
 }
@@ -1865,79 +1972,115 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
   font-size:0.75rem;
   letter-spacing:0;
   line-height:1.4;
-  font-weight:650;
-  color:#264fc5;
+  font-weight:500;
+  color:hsl(var(--muted-foreground));
 }
-.dark .daily-date { color:#a6beff; }
 .daily-card .puzzle-stage .puzzle-stage-plate {
   border:none;
   box-shadow:none;
   border-radius:0;
 }
+.daily-card .puzzle-stage .puzzle-stage-plate--paper {
+  background:hsl(var(--card));
+  color:hsl(var(--foreground));
+}
+.dark .daily-card .puzzle-stage .puzzle-stage-plate--paper:not(:has(.puzzle-pictogram, img)) {
+  background:hsl(var(--card));
+  color:hsl(var(--foreground));
+}
+.dark .daily-card .puzzle-stage .puzzle-stage-plate--paper:not(:has(.puzzle-pictogram, img)) .puzzle-visual-board {
+  --rb-ink:hsl(var(--foreground)) !important;
+  --rb-canvas:hsl(var(--card)) !important;
+  color:hsl(var(--foreground)) !important;
+}
+.dark .daily-card .puzzle-stage .puzzle-stage-plate--paper:has(.puzzle-pictogram, img) {
+  background:#f7f4ee;
+  color:#201b14;
+}
+.puzzle-stage-tool {
+  color:#201b14;
+  background:rgb(32 27 20 / 0.05);
+  border:1px solid rgb(32 27 20 / 0.14);
+}
+.puzzle-stage-tool:hover {
+  background:rgb(32 27 20 / 0.1);
+}
+.puzzle-stage[data-surface="cinema"] ~ .puzzle-stage-tools .puzzle-stage-tool,
+.dark .daily-card .puzzle-stage:not(:has(.puzzle-pictogram, img)) ~ .puzzle-stage-tools .puzzle-stage-tool {
+  color:#f7f4ee;
+  background:rgb(247 244 238 / 0.07);
+  border-color:rgb(247 244 238 / 0.16);
+}
+.puzzle-stage[data-surface="cinema"] ~ .puzzle-stage-tools .puzzle-stage-tool:hover,
+.dark .daily-card .puzzle-stage:not(:has(.puzzle-pictogram, img)) ~ .puzzle-stage-tools .puzzle-stage-tool:hover {
+  background:rgb(247 244 238 / 0.13);
+}
 .daily-card .puzzle-stage-plate--toggleable:focus-visible {
-  outline:3px solid hsl(var(--ring));outline-offset:-4px;
+  outline:2px solid hsl(var(--ring));outline-offset:-3px;
 }
 .daily-card .daily-turns {
   margin:0;
   padding:0.75rem 1rem;
-  background:var(--play-tint);
+  background:hsl(var(--inset));
   border-top:1px solid hsl(var(--border));
 }
 .daily-card .puzzle-stage-toggle-hint { margin:0; padding:.375rem 0; }
 .daily-card .daily-hints {
-  color:#674709;
-  background:#fff1be;
-  border:1px solid #d6a438;
-  border-radius:0.75rem;
+  color:hsl(var(--warning));
+  background:hsl(var(--warning) / 0.1);
+  border:1px solid hsl(var(--warning) / 0.28);
+  border-radius:9999px;
 }
-.daily-card .daily-hints:active { background:#ffe489; }
+.daily-card .daily-hints:hover { background:hsl(var(--warning) / 0.16); }
+.daily-card .daily-hints:active { background:hsl(var(--warning) / 0.22); }
 .daily-board .solve-result-card, .play-card {
-  border:2px solid var(--play-outline);
-  border-radius:1.25rem;
+  border:1px solid hsl(var(--border));
+  border-radius:var(--radius-sheet);
   background:hsl(var(--card));
-  box-shadow:0 4px 0 var(--play-outline);
+  box-shadow:var(--shadow-sm);
 }
 
 /* Levels, ranks and medals. The full screen has a stylesheet of its own. */
 @layer components {
   .play-cta {
-    display:flex;
+    display:inline-flex;
     align-items:center;
     justify-content:center;
     width:100%;
-    min-height:3.25rem;
+    min-height:2.75rem;
     padding:.5rem 1.25rem;
-    border-radius:.875rem;
-    background:var(--play-blue);
-    box-shadow:0 4px 0 var(--play-edge);
-    margin-bottom:4px;
-    color:#fff;
-    font-weight:700;
+    border-radius:var(--radius);
+    background:hsl(var(--foreground));
+    box-shadow:var(--shadow-commit);
+    color:hsl(var(--background));
+    font-weight:500;
+    font-size:0.9375rem;
     touch-action:manipulation;
+    transition:background-color var(--motion-fast) var(--ease), transform var(--motion-fast) var(--ease);
   }
-  .play-cta:hover { background:#1f44ae; }
-  .play-cta:focus-visible { outline:3px solid hsl(var(--ring)); outline-offset:3px; }
+  .play-cta:hover { background:hsl(var(--foreground) / 0.88); }
+  .play-cta:focus-visible { outline:2px solid hsl(var(--ring)); outline-offset:2px; }
   .medal-art { display:block; flex:none; overflow:visible; stroke-linejoin:round; }
   .medal-number {
-    font-family:"Arial Rounded MT Bold", var(--font-inter), sans-serif;
-    font-weight:800;
-    letter-spacing:-1.3px;
+    font-family:var(--font-sans);
+    font-weight:700;
+    letter-spacing:-0.04em;
   }
   .play-display {
-    font-family:"Arial Rounded MT Bold", var(--font-inter), sans-serif;
-    font-weight:800;
-    letter-spacing:-.045em;
+    font-family:var(--font-sans);
+    font-weight:600;
+    letter-spacing:-.025em;
   }
   html[data-skin="8bit"] :is(.medal-number,.play-display) { font-family:var(--font-sans); font-weight:400; }
   .level-bar {
-    height:.75rem;
+    height:.625rem;
     overflow:hidden;
     border-radius:99px;
     background:var(--bar-track,hsl(var(--inset)));
   }
   .medal-details {
     --bar-track:color-mix(in srgb,var(--play-bar) 18%,transparent);
-    background:var(--play-tint);
+    background:hsl(var(--inset));
   }
   .level-bar > span {
     display:block;
@@ -1946,25 +2089,26 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
     background:var(--play-bar);
     transform:translateX(calc((var(--to) - 1) * 100%));
   }
-  /* The nearly impossible medals hang in the dark, whichever theme is on. */
+  /* The nearly impossible medals hang in the dark void, whichever theme is on. */
   .medal-vault {
-    --foreground:0 0% 100%;
-    --muted-foreground:228 26% 77%;
-    --border:231 28% 27%;
-    --inset:231 35% 25%;
-    --play-bar:#ffc73d;
-    --medal-outline:#6b7394;
-    border:2px solid #04060f;
-    border-radius:1.25rem;
-    background:#121629;
-    box-shadow:0 4px 0 #04060f;
+    --foreground:40 38% 95.1%;
+    --muted-foreground:0 0% 71.8%;
+    --border:40 1% 18.5%;
+    --inset:0 0% 3.1%;
+    --play-bar:hsl(var(--warning));
+    --medal-outline:hsl(40 2% 33.1%);
+    border:1px solid rgb(247 244 238 / 0.14);
+    border-radius:var(--radius-sheet);
+    background:#171717;
+    box-shadow:var(--shadow-sm);
     color:hsl(var(--foreground));
   }
-  .dark .medal-vault { border-color:#4a5274; box-shadow:0 4px 0 #4a5274; }
+  .dark .medal-vault { border-color:hsl(var(--border-strong)); box-shadow:var(--shadow-sm); }
   /* The gap round it, in the page's own colour, keeps it apart from the rows passing behind. */
   .own-place {
-    background:var(--play-blue);
-    box-shadow:0 4px 0 var(--play-edge), 0 0 0 5px hsl(var(--background)), 0 4px 0 5px hsl(var(--background));
+    background:hsl(var(--brand));
+    border:1px solid hsl(var(--brand) / 0.45);
+    box-shadow:var(--shadow-md), 0 0 0 4px hsl(var(--background));
   }
   /* Five lists have to fit side by side on the narrowest phone. */
   .board-tab { font-size:clamp(.75rem,3.4vw,.875rem); }
@@ -1973,12 +2117,6 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
 }
 @keyframes level-fill { from { transform:translateX(calc((var(--from) - 1) * 100%)); } }
 @keyframes podium-rise { from { transform:translateY(100%); } }
-.daily-board .answer-bar { border:1.5px solid hsl(var(--foreground) / 0.48); }
-.daily-board .answer-send:enabled {
-  background:var(--play-blue);
-  box-shadow:0 3px 0 var(--play-edge);
-  color:#fff;
-}
 @media(max-width:430px) {
   .daily-card .daily-heading { padding:.625rem .75rem; }
   .daily-card .daily-turns { padding:.625rem .75rem; }
@@ -1999,8 +2137,8 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item { font-size:clamp(7px,1.95vw,9px);
   .daily-board .play-dock { padding-top:.5rem; }
 }
 @media(prefers-reduced-motion:no-preference) {
-  .play-chrome .play-key:active {transform:translateY(2px);}
-  .play-cta:active { transform:translateY(3px); box-shadow:0 1px 0 var(--play-edge); }
+  .play-chrome .play-key:active { transform:scale(0.97); }
+  .play-cta:active { transform:scale(0.985); box-shadow:var(--shadow-border); }
   .level-bar > [data-grow] { animation:level-fill 700ms var(--ease) 200ms backwards; }
   /* Third place comes up first. */
   .podium-block { animation:podium-rise 420ms var(--ease) calc((4 - var(--place)) * 80ms) backwards; }

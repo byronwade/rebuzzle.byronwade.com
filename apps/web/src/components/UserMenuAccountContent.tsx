@@ -1,6 +1,18 @@
 "use client";
 
-import { HelpCircle, LogOut, Medal, PenLine, Settings, Trophy, User, Users } from "lucide-react";
+import {
+  Archive,
+  BookMarked,
+  Compass,
+  HelpCircle,
+  LogOut,
+  Medal,
+  PenLine,
+  Settings,
+  Trophy,
+  User,
+  Users,
+} from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
   DropdownMenuContent,
@@ -70,6 +82,10 @@ export function UserMenuAccountContent({ username, email, onLogout }: UserMenuAc
 
       <DropdownMenuLabel>Account</DropdownMenuLabel>
       <DropdownMenuGroup>
+        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push("/you")}>
+          <User className="h-4 w-4" />
+          You
+        </DropdownMenuItem>
         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push("/profile")}>
           <User className="h-4 w-4" />
           Profile
@@ -91,12 +107,24 @@ export function UserMenuAccountContent({ username, email, onLogout }: UserMenuAc
 
       <DropdownMenuLabel>Game</DropdownMenuLabel>
       <DropdownMenuGroup>
+        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push("/journey")}>
+          <Compass className="h-4 w-4" />
+          Journey
+        </DropdownMenuItem>
         <DropdownMenuItem
           className="cursor-pointer gap-2"
           onClick={() => router.push("/achievements")}
         >
           <Medal className="h-4 w-4" />
           Medals
+        </DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push("/archive")}>
+          <Archive className="h-4 w-4" />
+          Puzzle archive
+        </DropdownMenuItem>
+        <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push("/journal")}>
+          <BookMarked className="h-4 w-4" />
+          Journal
         </DropdownMenuItem>
         <DropdownMenuItem className="cursor-pointer gap-2" onClick={() => router.push("/studio")}>
           <PenLine className="h-4 w-4" />

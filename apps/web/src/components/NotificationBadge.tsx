@@ -24,7 +24,7 @@ import { emailChoices, emailSendTime } from "@/lib/notifications/email-preferenc
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
 
-export function NotificationBadge() {
+export function NotificationBadge({ className }: { className?: string }) {
   const { isAuthenticated } = useAuth();
   const [isOpen, setIsOpen] = useState(false);
   const mounted = useIsClient();
@@ -106,7 +106,12 @@ export function NotificationBadge() {
 
   if (!mounted) {
     return (
-      <Button aria-label="Email Reminders" className="relative" size="icon" variant="ghost">
+      <Button
+        aria-label="Email Reminders"
+        className={cn("relative", className)}
+        size="icon"
+        variant="ghost"
+      >
         <Bell className="h-5 w-5" data-icon="inline-start" />
       </Button>
     );
@@ -123,7 +128,8 @@ export function NotificationBadge() {
                 className={cn(
                   "relative h-9 w-9 rounded-full transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2",
                   "text-muted-foreground hover:bg-muted hover:text-foreground",
-                  emailLoading && "cursor-not-allowed opacity-50"
+                  emailLoading && "cursor-not-allowed opacity-50",
+                  className
                 )}
                 disabled={emailLoading}
                 size="icon"

@@ -36,8 +36,11 @@ export type OriginalArtworkPromotion = {
     };
   }>;
 };
+type ArtworkApproval = Omit<OriginalArtworkPromotion, "auditHistory">;
+
 export type OriginalArtworkPromotionRepository = {
   find(assetId: string): Promise<OriginalArtworkPromotion | null>;
+  findApproved(assetIds: string[]): Promise<ArtworkApproval[]>;
   save(record: OriginalArtworkPromotion, expectedStatusVersion: number): Promise<boolean>;
 };
 
@@ -64,6 +67,35 @@ function exactEvidence(report: IconRecognitionCalibrationReport, assetId: string
   )
     return null;
   return evidence;
+}
+
+function approved(record: ArtworkApproval) {
+  return (
+    record.status === "approved" && record.promotionPolicy === ORIGINAL_ARTWORK_PROMOTION_POLICY
+  );
+}
+
+// Both the Studio picker and the individual publication check use the same evidence.
+function matchesEvidence(
+  assetId: string,
+  record: ArtworkApproval,
+  report: IconRecognitionCalibrationReport,
+  currentIds: Set<string>
+) {
+  const evidence = exactEvidence(report, assetId);
+  return (
+    evidence !== null &&
+    record._id === assetId &&
+    record.assetId === assetId &&
+    record.assetSha256 === evidence.assetSha256 &&
+    record.styleId === evidence.styleId &&
+    record.readingPolicyVersion === evidence.readingPolicyVersion &&
+    record.contractVersion === report.contractVersion &&
+    record.catalogVersion === report.catalogVersion &&
+    Array.isArray(record.qualificationEvidenceIds) &&
+    record.qualificationEvidenceIds.length > 0 &&
+    record.qualificationEvidenceIds.every((id) => currentIds.has(id))
+  );
 }
 
 /** Server-derived recognition only. Client approval flags and artwork bytes are never inputs. */
@@ -126,31 +158,25 @@ export function createOriginalArtworkPromotionService(
     },
     async findEligible(assetId: string) {
       const record = await repository.find(assetId);
-      if (
-        record?.status !== "approved" ||
-        record.promotionPolicy !== ORIGINAL_ARTWORK_PROMOTION_POLICY
-      )
-        return null;
+      if (!record || !approved(record)) return null;
       const report = await loadCurrentReport();
-      const evidence = exactEvidence(report, assetId);
-      if (
-        !evidence ||
-        record._id !== assetId ||
-        record.assetId !== assetId ||
-        record.assetSha256 !== evidence.assetSha256 ||
-        record.styleId !== evidence.styleId ||
-        record.readingPolicyVersion !== evidence.readingPolicyVersion ||
-        record.contractVersion !== report.contractVersion ||
-        record.catalogVersion !== report.catalogVersion
-      )
-        return null;
+      return matchesEvidence(assetId, record, report, new Set(report.qualificationEvidenceIds))
+        ? record
+        : null;
+    },
+    async listEligibleAssetIds() {
+      const candidates = listOriginalPictogramCandidates().map((asset) => asset.assetId);
+      const records = (await repository.findApproved(candidates)).filter(approved);
+      const ids = new Set<string>();
+      if (records.length === 0) return ids;
+      // Share one snapshot within the request only. A quarantine or a changed
+      // reviewer decision must take effect on the very next catalog read.
+      const report = await loadCurrentReport();
       const currentIds = new Set(report.qualificationEvidenceIds);
-      if (
-        !record.qualificationEvidenceIds.length ||
-        !record.qualificationEvidenceIds.every((id) => currentIds.has(id))
-      )
-        return null;
-      return record;
+      for (const record of records) {
+        if (matchesEvidence(record._id, record, report, currentIds)) ids.add(record._id);
+      }
+      return ids;
     },
     async quarantine(input: {
       assetId: string;

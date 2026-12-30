@@ -1705,7 +1705,18 @@ type StoreKitRevocationRecord = {
   updatedAt: Date;
 };
 
-/** Latest signed App Store notification state for each Plus transaction. */
+type StoreKitAccountEntitlementRecord = {
+  /** Keyed by originalTransactionId so one App Store purchase binds to one member account at a time. */
+  _id: string;
+  originalTransactionId: string;
+  transactionId: string;
+  userId: string;
+  productId: string;
+  environment: string;
+  updatedAt: Date;
+};
+
+/** Latest signed App Store notification state and account bindings for Plus transactions. */
 export const storeKitOps = {
   async isTransactionRevoked(transactionId: string): Promise<boolean> {
     const collection = getCollection<StoreKitRevocationRecord>("storeKitRevocations");
@@ -1716,6 +1727,85 @@ export const storeKitOps = {
         { _id: transactionId, $or: [{ revoked: true }, { revoked: { $exists: false } }] },
         { projection: { _id: 1 } }
       )
+    );
+  },
+
+  async bindAccountEntitlement(record: {
+    userId: string;
+    transactionId: string;
+    originalTransactionId: string;
+    productId: string;
+    environment: string;
+  }): Promise<boolean> {
+    const collection = getCollection<StoreKitAccountEntitlementRecord>(
+      "storeKitAccountEntitlements"
+    );
+    const existing = await collection.findOne(
+      { _id: record.originalTransactionId },
+      { projection: { userId: 1 } }
+    );
+    if (existing && existing.userId !== record.userId) {
+      const existingOwner = await getCollection<User>("users").findOne(
+        { id: existing.userId },
+        { projection: { id: 1 } }
+      );
+      if (existingOwner) {
+        return false;
+      }
+    }
+
+    const now = new Date();
+    await collection.deleteMany({
+      userId: record.userId,
+      _id: { $ne: record.originalTransactionId },
+    });
+    try {
+      const filter = existing
+        ? { _id: record.originalTransactionId, userId: existing.userId }
+        : { _id: record.originalTransactionId };
+      const result = await collection.updateOne(
+        filter,
+        {
+          $set: {
+            originalTransactionId: record.originalTransactionId,
+            transactionId: record.transactionId,
+            userId: record.userId,
+            productId: record.productId,
+            environment: record.environment,
+            updatedAt: now,
+          },
+        },
+        { upsert: !existing }
+      );
+      return result.matchedCount > 0 || result.upsertedCount > 0;
+    } catch (error) {
+      if ((error as { code?: number })?.code === 11000) return false;
+      throw error;
+    }
+  },
+
+  async findAccountEntitlement(
+    userId: string
+  ): Promise<Pick<
+    StoreKitAccountEntitlementRecord,
+    "userId" | "transactionId" | "originalTransactionId" | "productId" | "environment"
+  > | null> {
+    const collection = getCollection<StoreKitAccountEntitlementRecord>(
+      "storeKitAccountEntitlements"
+    );
+    return collection.findOne(
+      { userId },
+      {
+        sort: { updatedAt: -1 },
+        projection: {
+          _id: 0,
+          userId: 1,
+          transactionId: 1,
+          originalTransactionId: 1,
+          productId: 1,
+          environment: 1,
+        },
+      }
     );
   },
 

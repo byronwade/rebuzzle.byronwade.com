@@ -135,7 +135,7 @@ function Players({ board, ownId, players }: PlayersProps) {
           aria-labelledby="board-caption"
           className={cn(
             "mt-6 flex items-end justify-center gap-1.5 px-4 sm:gap-2",
-            rest.length === 0 && "border-[var(--play-outline)] border-b-2"
+            rest.length === 0 && "border-border border-b"
           )}
         >
           {podium.map((player, index) => (
@@ -202,7 +202,7 @@ function PodiumPlace({ board, own, place, player }: PlaceProps) {
       </p>
       <div className={cn("mt-2 w-full overflow-clip rounded-t-xl", block)}>
         <div
-          className="podium-block play-display flex h-full items-center justify-center rounded-t-xl border-2 border-[var(--play-outline)] border-b-0 text-3xl"
+          className="podium-block play-display flex h-full items-center justify-center rounded-t-xl border border-border border-b-0 text-3xl"
           style={{ background: fill, color: ink, ["--place" as string]: place }}
         >
           {place}

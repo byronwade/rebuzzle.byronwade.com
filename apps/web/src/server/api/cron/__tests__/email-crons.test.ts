@@ -306,6 +306,7 @@ describe("streak reminder", () => {
       .mockResolvedValueOnce([{ id: "alive", username: "Ada" }])
       .mockResolvedValueOnce([
         { userId: "alive", streak: 12, lastPlayDate: daysAgo(1) },
+        { userId: "played", streak: 5, lastPlayDate: new Date() },
         // Missed far more days than any freeze can cover.
         {
           userId: "ended",
@@ -326,12 +327,44 @@ describe("streak reminder", () => {
     expect(find.mock.calls[2]![0]).toMatchObject({
       userId: { $in: ["alive", "ended", "played"] },
       streak: { $gte: 3 },
-      lastPlayDate: { $lt: expect.any(Date) },
+      lastPlayDate: { $gte: expect.any(Date) },
     });
     expect(sendStreak).toHaveBeenCalledTimes(1);
     expect(sendStreak).toHaveBeenCalledWith(
       "alive@example.com",
       expect.objectContaining({ username: "Ada", currentStreak: 12 })
     );
+  });
+
+  it("goes by the player's own day, not the server's", async () => {
+    jest.useFakeTimers({ now: new Date("2026-06-10T20:00:00Z") });
+    try {
+      toArray
+        .mockResolvedValueOnce([
+          { userId: "evening", email: "evening@example.com" },
+          { userId: "early", email: "early@example.com" },
+        ])
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          // Half past eight last night in New York, already today in UTC.
+          {
+            userId: "evening",
+            streak: 9,
+            lastPlayDate: new Date("2026-06-10T00:30:00Z"),
+            streakTimeZone: "America/New_York",
+          },
+          // One this morning in Nairobi, still yesterday in UTC.
+          {
+            userId: "early",
+            streak: 9,
+            lastPlayDate: new Date("2026-06-09T22:00:00Z"),
+            streakTimeZone: "Africa/Nairobi",
+          },
+        ]);
+      await getStreakEmails(cron("streak-reminder"));
+      expect(sendStreak.mock.calls.map(([email]) => email)).toEqual(["evening@example.com"]);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });

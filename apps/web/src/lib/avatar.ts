@@ -29,20 +29,16 @@ function hashString(str: string): number {
  * user, so append new entries rather than reordering existing ones.
  */
 const AVATAR_COLORS = [
-  // develop — blue → teal
-  { bg: "bg-gradient-to-br from-[#007cf0] to-[#00dfd8]", text: "text-white" },
-  // preview — violet → pink
-  { bg: "bg-gradient-to-br from-[#7928ca] to-[#ff0080]", text: "text-white" },
-  // ship — coral → amber
-  { bg: "bg-gradient-to-br from-[#ff4d4d] to-[#f9cb28]", text: "text-white" },
-  // cross-pairings, still inside the same six stops
-  { bg: "bg-gradient-to-br from-[#00dfd8] to-[#7928ca]", text: "text-white" },
-  { bg: "bg-gradient-to-br from-[#ff0080] to-[#ff4d4d]", text: "text-white" },
-  { bg: "bg-gradient-to-br from-[#f9cb28] to-[#007cf0]", text: "text-white" },
-  { bg: "bg-gradient-to-br from-[#007cf0] to-[#7928ca]", text: "text-white" },
-  { bg: "bg-gradient-to-br from-[#00dfd8] to-[#f9cb28]", text: "text-white" },
-  { bg: "bg-gradient-to-br from-[#ff0080] to-[#7928ca]", text: "text-white" },
-  // ink — the system's own primary
+  // Thorbis flat palette (D-018: one mix, never a gradient; 10 slots preserved for persisted indices)
+  { bg: "bg-brand", text: "text-brand-foreground" },
+  { bg: "bg-[hsl(var(--olive))]", text: "text-[#f7f4ee]" },
+  { bg: "bg-[hsl(var(--pumpkin))]", text: "text-white" },
+  { bg: "bg-[hsl(var(--forest))]", text: "text-[#f7f4ee]" },
+  { bg: "bg-[hsl(var(--burnt))]", text: "text-white" },
+  { bg: "bg-warning", text: "text-white" },
+  { bg: "bg-brand/85", text: "text-white" },
+  { bg: "bg-success", text: "text-white" },
+  { bg: "bg-inset ring-1 ring-border", text: "text-foreground" },
   { bg: "bg-foreground", text: "text-background" },
 ] as const;
 

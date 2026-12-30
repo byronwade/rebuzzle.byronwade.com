@@ -3,7 +3,11 @@ import { expect, test } from "@playwright/test";
 test.describe("Signup and scrolling pages", () => {
   test.use({ viewport: { width: 390, height: 667 } });
 
-  test("create account page scrolls on a narrow viewport", async ({ page }) => {
+  test("create account page scrolls on a narrow viewport", async ({
+    page,
+    browserName,
+    isMobile,
+  }) => {
     await page.goto("/signup");
     await expect(page.getByRole("heading", { name: /create your account/i })).toBeVisible({
       timeout: 15_000,
@@ -14,8 +18,8 @@ test.describe("Signup and scrolling pages", () => {
       return {
         scrollHeight: root.scrollHeight,
         clientHeight: root.clientHeight,
-        rootOverflow: root.style.overflow,
-        bodyOverflow: document.body.style.overflow,
+        rootOverflow: getComputedStyle(root).overflowY,
+        bodyOverflow: getComputedStyle(document.body).overflowY,
       };
     });
 
@@ -23,11 +27,14 @@ test.describe("Signup and scrolling pages", () => {
     expect(metrics.bodyOverflow).not.toBe("hidden");
     expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
 
-    await page.mouse.move(200, 300);
-    await page.mouse.wheel(0, 500);
-    await expect
-      .poll(async () => page.evaluate(() => window.scrollY))
-      .toBeGreaterThan(40);
+    if (browserName === "webkit" && isMobile) {
+      // Playwright's mobile WebKit has no wheel device.
+      await page.evaluate(() => window.scrollBy(0, 500));
+    } else {
+      await page.mouse.move(200, 300);
+      await page.mouse.wheel(0, 500);
+    }
+    await expect.poll(async () => page.evaluate(() => window.scrollY)).toBeGreaterThan(40);
   });
 
   test("leftover game-page overflow lock is cleared on a scrolling route", async ({ page }) => {

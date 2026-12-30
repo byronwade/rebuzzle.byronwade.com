@@ -68,10 +68,13 @@ export function EmailNotificationForm() {
       </div>
 
       <RadioGroup
+        aria-busy={isLoading}
         aria-labelledby="email-reminder-title"
         className="gap-1"
-        disabled={isLoading}
-        onValueChange={(value) => void choosePreference(value as EmailChoice)}
+        onValueChange={(value) => {
+          // Ignored rather than disabled while saving, or arrow keys would lose their place.
+          if (!isLoading) void choosePreference(value as EmailChoice);
+        }}
         value={preference}
       >
         {(Object.keys(emailChoices) as EmailChoice[]).map((choice) => {

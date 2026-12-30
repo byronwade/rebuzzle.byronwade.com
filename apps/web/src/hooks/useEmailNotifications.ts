@@ -134,7 +134,7 @@ export function useEmailNotifications() {
     () =>
       run(async () => {
         const url = "/api/notifications/email/unsubscribe";
-        // Signed-out visitors use the same public link as the emails.
+        // Signed-out visitors press the same button as a mail app, which answers without a redirect.
         const response = isAuthenticated
           ? await fetch(url, {
               method: "POST",
@@ -142,7 +142,10 @@ export function useEmailNotifications() {
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ userId }),
             })
-          : await fetch(`${url}?${new URLSearchParams({ email: saved.email, format: "json" })}`);
+          : await fetch(`${url}?${new URLSearchParams({ email: saved.email })}`, {
+              method: "POST",
+              body: new URLSearchParams({ "List-Unsubscribe": "One-Click" }),
+            });
         if (!response.ok) fail("Email could not be turned off. Try again.");
         setSaved((current) => ({ ...current, enabled: false }));
         toast({

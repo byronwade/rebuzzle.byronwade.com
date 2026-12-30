@@ -14,12 +14,15 @@ import { Route as AchievementsRouteImport } from './routes/achievements'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AiErrorRouteImport } from './routes/ai-error'
 import { Route as AiQuotaExceededRouteImport } from './routes/ai-quota-exceeded'
+import { Route as ArchiveRouteImport } from './routes/archive'
 import { Route as BlogRouteImport } from './routes/blog'
 import { Route as CommunityRouteImport } from './routes/community'
 import { Route as FeedDotxmlRouteImport } from './routes/feed[.]xml'
 import { Route as ForgotPasswordRouteImport } from './routes/forgot-password'
 import { Route as GameOverRouteImport } from './routes/game-over'
 import { Route as HowItWorksRouteImport } from './routes/how-it-works'
+import { Route as JournalRouteImport } from './routes/journal'
+import { Route as JourneyRouteImport } from './routes/journey'
 import { Route as LeaderboardRouteImport } from './routes/leaderboard'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as OpengraphImageRouteImport } from './routes/opengraph-image'
@@ -35,12 +38,14 @@ import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as StudioRouteImport } from './routes/studio'
 import { Route as TermsRouteImport } from './routes/terms'
 import { Route as UnsubscribeRouteImport } from './routes/unsubscribe'
+import { Route as YouRouteImport } from './routes/you'
 import { Route as DotwellKnownAppleAppSiteAssociationRouteImport } from './routes/[.]well-known.apple-app-site-association'
 import { Route as AdminBenchmarkReviewRouteImport } from './routes/admin_.benchmark-review'
 import { Route as AdminGeneratedAssetsRouteImport } from './routes/admin_.generated-assets'
 import { Route as AdminIconRecognitionRouteImport } from './routes/admin_.icon-recognition'
 import { Route as AdminPuzzlePlaytestsRouteImport } from './routes/admin_.puzzle-playtests'
 import { Route as ApiAchievementsRouteImport } from './routes/api.achievements'
+import { Route as ApiCommunityRouteImport } from './routes/api.community'
 import { Route as ApiCompletionRouteImport } from './routes/api.completion'
 import { Route as ApiFeedbackRouteImport } from './routes/api.feedback'
 import { Route as ApiHealthRouteImport } from './routes/api.health'
@@ -118,6 +123,7 @@ import { Route as ApiStudioSubmissionsRouteImport } from './routes/api.studio.su
 import { Route as ApiUserAccountRouteImport } from './routes/api.user.account'
 import { Route as ApiUserAchievementsRouteImport } from './routes/api.user.achievements'
 import { Route as ApiUserJournalRouteImport } from './routes/api.user.journal'
+import { Route as ApiUserPlusRouteImport } from './routes/api.user.plus'
 import { Route as ApiUserProfileRouteImport } from './routes/api.user.profile'
 import { Route as ApiUserProgressRouteImport } from './routes/api.user.progress'
 import { Route as ApiUserStatsRouteImport } from './routes/api.user.stats'
@@ -153,6 +159,7 @@ import { Route as ApiAdminUsersIdRouteImport } from './routes/api.admin.users.$i
 import { Route as ApiAiAdvancedGenerateMasterPuzzleRouteImport } from './routes/api.ai.advanced.generate-master-puzzle'
 import { Route as ApiAuthGuestChar91lazyChar93RouteImport } from './routes/api.auth.guest.[lazy]'
 import { Route as ApiAuthGuestUpgradeRouteImport } from './routes/api.auth.guest.upgrade'
+import { Route as ApiCommunityPuzzlesSlugRouteImport } from './routes/api.community.puzzles.$slug'
 import { Route as ApiNotificationsEmailStatusRouteImport } from './routes/api.notifications.email.status'
 import { Route as ApiNotificationsEmailSubscribeRouteImport } from './routes/api.notifications.email.subscribe'
 import { Route as ApiNotificationsEmailUnsubscribeRouteImport } from './routes/api.notifications.email.unsubscribe'
@@ -193,6 +200,11 @@ const AiQuotaExceededRoute = AiQuotaExceededRouteImport.update({
   path: '/ai-quota-exceeded',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ArchiveRoute = ArchiveRouteImport.update({
+  id: '/archive',
+  path: '/archive',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const BlogRoute = BlogRouteImport.update({
   id: '/blog',
   path: '/blog',
@@ -221,6 +233,16 @@ const GameOverRoute = GameOverRouteImport.update({
 const HowItWorksRoute = HowItWorksRouteImport.update({
   id: '/how-it-works',
   path: '/how-it-works',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JournalRoute = JournalRouteImport.update({
+  id: '/journal',
+  path: '/journal',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JourneyRoute = JourneyRouteImport.update({
+  id: '/journey',
+  path: '/journey',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LeaderboardRoute = LeaderboardRouteImport.update({
@@ -298,6 +320,11 @@ const UnsubscribeRoute = UnsubscribeRouteImport.update({
   path: '/unsubscribe',
   getParentRoute: () => rootRouteImport,
 } as any)
+const YouRoute = YouRouteImport.update({
+  id: '/you',
+  path: '/you',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DotwellKnownAppleAppSiteAssociationRoute =
   DotwellKnownAppleAppSiteAssociationRouteImport.update({
     id: '/.well-known/apple-app-site-association',
@@ -327,6 +354,11 @@ const AdminPuzzlePlaytestsRoute = AdminPuzzlePlaytestsRouteImport.update({
 const ApiAchievementsRoute = ApiAchievementsRouteImport.update({
   id: '/api/achievements',
   path: '/api/achievements',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCommunityRoute = ApiCommunityRouteImport.update({
+  id: '/api/community',
+  path: '/api/community',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiCompletionRoute = ApiCompletionRouteImport.update({
@@ -726,6 +758,11 @@ const ApiUserJournalRoute = ApiUserJournalRouteImport.update({
   path: '/api/user/journal',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiUserPlusRoute = ApiUserPlusRouteImport.update({
+  id: '/api/user/plus',
+  path: '/api/user/plus',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiUserProfileRoute = ApiUserProfileRouteImport.update({
   id: '/api/user/profile',
   path: '/api/user/profile',
@@ -913,6 +950,11 @@ const ApiAuthGuestUpgradeRoute = ApiAuthGuestUpgradeRouteImport.update({
   path: '/api/auth/guest/upgrade',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCommunityPuzzlesSlugRoute = ApiCommunityPuzzlesSlugRouteImport.update({
+  id: '/puzzles/$slug',
+  path: '/puzzles/$slug',
+  getParentRoute: () => ApiCommunityRoute,
+} as any)
 const ApiNotificationsEmailStatusRoute =
   ApiNotificationsEmailStatusRouteImport.update({
     id: '/api/notifications/email/status',
@@ -1000,12 +1042,15 @@ export interface FileRoutesByFullPath {
   '/admin': typeof AdminRoute
   '/ai-error': typeof AiErrorRoute
   '/ai-quota-exceeded': typeof AiQuotaExceededRoute
+  '/archive': typeof ArchiveRoute
   '/blog': typeof BlogRoute
   '/community': typeof CommunityRoute
   '/feed.xml': typeof FeedDotxmlRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/game-over': typeof GameOverRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/journal': typeof JournalRoute
+  '/journey': typeof JourneyRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/opengraph-image': typeof OpengraphImageRoute
@@ -1021,12 +1066,14 @@ export interface FileRoutesByFullPath {
   '/studio': typeof StudioRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/you': typeof YouRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/admin/benchmark-review': typeof AdminBenchmarkReviewRoute
   '/admin/generated-assets': typeof AdminGeneratedAssetsRoute
   '/admin/icon-recognition': typeof AdminIconRecognitionRoute
   '/admin/puzzle-playtests': typeof AdminPuzzlePlaytestsRoute
   '/api/achievements': typeof ApiAchievementsRoute
+  '/api/community': typeof ApiCommunityRouteWithChildren
   '/api/completion': typeof ApiCompletionRoute
   '/api/feedback': typeof ApiFeedbackRoute
   '/api/health': typeof ApiHealthRoute
@@ -1104,6 +1151,7 @@ export interface FileRoutesByFullPath {
   '/api/user/account': typeof ApiUserAccountRoute
   '/api/user/achievements': typeof ApiUserAchievementsRoute
   '/api/user/journal': typeof ApiUserJournalRouteWithChildren
+  '/api/user/plus': typeof ApiUserPlusRoute
   '/api/user/profile': typeof ApiUserProfileRoute
   '/api/user/progress': typeof ApiUserProgressRoute
   '/api/user/stats': typeof ApiUserStatsRoute
@@ -1139,6 +1187,7 @@ export interface FileRoutesByFullPath {
   '/api/ai/advanced/generate-master-puzzle': typeof ApiAiAdvancedGenerateMasterPuzzleRoute
   '/api/auth/guest/lazy': typeof ApiAuthGuestChar91lazyChar93Route
   '/api/auth/guest/upgrade': typeof ApiAuthGuestUpgradeRoute
+  '/api/community/puzzles/$slug': typeof ApiCommunityPuzzlesSlugRoute
   '/api/notifications/email/status': typeof ApiNotificationsEmailStatusRoute
   '/api/notifications/email/subscribe': typeof ApiNotificationsEmailSubscribeRoute
   '/api/notifications/email/unsubscribe': typeof ApiNotificationsEmailUnsubscribeRoute
@@ -1160,12 +1209,15 @@ export interface FileRoutesByTo {
   '/admin': typeof AdminRoute
   '/ai-error': typeof AiErrorRoute
   '/ai-quota-exceeded': typeof AiQuotaExceededRoute
+  '/archive': typeof ArchiveRoute
   '/blog': typeof BlogRoute
   '/community': typeof CommunityRoute
   '/feed.xml': typeof FeedDotxmlRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/game-over': typeof GameOverRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/journal': typeof JournalRoute
+  '/journey': typeof JourneyRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/opengraph-image': typeof OpengraphImageRoute
@@ -1181,12 +1233,14 @@ export interface FileRoutesByTo {
   '/studio': typeof StudioRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/you': typeof YouRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/admin/benchmark-review': typeof AdminBenchmarkReviewRoute
   '/admin/generated-assets': typeof AdminGeneratedAssetsRoute
   '/admin/icon-recognition': typeof AdminIconRecognitionRoute
   '/admin/puzzle-playtests': typeof AdminPuzzlePlaytestsRoute
   '/api/achievements': typeof ApiAchievementsRoute
+  '/api/community': typeof ApiCommunityRouteWithChildren
   '/api/completion': typeof ApiCompletionRoute
   '/api/feedback': typeof ApiFeedbackRoute
   '/api/health': typeof ApiHealthRoute
@@ -1264,6 +1318,7 @@ export interface FileRoutesByTo {
   '/api/user/account': typeof ApiUserAccountRoute
   '/api/user/achievements': typeof ApiUserAchievementsRoute
   '/api/user/journal': typeof ApiUserJournalRouteWithChildren
+  '/api/user/plus': typeof ApiUserPlusRoute
   '/api/user/profile': typeof ApiUserProfileRoute
   '/api/user/progress': typeof ApiUserProgressRoute
   '/api/user/stats': typeof ApiUserStatsRoute
@@ -1299,6 +1354,7 @@ export interface FileRoutesByTo {
   '/api/ai/advanced/generate-master-puzzle': typeof ApiAiAdvancedGenerateMasterPuzzleRoute
   '/api/auth/guest/lazy': typeof ApiAuthGuestChar91lazyChar93Route
   '/api/auth/guest/upgrade': typeof ApiAuthGuestUpgradeRoute
+  '/api/community/puzzles/$slug': typeof ApiCommunityPuzzlesSlugRoute
   '/api/notifications/email/status': typeof ApiNotificationsEmailStatusRoute
   '/api/notifications/email/subscribe': typeof ApiNotificationsEmailSubscribeRoute
   '/api/notifications/email/unsubscribe': typeof ApiNotificationsEmailUnsubscribeRoute
@@ -1321,12 +1377,15 @@ export interface FileRoutesById {
   '/admin': typeof AdminRoute
   '/ai-error': typeof AiErrorRoute
   '/ai-quota-exceeded': typeof AiQuotaExceededRoute
+  '/archive': typeof ArchiveRoute
   '/blog': typeof BlogRoute
   '/community': typeof CommunityRoute
   '/feed.xml': typeof FeedDotxmlRoute
   '/forgot-password': typeof ForgotPasswordRoute
   '/game-over': typeof GameOverRoute
   '/how-it-works': typeof HowItWorksRoute
+  '/journal': typeof JournalRoute
+  '/journey': typeof JourneyRoute
   '/leaderboard': typeof LeaderboardRoute
   '/login': typeof LoginRoute
   '/opengraph-image': typeof OpengraphImageRoute
@@ -1342,12 +1401,14 @@ export interface FileRoutesById {
   '/studio': typeof StudioRoute
   '/terms': typeof TermsRoute
   '/unsubscribe': typeof UnsubscribeRoute
+  '/you': typeof YouRoute
   '/.well-known/apple-app-site-association': typeof DotwellKnownAppleAppSiteAssociationRoute
   '/admin_/benchmark-review': typeof AdminBenchmarkReviewRoute
   '/admin_/generated-assets': typeof AdminGeneratedAssetsRoute
   '/admin_/icon-recognition': typeof AdminIconRecognitionRoute
   '/admin_/puzzle-playtests': typeof AdminPuzzlePlaytestsRoute
   '/api/achievements': typeof ApiAchievementsRoute
+  '/api/community': typeof ApiCommunityRouteWithChildren
   '/api/completion': typeof ApiCompletionRoute
   '/api/feedback': typeof ApiFeedbackRoute
   '/api/health': typeof ApiHealthRoute
@@ -1425,6 +1486,7 @@ export interface FileRoutesById {
   '/api/user/account': typeof ApiUserAccountRoute
   '/api/user/achievements': typeof ApiUserAchievementsRoute
   '/api/user/journal': typeof ApiUserJournalRouteWithChildren
+  '/api/user/plus': typeof ApiUserPlusRoute
   '/api/user/profile': typeof ApiUserProfileRoute
   '/api/user/progress': typeof ApiUserProgressRoute
   '/api/user/stats': typeof ApiUserStatsRoute
@@ -1460,6 +1522,7 @@ export interface FileRoutesById {
   '/api/ai/advanced/generate-master-puzzle': typeof ApiAiAdvancedGenerateMasterPuzzleRoute
   '/api/auth/guest/lazy': typeof ApiAuthGuestChar91lazyChar93Route
   '/api/auth/guest/upgrade': typeof ApiAuthGuestUpgradeRoute
+  '/api/community/puzzles/$slug': typeof ApiCommunityPuzzlesSlugRoute
   '/api/notifications/email/status': typeof ApiNotificationsEmailStatusRoute
   '/api/notifications/email/subscribe': typeof ApiNotificationsEmailSubscribeRoute
   '/api/notifications/email/unsubscribe': typeof ApiNotificationsEmailUnsubscribeRoute
@@ -1483,12 +1546,15 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-error'
     | '/ai-quota-exceeded'
+    | '/archive'
     | '/blog'
     | '/community'
     | '/feed.xml'
     | '/forgot-password'
     | '/game-over'
     | '/how-it-works'
+    | '/journal'
+    | '/journey'
     | '/leaderboard'
     | '/login'
     | '/opengraph-image'
@@ -1504,12 +1570,14 @@ export interface FileRouteTypes {
     | '/studio'
     | '/terms'
     | '/unsubscribe'
+    | '/you'
     | '/.well-known/apple-app-site-association'
     | '/admin/benchmark-review'
     | '/admin/generated-assets'
     | '/admin/icon-recognition'
     | '/admin/puzzle-playtests'
     | '/api/achievements'
+    | '/api/community'
     | '/api/completion'
     | '/api/feedback'
     | '/api/health'
@@ -1587,6 +1655,7 @@ export interface FileRouteTypes {
     | '/api/user/account'
     | '/api/user/achievements'
     | '/api/user/journal'
+    | '/api/user/plus'
     | '/api/user/profile'
     | '/api/user/progress'
     | '/api/user/stats'
@@ -1622,6 +1691,7 @@ export interface FileRouteTypes {
     | '/api/ai/advanced/generate-master-puzzle'
     | '/api/auth/guest/lazy'
     | '/api/auth/guest/upgrade'
+    | '/api/community/puzzles/$slug'
     | '/api/notifications/email/status'
     | '/api/notifications/email/subscribe'
     | '/api/notifications/email/unsubscribe'
@@ -1643,12 +1713,15 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-error'
     | '/ai-quota-exceeded'
+    | '/archive'
     | '/blog'
     | '/community'
     | '/feed.xml'
     | '/forgot-password'
     | '/game-over'
     | '/how-it-works'
+    | '/journal'
+    | '/journey'
     | '/leaderboard'
     | '/login'
     | '/opengraph-image'
@@ -1664,12 +1737,14 @@ export interface FileRouteTypes {
     | '/studio'
     | '/terms'
     | '/unsubscribe'
+    | '/you'
     | '/.well-known/apple-app-site-association'
     | '/admin/benchmark-review'
     | '/admin/generated-assets'
     | '/admin/icon-recognition'
     | '/admin/puzzle-playtests'
     | '/api/achievements'
+    | '/api/community'
     | '/api/completion'
     | '/api/feedback'
     | '/api/health'
@@ -1747,6 +1822,7 @@ export interface FileRouteTypes {
     | '/api/user/account'
     | '/api/user/achievements'
     | '/api/user/journal'
+    | '/api/user/plus'
     | '/api/user/profile'
     | '/api/user/progress'
     | '/api/user/stats'
@@ -1782,6 +1858,7 @@ export interface FileRouteTypes {
     | '/api/ai/advanced/generate-master-puzzle'
     | '/api/auth/guest/lazy'
     | '/api/auth/guest/upgrade'
+    | '/api/community/puzzles/$slug'
     | '/api/notifications/email/status'
     | '/api/notifications/email/subscribe'
     | '/api/notifications/email/unsubscribe'
@@ -1803,12 +1880,15 @@ export interface FileRouteTypes {
     | '/admin'
     | '/ai-error'
     | '/ai-quota-exceeded'
+    | '/archive'
     | '/blog'
     | '/community'
     | '/feed.xml'
     | '/forgot-password'
     | '/game-over'
     | '/how-it-works'
+    | '/journal'
+    | '/journey'
     | '/leaderboard'
     | '/login'
     | '/opengraph-image'
@@ -1824,12 +1904,14 @@ export interface FileRouteTypes {
     | '/studio'
     | '/terms'
     | '/unsubscribe'
+    | '/you'
     | '/.well-known/apple-app-site-association'
     | '/admin_/benchmark-review'
     | '/admin_/generated-assets'
     | '/admin_/icon-recognition'
     | '/admin_/puzzle-playtests'
     | '/api/achievements'
+    | '/api/community'
     | '/api/completion'
     | '/api/feedback'
     | '/api/health'
@@ -1907,6 +1989,7 @@ export interface FileRouteTypes {
     | '/api/user/account'
     | '/api/user/achievements'
     | '/api/user/journal'
+    | '/api/user/plus'
     | '/api/user/profile'
     | '/api/user/progress'
     | '/api/user/stats'
@@ -1942,6 +2025,7 @@ export interface FileRouteTypes {
     | '/api/ai/advanced/generate-master-puzzle'
     | '/api/auth/guest/lazy'
     | '/api/auth/guest/upgrade'
+    | '/api/community/puzzles/$slug'
     | '/api/notifications/email/status'
     | '/api/notifications/email/subscribe'
     | '/api/notifications/email/unsubscribe'
@@ -1964,12 +2048,15 @@ export interface RootRouteChildren {
   AdminRoute: typeof AdminRoute
   AiErrorRoute: typeof AiErrorRoute
   AiQuotaExceededRoute: typeof AiQuotaExceededRoute
+  ArchiveRoute: typeof ArchiveRoute
   BlogRoute: typeof BlogRoute
   CommunityRoute: typeof CommunityRoute
   FeedDotxmlRoute: typeof FeedDotxmlRoute
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   GameOverRoute: typeof GameOverRoute
   HowItWorksRoute: typeof HowItWorksRoute
+  JournalRoute: typeof JournalRoute
+  JourneyRoute: typeof JourneyRoute
   LeaderboardRoute: typeof LeaderboardRoute
   LoginRoute: typeof LoginRoute
   OpengraphImageRoute: typeof OpengraphImageRoute
@@ -1985,12 +2072,14 @@ export interface RootRouteChildren {
   StudioRoute: typeof StudioRoute
   TermsRoute: typeof TermsRoute
   UnsubscribeRoute: typeof UnsubscribeRoute
+  YouRoute: typeof YouRoute
   DotwellKnownAppleAppSiteAssociationRoute: typeof DotwellKnownAppleAppSiteAssociationRoute
   AdminBenchmarkReviewRoute: typeof AdminBenchmarkReviewRoute
   AdminGeneratedAssetsRoute: typeof AdminGeneratedAssetsRoute
   AdminIconRecognitionRoute: typeof AdminIconRecognitionRoute
   AdminPuzzlePlaytestsRoute: typeof AdminPuzzlePlaytestsRoute
   ApiAchievementsRoute: typeof ApiAchievementsRoute
+  ApiCommunityRoute: typeof ApiCommunityRouteWithChildren
   ApiCompletionRoute: typeof ApiCompletionRoute
   ApiFeedbackRoute: typeof ApiFeedbackRoute
   ApiHealthRoute: typeof ApiHealthRoute
@@ -2068,6 +2157,7 @@ export interface RootRouteChildren {
   ApiUserAccountRoute: typeof ApiUserAccountRoute
   ApiUserAchievementsRoute: typeof ApiUserAchievementsRoute
   ApiUserJournalRoute: typeof ApiUserJournalRouteWithChildren
+  ApiUserPlusRoute: typeof ApiUserPlusRoute
   ApiUserProfileRoute: typeof ApiUserProfileRoute
   ApiUserProgressRoute: typeof ApiUserProgressRoute
   ApiUserStatsRoute: typeof ApiUserStatsRoute
@@ -2140,6 +2230,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AiQuotaExceededRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/archive': {
+      id: '/archive'
+      path: '/archive'
+      fullPath: '/archive'
+      preLoaderRoute: typeof ArchiveRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/blog': {
       id: '/blog'
       path: '/blog'
@@ -2180,6 +2277,20 @@ declare module '@tanstack/react-router' {
       path: '/how-it-works'
       fullPath: '/how-it-works'
       preLoaderRoute: typeof HowItWorksRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/journal': {
+      id: '/journal'
+      path: '/journal'
+      fullPath: '/journal'
+      preLoaderRoute: typeof JournalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/journey': {
+      id: '/journey'
+      path: '/journey'
+      fullPath: '/journey'
+      preLoaderRoute: typeof JourneyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/leaderboard': {
@@ -2287,6 +2398,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UnsubscribeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/you': {
+      id: '/you'
+      path: '/you'
+      fullPath: '/you'
+      preLoaderRoute: typeof YouRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/.well-known/apple-app-site-association': {
       id: '/.well-known/apple-app-site-association'
       path: '/.well-known/apple-app-site-association'
@@ -2327,6 +2445,13 @@ declare module '@tanstack/react-router' {
       path: '/api/achievements'
       fullPath: '/api/achievements'
       preLoaderRoute: typeof ApiAchievementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/community': {
+      id: '/api/community'
+      path: '/api/community'
+      fullPath: '/api/community'
+      preLoaderRoute: typeof ApiCommunityRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/completion': {
@@ -2868,6 +2993,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiUserJournalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/user/plus': {
+      id: '/api/user/plus'
+      path: '/api/user/plus'
+      fullPath: '/api/user/plus'
+      preLoaderRoute: typeof ApiUserPlusRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/user/profile': {
       id: '/api/user/profile'
       path: '/api/user/profile'
@@ -3113,6 +3245,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAuthGuestUpgradeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/community/puzzles/$slug': {
+      id: '/api/community/puzzles/$slug'
+      path: '/puzzles/$slug'
+      fullPath: '/api/community/puzzles/$slug'
+      preLoaderRoute: typeof ApiCommunityPuzzlesSlugRouteImport
+      parentRoute: typeof ApiCommunityRoute
+    }
     '/api/notifications/email/status': {
       id: '/api/notifications/email/status'
       path: '/api/notifications/email/status'
@@ -3213,6 +3352,18 @@ declare module '@tanstack/react-router' {
     }
   }
 }
+
+interface ApiCommunityRouteChildren {
+  ApiCommunityPuzzlesSlugRoute: typeof ApiCommunityPuzzlesSlugRoute
+}
+
+const ApiCommunityRouteChildren: ApiCommunityRouteChildren = {
+  ApiCommunityPuzzlesSlugRoute: ApiCommunityPuzzlesSlugRoute,
+}
+
+const ApiCommunityRouteWithChildren = ApiCommunityRoute._addFileChildren(
+  ApiCommunityRouteChildren,
+)
 
 interface ApiAdminBlogsRouteChildren {
   ApiAdminBlogsIdRoute: typeof ApiAdminBlogsIdRoute
@@ -3337,12 +3488,15 @@ const rootRouteChildren: RootRouteChildren = {
   AdminRoute: AdminRoute,
   AiErrorRoute: AiErrorRoute,
   AiQuotaExceededRoute: AiQuotaExceededRoute,
+  ArchiveRoute: ArchiveRoute,
   BlogRoute: BlogRoute,
   CommunityRoute: CommunityRoute,
   FeedDotxmlRoute: FeedDotxmlRoute,
   ForgotPasswordRoute: ForgotPasswordRoute,
   GameOverRoute: GameOverRoute,
   HowItWorksRoute: HowItWorksRoute,
+  JournalRoute: JournalRoute,
+  JourneyRoute: JourneyRoute,
   LeaderboardRoute: LeaderboardRoute,
   LoginRoute: LoginRoute,
   OpengraphImageRoute: OpengraphImageRoute,
@@ -3358,6 +3512,7 @@ const rootRouteChildren: RootRouteChildren = {
   StudioRoute: StudioRoute,
   TermsRoute: TermsRoute,
   UnsubscribeRoute: UnsubscribeRoute,
+  YouRoute: YouRoute,
   DotwellKnownAppleAppSiteAssociationRoute:
     DotwellKnownAppleAppSiteAssociationRoute,
   AdminBenchmarkReviewRoute: AdminBenchmarkReviewRoute,
@@ -3365,6 +3520,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminIconRecognitionRoute: AdminIconRecognitionRoute,
   AdminPuzzlePlaytestsRoute: AdminPuzzlePlaytestsRoute,
   ApiAchievementsRoute: ApiAchievementsRoute,
+  ApiCommunityRoute: ApiCommunityRouteWithChildren,
   ApiCompletionRoute: ApiCompletionRoute,
   ApiFeedbackRoute: ApiFeedbackRoute,
   ApiHealthRoute: ApiHealthRoute,
@@ -3442,6 +3598,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiUserAccountRoute: ApiUserAccountRoute,
   ApiUserAchievementsRoute: ApiUserAchievementsRoute,
   ApiUserJournalRoute: ApiUserJournalRouteWithChildren,
+  ApiUserPlusRoute: ApiUserPlusRoute,
   ApiUserProfileRoute: ApiUserProfileRoute,
   ApiUserProgressRoute: ApiUserProgressRoute,
   ApiUserStatsRoute: ApiUserStatsRoute,

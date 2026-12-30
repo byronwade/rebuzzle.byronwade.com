@@ -1,6 +1,6 @@
 "use client";
 
-import { Newspaper, Settings, User } from "lucide-react";
+import { Medal, Newspaper, Settings, User } from "lucide-react";
 import { AppLink as Link } from "@/components/AppLink";
 import {
   CommandDialog,
@@ -15,6 +15,7 @@ import { useRouter } from "@/lib/navigation";
 
 const PAGES: typeof GAME_MENU = [
   ...GAME_MENU,
+  { href: "/achievements", label: "Medals", caption: "All ranks and achievements", icon: Medal },
   { href: "/profile", label: "Profile", caption: "Your level and stats", icon: User },
   { href: "/settings", label: "Settings", caption: "Sound, theme and reminders", icon: Settings },
   { href: "/blog", label: "Blog", caption: "Puzzle solutions", icon: Newspaper },
