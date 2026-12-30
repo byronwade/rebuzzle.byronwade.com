@@ -17,11 +17,15 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { exportJournalText, readLocalJournal } from "@/lib/game/local-journal";
+import {
+  exportJournalText,
+  readLocalJournal,
+  removeLocalAccountData,
+} from "@/lib/game/local-journal";
 import { useRouter } from "@/lib/navigation";
 
 export function DeleteAccountCard() {
-  const { user, userId, isAuthenticated, isGuest, refreshAuth } = useAuth();
+  const { user, userId, isGuest, refreshAuth } = useAuth();
   const { toast } = useToast();
   const router = useRouter();
   const [password, setPassword] = useState("");
@@ -29,7 +33,7 @@ export function DeleteAccountCard() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  if (!isAuthenticated && !userId) return null;
+  if (!userId) return null;
 
   const requiresPassword = Boolean(user && !isGuest);
   const localEntries = readLocalJournal(userId);
@@ -56,22 +60,27 @@ export function DeleteAccountCard() {
         headers: {
           "Content-Type": "application/json",
           "X-Rebuzzle-Confirm": "delete-account",
+          "X-Rebuzzle-Expected-User": userId,
         },
         body: JSON.stringify(requiresPassword ? { password } : {}),
       });
-      const payload = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as {
+        success?: boolean;
+        deletedUserId?: string;
+        error?: string;
+      };
+      if (!response.ok || !payload.success) {
         setError(payload.error || "Could not delete your account.");
         setConfirmOpen(false);
         return;
       }
-      try {
-        window.localStorage.clear();
-      } catch {}
+      const cleared = payload.deletedUserId === userId && removeLocalAccountData(userId);
       await refreshAuth();
       toast({
         title: "Account deleted",
-        description: "Your account and gameplay data have been permanently removed.",
+        description: cleared
+          ? "Your account and its journal notes have been removed."
+          : "This browser may still have local copies of your notes.",
       });
       router.push("/");
     } catch {

@@ -40,6 +40,27 @@ function thoughtStorageKey(userId: string | null | undefined, puzzleId: string):
   return `rebuzzle:daily-thought:${userId || "guest"}:${puzzleId}`;
 }
 
+/** Only remove data we can attribute to the account the server just deleted. */
+export function removeLocalAccountData(userId: string): boolean {
+  if (!userId || typeof window === "undefined") return false;
+  try {
+    const storage = window.localStorage;
+    const prefix = thoughtStorageKey(userId, "");
+    storage.removeItem(journalStorageKey(userId));
+    // Snapshot keys first. Removing one can reorder the Storage key list.
+    for (const key of Object.keys(storage)) {
+      if (key.startsWith(prefix)) storage.removeItem(key);
+    }
+    if (storage.getItem("rebuzzle_guest_id") === userId) storage.removeItem("rebuzzle_guest_id");
+    const legacyUser = storage.getItem("user");
+    if (legacyUser && JSON.parse(legacyUser)?.id === userId) storage.removeItem("user");
+    return true;
+  } catch {
+    // Private browsing or disabled storage must not turn a confirmed deletion into a retry.
+    return false;
+  }
+}
+
 export function readLocalJournal(userId: string | null | undefined): LocalJournalEntry[] {
   if (typeof window === "undefined") return [];
   try {

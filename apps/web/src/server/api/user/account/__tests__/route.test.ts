@@ -13,14 +13,18 @@ import { getAuthenticatedUser } from "@/lib/auth-middleware";
 const deletes: Array<{ collection: string; filter: unknown }> = [];
 async function remove(
   body: unknown = { password: "password", userId: "victim" },
-  confirmed = true
+  confirmed = true,
+  expectedUserId?: string
 ) {
   const path = "../route";
   const route = await import(path);
   return route.DELETE(
     new Request("https://example.com/api/user/account", {
       method: "DELETE",
-      headers: confirmed ? { "X-Rebuzzle-Confirm": "delete-account" } : {},
+      headers: {
+        ...(confirmed ? { "X-Rebuzzle-Confirm": "delete-account" } : {}),
+        ...(expectedUserId ? { "X-Rebuzzle-Expected-User": expectedUserId } : {}),
+      },
       body: JSON.stringify(body),
     })
   );
@@ -59,8 +63,16 @@ beforeEach(() => {
     },
   })) as never);
 });
+it("cancels deletion when a different account took over the tab", async () => {
+  jest.mocked(db.userOps.findById).mockResolvedValue({ id: "self", isGuest: true } as never);
+  expect((await remove({}, true, "previous")).status).toBe(409);
+  expect(deletes).toEqual([]);
+});
+
 it("deletes only the authenticated account and its owned records", async () => {
-  expect((await remove()).status).toBe(200);
+  const response = await remove(undefined, true, "self");
+  expect(response.status).toBe(200);
+  expect(await response.json()).toEqual({ success: true, deletedUserId: "self" });
   expect(deletes).toContainEqual({ collection: "users", filter: { id: "self" } });
   expect(JSON.stringify(deletes)).not.toContain("victim");
   expect(deletes).toContainEqual({ collection: "puzzleAttempts", filter: { userId: "self" } });

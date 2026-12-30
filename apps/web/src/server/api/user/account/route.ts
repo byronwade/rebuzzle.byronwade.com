@@ -16,6 +16,12 @@ export async function DELETE(request: Request) {
     if (!auth) return failure("Not authenticated", 401);
     if (request.headers.get("X-Rebuzzle-Confirm") !== "delete-account")
       return failure("Account deletion confirmation required", 400);
+    // An older tab can still show a previous account after a cookie change.
+    // This condition can only cancel a deletion. Authentication chooses its owner.
+    const expectedUser = request.headers.get("X-Rebuzzle-Expected-User");
+    if (expectedUser !== null && expectedUser !== auth.userId) {
+      return failure("Your account changed. Reload settings before deleting.", 409);
+    }
     const user = await db.userOps.findById(auth.userId);
     if (!user || issuedBeforePasswordChange(user, auth.issuedAt))
       return failure("Not authenticated", 401);
@@ -80,7 +86,9 @@ export async function DELETE(request: Request) {
       await session.endSession();
     }
     noteCredentialsChanged(auth.userId, new Date(Date.now() + 1000));
-    const response = clearAuthCookie(HttpResponse.json({ success: true }, { headers }));
+    const response = clearAuthCookie(
+      HttpResponse.json({ success: true, deletedUserId: auth.userId }, { headers })
+    );
     response.cookies.set("rebuzzle_guest_token", "", { path: "/", maxAge: 0, httpOnly: true });
     return response;
   } catch (error) {
