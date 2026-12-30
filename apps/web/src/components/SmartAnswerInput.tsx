@@ -146,8 +146,9 @@ export function SmartAnswerInput({
           )}
           disabled={!canSubmit}
           onClick={() => void submit()}
-          onPointerDown={(event) => {
-            // Tapping Check must not dismiss and reopen a keyboard already in use.
+          onMouseDown={(event) => {
+            // Keep focus without canceling pointerdown. WebKit needs that event
+            // to synthesize a click from a tap.
             if (document.activeElement === textareaRef.current) event.preventDefault();
           }}
           type="button"

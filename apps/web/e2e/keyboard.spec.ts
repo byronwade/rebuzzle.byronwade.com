@@ -307,7 +307,9 @@ test("the next guess can be typed while a reply is pending, without resubmitting
   await field.fill("first");
   await visualBand(page, 480);
   try {
-    await field.press("Control+Enter");
+    // WebKit synthesizes the click after touchend. Mouse-only clicks cannot
+    // catch the case where the focused field consumes the tap.
+    await check.tap();
     await expect(check).toHaveAttribute("aria-busy", "true");
     expect(await field.isEditable()).toBe(true);
     await expect(field).toBeFocused();
@@ -384,6 +386,71 @@ for (const isNewGuest of [true, false]) {
     expect(stored).toEqual(isNewGuest ? [null, thought] : [thought, null]);
   });
 }
+
+test("a recovered guest gets previous turns without dropping the next draft", async ({ page }) => {
+  await startDaily(page, { anonymous: true });
+  const user = { id: "returning-guest", username: "Player", isGuest: true };
+  const field = page.getByRole("textbox", { name: "Your answer" });
+  const check = page.getByRole("button", { name: "Submit answer" });
+  const guess = pauseRequest();
+  await page.route("**/api/auth/guest/lazy", (route) =>
+    route.fulfill({ json: { success: true, user, isNewGuest: false } })
+  );
+  await page.route("**/api/auth/session", (route) =>
+    route.fulfill({ json: { authenticated: true, user } })
+  );
+  const reaction = { tier: "cold", line: "Read from the other end." };
+  await page.route("**/api/puzzles/guess", async (route) => {
+    await guess.pending;
+    await route.fulfill({
+      json: {
+        success: true,
+        correct: false,
+        gameOver: false,
+        attemptNumber: 2,
+        attemptsLeft: 1,
+        reaction,
+      },
+    });
+  });
+  await page.route("**/api/puzzle/session?*", (route) =>
+    route.fulfill({
+      json: {
+        success: true,
+        puzzleId: "e2e-extended-daily",
+        attempts: [
+          {
+            guess: "previous",
+            correct: false,
+            attemptNumber: 1,
+            reaction: { tier: "warm", line: "The earlier turn." },
+          },
+          { guess: "second", correct: false, attemptNumber: 2, reaction },
+        ],
+        attemptsLeft: 1,
+        gameOver: false,
+        phase: "scored",
+        playMode: "extended",
+      },
+    })
+  );
+  await field.fill("second");
+  try {
+    const pending = page.waitForRequest("**/api/puzzles/guess");
+    await field.press("Control+Enter");
+    await pending;
+    await expect(check).toHaveAttribute("aria-busy", "true");
+    await field.fill("third");
+    await settle(page);
+  } finally {
+    guess.release();
+  }
+  await expect(page.getByText("The earlier turn.")).toBeVisible();
+  await expect(page.getByText("Read from the other end.")).toBeVisible();
+  await expect(check).toBeEnabled();
+  await expect(field).toHaveValue("third");
+  await expect(field).toBeFocused();
+});
 
 test("a guest's first guess keeps the keyboard while their game is created", async ({ page }) => {
   await startDaily(page, { anonymous: true });
@@ -696,7 +763,7 @@ test("an error can be dismissed above a multiline answer on the smallest phone",
   expect(answer.top).toBeGreaterThan(76);
   expect((await box(alert)).bottom).toBeLessThanOrEqual(answer.top);
   await expect(field).toBeFocused();
-  await alert.getByRole("button", { name: "Dismiss" }).click();
+  await alert.getByRole("button", { name: "Dismiss" }).tap();
   await expect(alert).toBeHidden();
   await expect(field).toHaveValue(draft);
   await expect(field).toBeFocused();

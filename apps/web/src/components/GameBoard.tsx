@@ -420,9 +420,9 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     const firstGame = firstGuestGame.current;
     firstGuestGame.current = null;
     if (!userId || !gameData.id) return;
-    // Auth can render after a fast first guess finishes. There is no earlier session
-    // to load for a newly created guest. Consume that exception once for this board
-    // and owner only. Explicit reconciliation still reads the server's history.
+    // Auth can render after a fast first guess finishes. Keep the confirmed turn
+    // for this board and owner. A recovered guest with earlier turns explicitly
+    // fetches that history once the server confirms the attempt number.
     const startedHere = firstGame?.owner === userId && firstGame.board === gameData.id;
     const restoreSnapshot = submissions.current.snapshot();
     const reconciling = refresh?.board === gameData.id && refresh.owner === userId;
@@ -849,7 +849,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         return false;
       }
       submittedOwner = created.userId;
-      if (created.isNewGuest && submittedOwner) {
+      if (submittedOwner) {
         firstGuestGame.current = { board: gameData.id, owner: submittedOwner };
         setSessionRestored(true);
       }
@@ -980,7 +980,10 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       // from the similarity score server-side, so this is instant.
       const reaction = result.reaction;
       setAcceptedTurn(attemptNumber);
-      const turnId = ++turnSeq.current;
+      // A returning guest may already have played on this board. The live Eve
+      // response must still refer to this turn after earlier turns are restored.
+      const turnId = Math.max(turnSeq.current + 1, attemptNumber);
+      turnSeq.current = turnId;
       if (!reaction) {
         setTurns((previous) => [
           ...previous,
@@ -1292,12 +1295,17 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
       handleIncorrectGuess(newAttemptsLeft, overallSimilarity, reaction?.tier);
 
+      if (!userId && submittedOwner && attemptNumber > 1) {
+        setRefresh({ board: gameData.id, owner: submittedOwner });
+      }
+
       // Eve's riff arrives behind the instant line, in its own bubble.
       if (reaction) {
         void streamQuip(turnId, guessToCheck, reaction.tier);
       }
     } catch (error) {
       console.error("Error processing guess:", error);
+      if (!userId && submittedOwner) setRefresh({ board: gameData.id, owner: submittedOwner });
       void playInterfaceSound("failure");
       dispatch({ type: "SET_ATTEMPTS_LEFT", payload: previousAttemptsLeft });
       dispatch({ type: "SET_LAST_SUBMITTED_GUESS", payload: previousLastSubmittedGuess });
@@ -1962,7 +1970,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                       aria-label="Dismiss"
                       className="size-11 shrink-0"
                       onClick={() => setError(null)}
-                      onPointerDown={(event) => {
+                      onMouseDown={(event) => {
                         if (document.activeElement?.closest(".answer-bar")) event.preventDefault();
                       }}
                       size="icon"
