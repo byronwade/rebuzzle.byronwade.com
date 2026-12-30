@@ -171,7 +171,9 @@ private struct CommunityBoard: View {
     }
 
     var body: some View {
-        Page(inView: answerFocus.keptInView) {
+        // As with the note editor, align the whole item after UIKit settles
+        // the keyboard inset. On iOS 18 the first change can arrive too soon.
+        Page(focusedNote: answerFocus.keptInView) {
             if detail == nil && loadError == nil {
                 ProgressView("Opening board…")
                     .frame(maxWidth: .infinity, minHeight: 160)
@@ -272,6 +274,7 @@ private struct CommunityBoard: View {
                         if revealedHintCount < validHints.count {
                             Button {
                                 revealedHintCount += 1
+                                answerFocus.newestInView = .hint(revealedHintCount)
                             } label: {
                                 Label("Reveal hint \(revealedHintCount + 1)", systemImage: "lightbulb")
                                     .frame(maxWidth: .infinity, minHeight: 48)
