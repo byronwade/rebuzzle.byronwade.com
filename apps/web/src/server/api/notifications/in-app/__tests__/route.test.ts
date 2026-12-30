@@ -88,8 +88,55 @@ describe("in-app notifications API", () => {
     findOne.mockResolvedValue({ _id: "a turn" });
     expect(await shown()).toEqual(["featured"]);
     expect(findOne).toHaveBeenLastCalledWith(
-      { userId: "u1", attemptedAt: { $gte: arrived } },
+      { userId: "u1", puzzleDate: "2026-12-29" },
       expect.anything()
+    );
+  });
+
+  it.each([
+    ["a new", { puzzleDate: "2027-01-01" }],
+    ["an already queued", { _id: "ready/2027-01-01/u1" }],
+  ])("keeps %s daily reminder after unrelated guesses across midnight", async (_, fields) => {
+    getAuthenticatedUser.mockResolvedValue({ userId: "u1" });
+    // This reader's Jan 1 begins while the server is still on Dec 31.
+    const createdAt = new Date("2026-12-31T16:00:00Z");
+    toArray.mockResolvedValue([
+      { id: "daily", type: "puzzle_ready", createdAt, ...fields },
+      { id: "featured", type: "ugc_featured", createdAt },
+    ]);
+    const guesses = [
+      {
+        userId: "u1",
+        puzzleDate: "archive:community",
+        attemptedAt: new Date("2026-12-31T16:02:00Z"),
+      },
+      { userId: "u1", puzzleDate: "2026-12-31", attemptedAt: new Date("2026-12-31T16:03:00Z") },
+      { userId: "u2", puzzleDate: "2027-01-01", attemptedAt: new Date("2026-12-31T16:04:00Z") },
+    ];
+    findOne.mockImplementation(({ userId, puzzleDate, attemptedAt }) =>
+      guesses.find(
+        (g) =>
+          g.userId === userId &&
+          (!puzzleDate || puzzleDate === g.puzzleDate) &&
+          (!attemptedAt || g.attemptedAt >= attemptedAt.$gte)
+      )
+    );
+    const read = async () => {
+      const response = await GET(new Request("https://rebuzzle.test/api/notifications/in-app"));
+      const { notifications } = await response.json();
+      return notifications.map(({ id }: { id: string }) => id);
+    };
+    expect(await read()).toEqual(["daily", "featured"]);
+    // A turn taken during dispatch also counts, even if insertion finishes later.
+    guesses.push({
+      userId: "u1",
+      puzzleDate: "2027-01-01",
+      attemptedAt: new Date("2026-12-31T15:59:59Z"),
+    });
+    expect(await read()).toEqual(["featured"]);
+    expect(findOne).toHaveBeenLastCalledWith(
+      { userId: "u1", puzzleDate: "2027-01-01" },
+      { projection: { _id: 1 } }
     );
   });
 

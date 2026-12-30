@@ -6,6 +6,14 @@ import { buildCacheControl } from "@/lib/http/cache-headers";
 import { HttpResponse } from "@/lib/http/response";
 import { rateLimiters } from "@/lib/middleware/rate-limit";
 
+function announcedDate(note: InAppNotification): string {
+  if (note.puzzleDate) return note.puzzleDate;
+  // Reminders queued before the field was added encode the day in the upsert key.
+  // Earlier, unkeyed notifications were sent on the UTC calendar.
+  const key = typeof note._id === "string" ? /^ready\/(\d{4}-\d{2}-\d{2})\//.exec(note._id) : null;
+  return key?.[1] ?? note.createdAt.toISOString().slice(0, 10);
+}
+
 /**
  * Get unread notifications for the authenticated user
  */
@@ -51,12 +59,13 @@ export async function GET(req: Request) {
       .limit(50)
       .toArray();
 
-    // Neither is one the player has taken a turn on since it arrived.
+    // Only a turn on the announced daily counts. Community uses archive:<id>,
+    // and the reader's local puzzle date can differ from the server's UTC date.
     const ready = unread.find(({ type }) => type === "puzzle_ready");
     const played =
       ready &&
       (await getCollection<PuzzleAttempt>("puzzleAttempts").findOne(
-        { userId, attemptedAt: { $gte: ready.createdAt } },
+        { userId, puzzleDate: announcedDate(ready) },
         { projection: { _id: 1 } }
       ));
     const notifications = unread.filter(

@@ -71,6 +71,7 @@ async function writeInbox(
               id: crypto.randomUUID(),
               userId,
               type: "puzzle_ready" as const,
+              puzzleDate: dayFor(userId),
               title: "Today’s puzzle",
               message: "Ready when you are.",
               link,

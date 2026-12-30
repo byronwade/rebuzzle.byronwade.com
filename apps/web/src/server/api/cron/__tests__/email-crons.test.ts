@@ -137,6 +137,18 @@ describe("today's puzzle", () => {
         )
       );
       expect(keys.sort()).toEqual(["ready/2026-12-31/legacy", "ready/2027-01-01/yesterday"]);
+      const reminders = bulkWrite.mock.calls.flatMap(([writes]) =>
+        writes.map(
+          ({ updateOne }: { updateOne: { update: { $setOnInsert: unknown } } }) =>
+            updateOne.update.$setOnInsert
+        )
+      );
+      expect(reminders).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ userId: "legacy", puzzleDate: "2026-12-31" }),
+          expect.objectContaining({ userId: "yesterday", puzzleDate: "2027-01-01" }),
+        ])
+      );
     } finally {
       jest.useRealTimers();
     }

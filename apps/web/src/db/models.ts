@@ -552,6 +552,8 @@ export interface InAppNotification {
   id: string;
   userId: string;
   type: "puzzle_ready" | "streak_milestone" | "achievement" | "general" | "ugc_featured";
+  /** Local YYYY-MM-DD of the announced daily. Older reminders may lack it. */
+  puzzleDate?: string;
   title: string;
   message: string;
   link?: string;
@@ -811,6 +813,8 @@ export interface NewInAppNotification {
   id: string;
   userId: string;
   type: "puzzle_ready" | "streak_milestone" | "achievement" | "general" | "ugc_featured";
+  /** Local YYYY-MM-DD of the announced daily. Older reminders may lack it. */
+  puzzleDate?: string;
   title: string;
   message: string;
   link?: string;
