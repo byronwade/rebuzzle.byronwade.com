@@ -92,8 +92,11 @@ import XCTest
         sample.tap()
         XCTAssertTrue(app.navigationBars["Practice"].waitForExistence(timeout: 5))
         let field = app.textFields["practiceAnswerField"]
-        scroll(to: field)
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.isHittable, "The pinned answer needs no scrolling.")
         field.tap()
+        let typing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [typing], timeout: 10), .completed, "One tap should focus the practice answer.")
         field.typeText("lighthouse")
         app.buttons["checkPracticeAnswer"].tap()
 
