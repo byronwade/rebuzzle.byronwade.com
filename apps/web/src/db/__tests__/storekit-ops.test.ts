@@ -5,6 +5,7 @@ import { storeKitOps } from "@/db/operations";
 
 const collection = {
   findOne: jest.fn(),
+  deleteMany: jest.fn(),
   updateOne: jest.fn(),
 };
 
@@ -13,6 +14,51 @@ beforeEach(() => {
   jest.mocked(getCollection).mockReturnValue(collection as never);
   collection.findOne.mockResolvedValue(null);
   collection.updateOne.mockResolvedValue({ acknowledged: true } as never);
+});
+
+it("allows only one first owner even when both reads raced before either insert", async () => {
+  const transaction = {
+    transactionId: "purchase",
+    originalTransactionId: "original",
+    productId: "com.byronwade.rebuzzle.plus",
+    environment: "Production",
+  };
+  let owner: string | undefined;
+  collection.updateOne.mockImplementation((filter, update) => {
+    // Model Mongo's atomic match/upsert and unique _id after both findOne calls miss.
+    if (owner && filter.userId && filter.userId !== owner) {
+      throw Object.assign(new Error("duplicate key"), { code: 11000 });
+    }
+    const alreadyOwned = owner !== undefined;
+    owner = update.$set.userId;
+    return { matchedCount: Number(alreadyOwned), upsertedCount: Number(!alreadyOwned) };
+  });
+  const claim = (userId: string) => storeKitOps.bindAccountEntitlement({ ...transaction, userId });
+  expect(await Promise.all([claim("first"), claim("second")])).toEqual([true, false]);
+  expect(owner).toBe("first");
+  expect(collection.deleteMany).not.toHaveBeenCalledWith(
+    expect.objectContaining({ userId: "second" })
+  );
+  expect(await claim("first")).toBe(true);
+});
+
+it("only reclaims an orphaned transaction while the observed owner is unchanged", async () => {
+  collection.findOne.mockResolvedValueOnce({ userId: "deleted" }).mockResolvedValueOnce(null);
+  collection.updateOne.mockResolvedValueOnce({ matchedCount: 0, upsertedCount: 0 });
+  const claimed = await storeKitOps.bindAccountEntitlement({
+    userId: "claimant",
+    transactionId: "new",
+    originalTransactionId: "original",
+    productId: "com.byronwade.rebuzzle.plus",
+    environment: "Production",
+  });
+  expect(collection.updateOne).toHaveBeenCalledWith(
+    { _id: "original", userId: "deleted" },
+    expect.anything(),
+    { upsert: false }
+  );
+  expect(claimed).toBe(false);
+  expect(collection.deleteMany).not.toHaveBeenCalled();
 });
 
 it("marks a transaction revoked only if the signed Apple event is newer", async () => {

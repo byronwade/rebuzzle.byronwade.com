@@ -1755,14 +1755,13 @@ export const storeKitOps = {
     }
 
     const now = new Date();
-    await collection.deleteMany({
-      userId: record.userId,
-      _id: { $ne: record.originalTransactionId },
-    });
     try {
-      const filter = existing
-        ? { _id: record.originalTransactionId, userId: existing.userId }
-        : { _id: record.originalTransactionId };
+      // A competing first claim must miss and hit Mongo's unique _id constraint.
+      // A transfer can only replace the specific orphaned owner checked above.
+      const filter = {
+        _id: record.originalTransactionId,
+        userId: existing?.userId ?? record.userId,
+      };
       const result = await collection.updateOne(
         filter,
         {
@@ -1777,11 +1776,18 @@ export const storeKitOps = {
         },
         { upsert: !existing }
       );
-      return result.matchedCount > 0 || result.upsertedCount > 0;
+      if (!result.matchedCount && !result.upsertedCount) return false;
     } catch (error) {
       if ((error as { code?: number })?.code === 11000) return false;
       throw error;
     }
+    // A rejected claim must leave the claimant's previous entitlement alone.
+    await collection.deleteMany({
+      userId: record.userId,
+      _id: { $ne: record.originalTransactionId },
+      updatedAt: { $lt: now },
+    });
+    return true;
   },
 
   async findAccountEntitlement(
