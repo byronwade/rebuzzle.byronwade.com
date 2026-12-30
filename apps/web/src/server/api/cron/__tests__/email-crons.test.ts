@@ -93,6 +93,118 @@ it("rejects callers without the cron secret", async () => {
 });
 
 describe("today's puzzle", () => {
+  it("checks the member's local day for mail and inbox, including a year rollover", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-31T16:00:00Z"));
+    try {
+      const users = [
+        { id: "played", journeyTimeZone: "Asia/Tokyo" },
+        { id: "yesterday", journeyTimeZone: "Pacific/Kiritimati" },
+        { id: "west", journeyTimeZone: "America/New_York" },
+        { id: "legacy", journeyTimeZone: "bad/zone" },
+        { id: "inbox-only", journeyTimeZone: "Asia/Tokyo" },
+      ];
+      rows = {
+        users,
+        emailSubscriptions: users.slice(0, 4).map(({ id }) => ({
+          userId: id,
+          email: `${id}@example.com`,
+        })),
+        userStats: users.map(({ id }) => ({ userId: id })),
+      };
+      distinct.mockImplementation(async (_key, { puzzleDate, userId }) => {
+        const played =
+          puzzleDate === "2027-01-01" ? ["played", "inbox-only"] : ["yesterday", "west"];
+        return played.filter((id) => userId.$in.includes(id));
+      });
+      getTodaysPuzzle.mockImplementation(async (_id, date) => ({
+        success: true,
+        puzzle: { difficulty: date === "2027-01-01" ? 6 : 5 },
+      }));
+      const response = await getPuzzleEmails(cron("send-notifications"));
+      expect(response.status).toBe(200);
+      expect(sendDaily.mock.calls.map(([email, , data]) => [email, data?.difficulty])).toEqual([
+        ["yesterday@example.com", "Difficult"],
+        ["legacy@example.com", "Hard"],
+      ]);
+      expect(distinct).toHaveBeenCalledTimes(2);
+      expect(getTodaysPuzzle.mock.calls).toEqual([
+        [undefined, "2026-12-31", { allowAiGenerate: false }],
+        [undefined, "2027-01-01", { allowAiGenerate: false }],
+      ]);
+      const keys = bulkWrite.mock.calls.flatMap(([writes]) =>
+        writes.map(
+          ({ updateOne }: { updateOne: { filter: { _id: string } } }) => updateOne.filter._id
+        )
+      );
+      expect(keys.sort()).toEqual(["ready/2026-12-31/legacy", "ready/2027-01-01/yesterday"]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("leaves unready local boards unclaimed for retry while others can play", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-31T16:00:00Z"));
+    try {
+      rows = {
+        users: [{ id: "east", journeyTimeZone: "Asia/Tokyo" }, { id: "west" }],
+        emailSubscriptions: [
+          { email: "east@example.com", userId: "east" },
+          { email: "west@example.com", userId: "west" },
+        ],
+        userStats: [{ userId: "east" }, { userId: "west" }],
+      };
+      getTodaysPuzzle.mockImplementation(async (_id, date) =>
+        date === "2027-01-01" ? { success: false } : { success: true, puzzle: { difficulty: 5 } }
+      );
+      bulkWrite.mockResolvedValue({ upsertedCount: 1 });
+      const response = await getPuzzleEmails(cron("send-notifications"));
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({
+        success: false,
+        results: { emails: { sent: 1, skipped: 1 }, inApp: { created: 1, skipped: 1 } },
+      });
+      expect(updateOne).toHaveBeenCalledTimes(1);
+      expect(updateOne.mock.calls[0][0]).toMatchObject({
+        email: "west@example.com",
+        lastNotificationDay: { $ne: "2026-12-31" },
+      });
+      expect(sendDaily.mock.calls.map(([address]) => address)).toEqual(["west@example.com"]);
+      expect(bulkWrite.mock.calls[0][0]).toMatchObject([
+        { updateOne: { filter: { _id: "ready/2026-12-31/west" } } },
+      ]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("uses the account day for email-only readers and their weekly interval", async () => {
+    jest.useFakeTimers().setSystemTime(new Date("2026-12-31T16:00:00Z"));
+    try {
+      rows = {
+        users: [{ id: "reader", journeyTimeZone: "Asia/Tokyo" }],
+        emailSubscriptions: [
+          {
+            email: "reader@example.com",
+            userId: "reader",
+            // Dec 25 locally. It is seven local dates ago and six UTC dates ago.
+            updatedAt: new Date("2026-12-25T01:00:00Z"),
+          },
+        ],
+        userStats: [],
+      };
+      const response = await getPuzzleEmails(cron("send-notifications"));
+      expect(response.status).toBe(200);
+      expect(distinct).toHaveBeenCalledWith("userId", {
+        userId: { $in: ["reader"] },
+        puzzleDate: "2027-01-01",
+      });
+      expect(sendDaily.mock.calls[0]?.[2]?.pace).toBe("weekly");
+      expect(bulkWrite).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it("claims each reader before sending and writes one inbox note a day", async () => {
     rows = {
       emailSubscriptions: [{ email: "player@example.com", userId: "u1" }],

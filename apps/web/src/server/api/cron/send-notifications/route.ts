@@ -3,6 +3,7 @@ import { getCollection } from "@/db/mongodb";
 import { authorizeCron } from "@/lib/cron/auth";
 import { getDifficultyName } from "@/lib/difficulty";
 import { getAppUrl } from "@/lib/env";
+import { getLocalPuzzleDate, isValidIanaTimeZone } from "@/lib/game/daily-lock";
 import { utcDateKey } from "@/lib/game/retention-stats";
 import { HttpResponse } from "@/lib/http/response";
 import { runDueReminders } from "@/lib/notifications/browser-push";
@@ -13,7 +14,7 @@ import { puzzleToAnnounce } from "@/lib/notifications/puzzle-to-announce";
 import {
   type EmailRecipient,
   getActiveEmailRecipients,
-  getInAppPuzzleRecipientIds,
+  getInAppPuzzleRecipients,
 } from "@/lib/notifications/subscribers";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -51,8 +52,8 @@ async function statsByPlayer(ids: string[]): Promise<Map<string, PlayerStats>> {
 /** One inbox note per player and day, however often the job is retried. */
 async function writeInbox(
   ids: string[],
-  played: Set<string>,
-  day: string,
+  skipped: Set<string>,
+  dayFor: (userId: string) => string,
   link: string,
   now: Date
 ) {
@@ -61,10 +62,10 @@ async function writeInbox(
   for (let i = 0; i < ids.length; i += 400) {
     const batch = ids.slice(i, i + 400);
     const writes = batch
-      .filter((id) => !played.has(id))
+      .filter((id) => !skipped.has(id))
       .map((userId) => ({
         updateOne: {
-          filter: { _id: ["ready", day, userId].join("/") },
+          filter: { _id: ["ready", dayFor(userId), userId].join("/") },
           update: {
             $setOnInsert: {
               id: crypto.randomUUID(),
@@ -107,44 +108,79 @@ async function sendPuzzleReminders(now: Date) {
   }
 
   const puzzleUrl = new URL("/", getAppUrl()).href;
-  const difficulty = getDifficultyName(puzzle.difficulty);
   const [recipients, inboxes] = await Promise.all([
     getActiveEmailRecipients("daily"),
-    getInAppPuzzleRecipientIds(now),
+    getInAppPuzzleRecipients(now),
   ]);
-  const ids = new Set(inboxes);
-  for (const { userId } of recipients) if (userId) ids.add(userId);
-  const played = await playersWhoStarted(day, Array.from(ids));
+
+  // The game stores attempts against the account's fixed reset zone. Reuse the
+  // existing member lookups and batch by board, even when many zones share it.
+  const zones = new Map(inboxes);
+  for (const { userId, journeyTimeZone } of recipients) {
+    if (userId && !zones.get(userId)) zones.set(userId, journeyTimeZone);
+  }
+  const days = new Map([["UTC", day]]);
+  const byDay = new Map<string, string[]>();
+  for (const [id, zone] of zones) {
+    if (zone && !days.has(zone) && isValidIanaTimeZone(zone)) {
+      days.set(zone, getLocalPuzzleDate(now, zone));
+    }
+    const localDay = days.get(zone ?? "") ?? day;
+    const group = byDay.get(localDay) ?? [];
+    group.push(id);
+    byDay.set(localDay, group);
+  }
+  const dayFor = (id?: string) => days.get((id && zones.get(id)) || "UTC") ?? day;
+  const difficulties = new Map([[day, getDifficultyName(puzzle.difficulty)]]);
+  const skipped = new Set<string>();
+  let missingPuzzle = false;
+  for (const [localDay, ids] of byDay) {
+    if (localDay !== day) {
+      const localPuzzle = await puzzleToAnnounce(localDay);
+      if (!localPuzzle) {
+        // Other boards can still be delivered. Leave this group unclaimed for retry.
+        missingPuzzle = true;
+        for (const id of ids) skipped.add(id);
+        continue;
+      }
+      difficulties.set(localDay, getDifficultyName(localPuzzle.difficulty));
+    }
+    for (const id of await playersWhoStarted(localDay, ids)) skipped.add(id);
+  }
   const stats = await statsByPlayer(
-    recipients.flatMap(({ userId }) => (userId && !played.has(userId) ? [userId] : []))
+    recipients.flatMap(({ userId }) => (userId && !skipped.has(userId) ? [userId] : []))
   );
   const paceFor = ({ userId, since }: EmailRecipient) => {
     // Nothing tells us whether a reader without an account still plays, so they
     // keep the daily email they asked for.
     if (!userId) return "daily";
+    if (skipped.has(userId)) return null;
+    const zone = zones.get(userId);
+    const dateKey = (date: Date) =>
+      zone && zone !== "UTC" && days.has(zone) ? getLocalPuzzleDate(date, zone) : utcDateKey(date);
     const seen = [stats.get(userId)?.lastPlayDate, since];
     return reminderPace(
-      day,
-      seen.flatMap((date) => (date ? [utcDateKey(date)] : []))
+      dayFor(userId),
+      seen.flatMap((date) => (date ? [dateKey(date)] : []))
     );
   };
 
+  const paces = new Map(recipients.map((reader) => [reader, paceFor(reader)] as const));
   const emails = await deliverEmails(recipients, {
     choice: "daily",
     now,
-    skip: (reader) =>
-      Boolean(reader.userId && played.has(reader.userId)) || paceFor(reader) === null,
+    skip: (reader) => !paces.get(reader),
     send: (reader) =>
       sendDailyPuzzleEmail(reader.email, puzzleUrl, {
         username: reader.username,
-        difficulty,
+        difficulty: difficulties.get(dayFor(reader.userId)),
         xp: reader.userId ? stats.get(reader.userId)?.xp : undefined,
-        pace: paceFor(reader) ?? undefined,
+        pace: paces.get(reader) ?? undefined,
       }),
   });
-  const inApp = await writeInbox(inboxes, played, day, puzzleUrl, now);
+  const inApp = await writeInbox(Array.from(inboxes.keys()), skipped, dayFor, puzzleUrl, now);
 
-  const success = !emails.failed && !inApp.failed;
+  const success = !missingPuzzle && !emails.failed && !inApp.failed;
   return HttpResponse.json(
     { success, results: { emails, inApp } },
     { status: success ? 200 : 503, headers }
