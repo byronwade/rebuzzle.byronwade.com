@@ -194,6 +194,64 @@ test("the clue and the raised keys fit on small phones, with or without a keyboa
   }
 });
 
+test("difficulty and hints stay matched as the hint count changes", async ({ page }) => {
+  await startDaily(page, { letters: true });
+  const hint = page.locator(".daily-hints");
+  const measure = async (width: number) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.evaluate(async () => {
+      await document.fonts.ready;
+    });
+    await settle(page);
+    const pair = await page.locator(".daily-heading").evaluate((row) => {
+      const badge = row.querySelector(".daily-difficulty > span")!;
+      const button = row.querySelector(".daily-hints")!;
+      const title = row.querySelector(".daily-title")!;
+      const date = document.createRange();
+      date.selectNodeContents(title.querySelector(".daily-date")!);
+      const a = badge.getBoundingClientRect();
+      const b = button.getBoundingClientRect();
+      const clue = document.createRange();
+      clue.selectNodeContents(document.querySelector(".puzzle-stage-content .puzzle-visual-lg")!);
+      return {
+        sizes: [a, b].map(({ y, width, height }) => ({ y, width, height })),
+        radii: [badge, button].map((el) => getComputedStyle(el).borderRadius),
+        lines: new Set(Array.from(clue.getClientRects(), (rect) => rect.top)).size,
+        gap: b.left - a.right,
+        dateGap: a.left - date.getBoundingClientRect().right,
+        sameRow: a.top < title.getBoundingClientRect().bottom,
+        fits:
+          [badge, button].every((el) => el.scrollWidth <= el.clientWidth) &&
+          b.right <= row.getBoundingClientRect().right,
+      };
+    });
+    expect(pair.sizes[0], `at ${width}px`).toEqual(pair.sizes[1]);
+    expect(pair.sizes[0].height).toBeGreaterThanOrEqual(44);
+    expect(pair.radii[0]).toBe(pair.radii[1]);
+    expect(pair.gap).toBeGreaterThanOrEqual(6);
+    expect(pair.dateGap).toBeGreaterThanOrEqual(4);
+    expect(pair.sameRow && pair.fits).toBe(true);
+    expect(pair.lines, "The spatial lettering must stay together on a tall phone").toBe(1);
+    return pair.sizes;
+  };
+
+  await expect(hint).toHaveAccessibleName("Hint · 2");
+  const widths = [320, 371, 390, 430, 431, 768, 1440];
+  const initial = [];
+  for (const width of widths) initial.push(await measure(width));
+  await hint.click();
+  for (const index of [1, 2]) {
+    await page.getByRole("button", { name: new RegExp(`^Reveal hint ${index}`) }).click();
+  }
+  await page.keyboard.press("Escape");
+  await expect(hint).toHaveAccessibleName("Review hints");
+  for (const [i, width] of widths.entries()) expect(await measure(width)).toEqual(initial[i]);
+  await page.evaluate(() => {
+    document.documentElement.dataset.skin = "8bit";
+  });
+  for (const width of [320, 390, 431]) await measure(width);
+});
+
 test("the pixel theme keeps touch targets and the date clear of the difficulty", async ({
   page,
 }) => {

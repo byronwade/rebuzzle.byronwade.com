@@ -1642,6 +1642,11 @@ html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
   line-height: 1.3;
 }
 
+/* A tall, narrow screen still has to fit spatial lettering across the board. */
+@container (max-width: 360px) {
+  .daily-board .puzzle-visual-lg { font-size:clamp(2rem, min(7vh, 16cqi), 3.5rem); }
+}
+
 /* The daily stage already paints the selected canvas. Inside standalone cards
    (Community, Studio, practice and study), art needs the same ink/canvas pair. */
 .puzzle-artwork:not(.puzzle-stage *) {
@@ -1959,12 +1964,11 @@ html[data-skin="8bit"] .tab-bar .tab-bar-item {
   height:50px;
   font-size:clamp(7px,1.95vw,9px);
 }
-html[data-skin="8bit"] :is(.daily-date, .daily-difficulty, .daily-board textarea) {
+html[data-skin="8bit"] :is(.daily-date, .daily-controls, .daily-board textarea) {
   font-family:var(--font-inter), system-ui, sans-serif;
   letter-spacing:0;
 }
 html[data-skin="8bit"] .daily-date { font-size:11px; }
-html[data-skin="8bit"] .daily-difficulty > span { font-size:12px; }
 html[data-skin="8bit"] .daily-board textarea { font-size:16px; }
 html[data-skin="8bit"] .daily-card .puzzle-stage[data-state="hero"] .puzzle-stage-plate {
   padding-top:max(60px, var(--stage-pad));
@@ -1972,15 +1976,12 @@ html[data-skin="8bit"] .daily-card .puzzle-stage[data-state="hero"] .puzzle-stag
 html[data-skin="8bit"] .daily-board :is(.puzzle-visual-lg, .puzzle-visual-md) { font-size:clamp(20px, 9cqi, 42px); }
 html[data-skin="8bit"] :is(.puzzle-stage-tool, .answer-hide, .answer-send, .daily-hints, .play-cta) { min-height:44px; }
 html[data-skin="8bit"] :is(.puzzle-stage-tool, .answer-hide, .answer-send) { min-width:44px; }
-html[data-skin="8bit"] .daily-card .daily-hints {
+html[data-skin="8bit"] .daily-card :is(.daily-hints, .daily-difficulty > span:not(.text-background)) {
   color:hsl(var(--foreground));
-  font-size:10px;
-  padding-inline:8px;
 }
 @media (max-width:430px) {
   html[data-skin="8bit"] .play-chrome .play-brand { font-size:clamp(11px,3.6vw,14px); gap:6px; }
   html[data-skin="8bit"] .play-chrome .bar-content { padding-inline:8px; gap:2px; }
-  html[data-skin="8bit"] .daily-card .daily-difficulty > span > span:last-child { display:none; }
 }
 @media (max-width:360px) {
   html[data-skin="8bit"] .play-chrome .play-brand { font-size:10px; }
@@ -2017,7 +2018,8 @@ html[data-skin="8bit"] .daily-card .daily-hints {
   letter-spacing:-.045em;
   font-weight:750;
   min-width:0;
-  flex:1 1 7rem;
+  /* Wrap the pair as one unit before a long type name runs into it. */
+  flex:1 1 min-content;
 }
 .daily-date {
   font-size:0.75rem;
@@ -2084,13 +2086,47 @@ html[data-skin="8bit"] .daily-card .daily-hints {
   border-top:1px solid hsl(var(--border));
 }
 .daily-card .puzzle-stage-toggle-hint { margin:0; padding:.375rem 0; }
+/* Reserve identical faces for difficulty and hints, including “Review hints”.
+   One track disappears when hints are off. Keep room for the date on phones. */
+.daily-controls {
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:clamp(84px, 50vw - 80px, 112px);
+  gap:6px;
+  flex:none;
+}
+.daily-controls :is(.daily-difficulty > span, .daily-hints) {
+  width:100%;
+  height:100%;
+  min-height:44px;
+  justify-content:center;
+  align-content:center;
+  gap:0 5px;
+  padding:4px 6px;
+  border-radius:12px;
+  font-size:12px;
+  line-height:1.25;
+  font-weight:650;
+  font-variant-numeric:tabular-nums;
+  white-space:normal;
+}
+.daily-controls .daily-difficulty > span {
+  flex-wrap:wrap;
+  border-color:color-mix(in srgb, currentColor 55%, transparent);
+  box-shadow:0 2px 0 color-mix(in srgb, currentColor 60%, transparent);
+}
+.daily-controls .daily-hints svg { margin:0; flex:none; }
+.daily-controls .daily-difficulty > .text-destructive {
+  color:color-mix(in srgb, hsl(var(--destructive)) 72%, hsl(var(--foreground)));
+}
+.daily-controls .daily-difficulty > .text-warning,
 .daily-card .daily-hints {
   color:color-mix(in srgb, hsl(var(--warning)) 72%, hsl(var(--foreground)));
+}
+.daily-card .daily-hints {
   background:color-mix(in srgb, hsl(var(--warning)) 13%, hsl(var(--card)));
   border:1px solid hsl(var(--warning) / .66);
-  border-radius:0.75rem;
   box-shadow:0 2px 0 hsl(var(--warning) / .7);
-  font-weight:650;
 }
 .daily-card .daily-hints:hover { background:color-mix(in srgb, hsl(var(--warning)) 20%, hsl(var(--card))); }
 .daily-board .solve-result-card, .play-card {
@@ -2176,20 +2212,26 @@ html[data-skin="8bit"] .daily-card .daily-hints {
 }
 @keyframes level-fill { from { transform:translateX(calc((var(--from) - 1) * 100%)); } }
 @keyframes podium-rise { from { transform:translateY(100%); } }
+@media(max-width:480px) {
+  /* Keep the board and answer still when the player's streak arrives. */
+  .daily-board .puzzle-stage-caption {
+    min-height:2lh;
+    display:grid;
+    align-items:center;
+  }
+}
 @media(max-width:430px) {
   .daily-card .daily-heading { padding:.625rem .75rem; }
   .daily-card .daily-turns { padding:.625rem .75rem; }
-  .daily-card .daily-hints { padding-inline:.625rem; }
   .daily-card .daily-title { font-size:1.375rem; }
   .daily-date { font-size:.6875rem; }
-  .daily-card .daily-difficulty > span { gap:.3rem; padding:.3rem .4rem; }
 }
 @media(max-width:370px) {
   .play-chrome .play-brand { font-size:1.125rem; gap:.375rem; }
   .play-chrome .play-brand svg { width:1.75rem;height:1.75rem; }
   .play-chrome .bar-content { padding-inline:.5rem; gap:.125rem; }
   .daily-card .daily-difficulty > span > span:last-child { display:none; }
-  .daily-card .daily-hints { padding-inline:.5rem; }
+  .daily-controls :is(.daily-difficulty > span, .daily-hints) { padding-inline:3px; gap:0 4px; }
 }
 @media(max-height:675px) {
   .daily-card .daily-heading,.daily-card .daily-turns { padding-block:.375rem; }

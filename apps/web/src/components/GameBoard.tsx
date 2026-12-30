@@ -1761,7 +1761,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                               <span className="daily-date">
                                 {dateLabel ? (
                                   <span className="whitespace-nowrap">
-                                    <span className="max-[370px]:sr-only">Daily puzzle · </span>
+                                    <span className="max-[480px]:sr-only">Daily puzzle · </span>
                                     {dateLabel}
                                   </span>
                                 ) : (
@@ -1770,7 +1770,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                               </span>
                               {puzzleType === "rebus" ? "Rebus" : getPuzzleTypeName(puzzleType)}
                             </h1>
-                            <div className="flex shrink-0 items-center gap-1">
+                            <div className="daily-controls">
                               <DifficultyBadge
                                 className="daily-difficulty"
                                 difficulty={currentEventPuzzle?.difficulty}
