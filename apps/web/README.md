@@ -53,9 +53,9 @@ Existing secret names remain valid. The public application URL also accepts `VIT
 | `NEXT_PUBLIC_APP_URL`, `VITE_APP_URL` | Canonical origin and browser URL fallback |
 | `REBUZZLE_MONGODB_URI`, `MONGODB_URI`, `DATABASE_URL` | Mongo URI, in this precedence order |
 | `MONGODB_DB` | Database override, otherwise the URI database or `rebuzzle` |
-| `AUTH_SECRET` | Session signing secret; retain the existing value across cutover |
+| `AUTH_SECRET` | Keep the session signing secret stable across deployments |
 | `CRON_SECRET` | Bearer token for scheduled and operational endpoints |
-| `REBUZZLE_CRON_ENABLED` | Defaults to `false`; set `true` only when this Worker should run production schedules |
+| `REBUZZLE_CRON_ENABLED` | The production configuration sets `true`. An absent or different value skips scheduled work |
 | `VERCEL_CRON_SECRET` | Legacy incoming scheduler credential, still accepted |
 | Workers AI binding (`env.AI`) | Configured in `wrangler.jsonc` (`ai.binding = "AI"`). No Vercel or vendor API keys |
 | `AI_PROVIDER` | Optional leftover; ignored. Runtime always uses Workers AI |
@@ -83,7 +83,7 @@ Populate the ignored local file with development credentials. Keep verification 
 
 **MongoDB.** AsyncLocalStorage gives each request its own client and pool. Related queries reuse that client. The lifecycle waits for registered deferred work and closes the client afterward. CLI scripts retain process-local connections. Production requests do not bootstrap indexes; use the existing maintenance scripts separately after review.
 
-Use a Mongo deployment reachable from Workers over TLS. The app negotiates zlib. Development dependency optimization and production builds share the same compatibility transforms. Mongo imports use the Worker process global, and the npm IDNA dependency is resolved before builtin exclusions. Vite excludes unused native Zstandard, Snappy, Kerberos and client-encryption modules. Standard username/password Mongo auth and TLS remain unchanged. Verify network access and the intended URI in staging before cutover.
+Use a Mongo deployment reachable from Workers over TLS. The app negotiates zlib. Development dependency optimization and production builds share the same compatibility transforms. Mongo imports use the Worker process global, and the npm IDNA dependency is resolved before builtin exclusions. Vite excludes unused native Zstandard, Snappy, Kerberos and client-encryption modules. Standard username/password Mongo auth and TLS remain unchanged. Verify network access and the intended URI in staging before release.
 
 **Images.** Sharp remains a development tool for local scripts and test assertions. Vite aliases the shared image entry to the Worker renderer; CLI scripts keep the native implementation. The scripts directory retains CommonJS compatibility. Worker paths use resvg WASM, a bundled licensed Inter font, and a JavaScript PNG codec. Decode dimensions are bounded. Generated assets must still satisfy the publication contracts.
 
@@ -91,7 +91,7 @@ Use a Mongo deployment reachable from Workers over TLS. The app negotiates zlib.
 
 **Content.** Vite eagerly embeds `content/blog-posts/**/*.json`. The loader validates the original schema and filename/slug contract. Repository posts override matching Mongo posts. Merging a post requires a new build. Agent instruction Markdown is bundled with `?raw`; neither feature reads a runtime filesystem.
 
-**Auth.** JWT claims, revocation checks, password hashes and cookie names remain compatible. Responses that set cookies or receive Cookie/Authorization headers use `private, no-store`. Retain the signing secret, VAPID identity and database names across cutover.
+**Auth.** JWT claims, revocation checks, password hashes and cookie names remain compatible. Responses that set cookies or receive Cookie/Authorization headers use `private, no-store`. Retain the signing secret, VAPID identity and database names across deployments.
 
 **Metadata.** TanStack `head` supplies titles, canonical links, Open Graph and Twitter metadata. Article, breadcrumb, organization, website and game JSON-LD render in SSR HTML. Unsupported hard-coded rating claims were removed. Open Graph PNGs, robots, sitemap and RSS remain endpoints. Run Google’s Rich Results Test against staging before release; local JSON parsing does not establish rich-result eligibility.
 
@@ -130,31 +130,20 @@ Tests exercise domain behavior without paid model calls or real notification del
 
 ## Cloudflare Workers release
 
-`wrangler.jsonc` names `rebuzzle-byronwade-com`, targets `2026-12-26`, enables Node compatibility, uses smart placement, and enables warning/error logs. Production builds suppress log/info/debug calls, automatic invocation logs are disabled, and observability redacts query strings. It contains no custom-domain routes or DNS mutations.
+`wrangler.jsonc` names `rebuzzle-byronwade-com`, targets `2026-12-26`, enables Node compatibility, uses smart placement, and enables warning/error logs. Production builds suppress log/info/debug calls, automatic invocation logs are disabled, and observability redacts query strings. The `routes` entry binds the Worker to `rebuzzle.byronwade.com` as a custom domain.
 
 Cloudflare builds every push in the repository root with `npm run build`, and uploads `main` with `npx wrangler deploy`. The tracked `.wrangler/deploy/config.json` in that folder points Wrangler at the built Worker, `apps/web/dist/server/wrangler.json`. The result shows up on the commit as the check “Workers Builds”.
 
 On other branches that check fails, because it runs `npx wrangler preview` and `wrangler.jsonc` has no `previews` block. Previews are public and get none of the production secrets, so adding one is a separate decision.
 
-To release by hand instead:
+### Verification and rollback
 
-1. Build and review `dist/client` and `dist/server`. The Cloudflare plugin writes deployment configuration and `.wrangler/deploy/config.json`.
-2. Provision secrets in the intended account/environment with their existing names. A short-lived Vercel OIDC token is unsuitable as a permanent Worker credential.
-3. Preview locally. After lead approval, publish to an isolated staging origin and verify against its intended database.
-4. The lead can release the reviewed artifact using Wrangler from this directory. Preserve generated deployment metadata if build and release run in separate jobs. Build never deploys.
-5. Approve production cutover separately. Keep Vercel hosting and DNS active until that decision. Roll back by retaining or restoring the previous origin; database compatibility is preserved.
+1. Record the active Worker version and traffic split before merging. From `apps/web`, run `pnpm exec wrangler deployments status` for the intended account.
+2. Review the built artifacts and verify the staging environment. The tracked configuration names the production domain and enables scheduled work. Keep staging isolated from production routes, data and notification delivery.
+3. After the reviewed commit reaches `main`, check the Cloudflare build and active version. Open the custom domain in a fresh browser. Confirm that the current puzzle, its controls and emitted assets load. Check session recovery, typed input and mobile layout. Verify that authenticated responses stay private.
+4. If the release regresses, restore the known good Worker version in Cloudflare, check the traffic split and repeat the live checks. Revert the affected code through review so the next push does not reintroduce the regression. Restoring a Worker version does not undo database writes or messages already sent.
 
-Release commands for the lead, after approval and environment verification:
-
-```sh
-cd apps/web
-pnpm exec wrangler secret put MONGODB_URI
-pnpm exec wrangler secret put AUTH_SECRET
-# Add the remaining service secrets from the environment table.
-pnpm exec wrangler deploy
-```
-
-The CLI reads the deployment configuration generated by the preceding Vite build. These commands are deliberately separate from development, verification and build scripts.
+For an approved manual release, confirm the target account, Worker, domain and current secrets. Run `pnpm exec wrangler deploy` from `apps/web` against the reviewed build. Preserve the generated deployment metadata if build and release run in separate jobs. Keep the existing session, database and notification credentials. Provision missing secrets separately using the environment table.
 
 The scheduled handler dispatches internally to the existing routes with `CRON_SECRET`:
 
@@ -166,6 +155,6 @@ The scheduled handler dispatches internally to the existing routes with `CRON_SE
 | `0 8 * * *` | `/api/cron/send-blog-emails` |
 | `0 20 * * *` | `/api/cron/generate-blog`, `/api/cron/streak-reminder` |
 
-Keep one production scheduler active at cutover. Scheduled execution defaults to disabled; the lead enables `REBUZZLE_CRON_ENABLED=true` after verifying the intended origin and disabling the previous scheduler. Build and preview do not execute these jobs. Review Worker CPU and scheduled-event limits against generation workloads before production activation. Long operations remain awaited; short deferred tasks use the Worker request lifetime.
+The tracked Worker configuration sets `REBUZZLE_CRON_ENABLED=true`. The scheduled handler runs only when the flag is exactly `true` and requires `CRON_SECRET` for dispatch. Keep a single active production scheduler to avoid duplicate work. A successful build or page load does not verify scheduled execution. Check the scheduled events and delivery logs separately.
 
-Reference: [TanStack Start on Cloudflare Workers](https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/).
+See [TanStack Start on Cloudflare Workers](https://developers.cloudflare.com/workers/framework-guides/web-apps/tanstack-start/).
