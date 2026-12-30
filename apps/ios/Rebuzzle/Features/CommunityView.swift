@@ -311,8 +311,9 @@ struct CommunityPuzzleView: View {
     }
 
     @MainActor private func checkGuess() async {
-        guard !submitting, let puzzleID = detail?.puzzleId else { return }
-        let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard canSubmit, !submitting, let puzzleID = detail?.puzzleId else { return }
+        let submittedDraft = draft
+        let trimmed = submittedDraft.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else {
             guessError = "Write your answer first, then check it."
             answerFocus.focused = true
@@ -332,7 +333,8 @@ struct CommunityPuzzleView: View {
             let number = guesses.count + 1
             let line = result.reaction?.line ?? (result.correct ? "You found the connection." : "Try looking at the clues from another angle.")
             guesses.append((number: number, text: trimmed, correct: result.correct, line: line))
-            draft = ""
+            // The field stays editable while the previous guess is being checked.
+            if draft == submittedDraft { draft = "" }
             if result.correct || result.gameOver {
                 answerFocus.focused = false
                 roundFinished = true

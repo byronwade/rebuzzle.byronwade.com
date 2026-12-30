@@ -64,6 +64,33 @@ import XCTest
         XCTAssertTrue(app.buttons["Rebuzzle Studio"].exists)
     }
 
+    func testCommunityKeepsTypingWhileCheckingAGuess() {
+        launch(extraArguments: ["--ui-member", "--ui-delay-community-guess"])
+        let tab = app.buttons["gameTab.Community"]
+        XCTAssertTrue(tab.waitForExistence(timeout: 8))
+        tab.tap()
+        let board = app.buttons["communityPuzzle.fixture-sunflower"]
+        XCTAssertTrue(board.waitForExistence(timeout: 5))
+        board.tap()
+        let field = app.textFields["communityAnswerField"]
+        let check = app.buttons["checkCommunityAnswer"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("sun")
+        check.tap()
+        XCTAssertFalse(check.isEnabled)
+        field.typeText("flower")
+        XCTAssertFalse(check.isEnabled, "The draft must change before the reply arrives")
+        XCTAssertTrue(app.staticTexts["Guess 1"].waitForExistence(timeout: 10))
+        XCTAssertEqual((field.value as? String)?.lowercased(), "sunflower")
+        XCTAssertTrue(check.isEnabled)
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        XCTAssertLessThanOrEqual(field.frame.maxY, app.keyboards.firstMatch.frame.minY)
+        check.tap()
+        XCTAssertTrue(app.staticTexts["Guess 2"].waitForExistence(timeout: 10))
+        XCTAssertNotEqual((field.value as? String)?.lowercased(), "sunflower")
+    }
+
     func testMemberCanSaveDraftInNativeStudio() {
         launch(extraArguments: ["--ui-member"])
 

@@ -42,9 +42,21 @@ import RebuzzleCore
 /// Nothing in fixture mode can fall through to production gameplay networking.
 private final class FixtureURLProtocol: URLProtocol, @unchecked Sendable {
     private static let state = FixtureServer()
+    private var delayedReply: DispatchWorkItem?
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
     override func startLoading() {
+        if request.url?.path == "/api/puzzles/guess",
+           request.value(forHTTPHeaderField: "X-Rebuzzle-Daily-Only") == "false",
+           ProcessInfo.processInfo.arguments.contains("--ui-delay-community-guess") {
+            let reply = DispatchWorkItem { [weak self] in self?.respond() }
+            delayedReply = reply
+            DispatchQueue.main.asyncAfter(deadline: .now() + 4, execute: reply)
+            return
+        }
+        respond()
+    }
+    private func respond() {
         do {
             let (status, data) = try Self.state.respond(to: request)
             let response = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
@@ -53,7 +65,7 @@ private final class FixtureURLProtocol: URLProtocol, @unchecked Sendable {
             client?.urlProtocolDidFinishLoading(self)
         } catch { client?.urlProtocol(self, didFailWithError: error) }
     }
-    override func stopLoading() {}
+    override func stopLoading() { delayedReply?.cancel() }
 }
 
 private final class FixtureServer: @unchecked Sendable {
