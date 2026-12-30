@@ -350,6 +350,41 @@ test("retyping the submitted text starts a fresh draft while the reply is pendin
   await expect(field).toBeFocused();
 });
 
+for (const isNewGuest of [true, false]) {
+  test(`an anonymous thought ${isNewGuest ? "follows the first guess" : "stays out of another session"}`, async ({
+    page,
+  }) => {
+    await startDaily(page, { anonymous: true });
+    const user = { id: "guest-after-guess", username: "Player", isGuest: true };
+    const thought = "What if the order matters?";
+    const open = page.getByRole("button", { name: "Save a thought" });
+    const editor = page.getByRole("textbox", { name: "Private puzzle thought" });
+    await open.click();
+    await editor.fill(thought);
+    await page.getByRole("button", { name: "Done", exact: true }).click();
+    await expect(editor).toBeHidden();
+    const auth = { authenticated: true, user };
+    await page.route("**/api/auth/guest/lazy", (route) =>
+      route.fulfill({ json: { success: true, user, isNewGuest } })
+    );
+    await page.route("**/api/auth/session", (route) => route.fulfill({ json: auth }));
+    await page.route("**/api/puzzles/guess", (route) => wrongGuess(route, "Check the shapes."));
+    const field = page.getByRole("textbox", { name: "Your answer" });
+    await field.fill("first");
+    await field.press("Control+Enter");
+    await expect(page.getByText(/Check the shapes/)).toBeVisible();
+    await field.blur();
+    await open.click();
+    await expect(editor).toHaveValue(isNewGuest ? thought : "");
+    const stored = await page.evaluate((id) => {
+      const read = (owner: string) =>
+        localStorage.getItem(`rebuzzle:daily-thought:${owner}:e2e-extended-daily`);
+      return [read("guest"), read(id)];
+    }, user.id);
+    expect(stored).toEqual(isNewGuest ? [null, thought] : [thought, null]);
+  });
+}
+
 test("a guest's first guess keeps the keyboard while their game is created", async ({ page }) => {
   await startDaily(page, { anonymous: true });
   const field = page.getByRole("textbox", { name: "Your answer" });

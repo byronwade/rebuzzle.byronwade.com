@@ -1,4 +1,59 @@
-import { type LocalJournalEntry, reconcileJournalEntries } from "../local-journal";
+import {
+  type LocalJournalEntry,
+  moveAnonymousThoughtToGuest,
+  readDailyThought,
+  reconcileJournalEntries,
+  writeDailyThought,
+} from "../local-journal";
+
+describe("first guest thought", () => {
+  const store = new Map<string, string>();
+  const setItem = jest.fn((key: string, value: string) => {
+    store.set(key, value);
+  });
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+
+  beforeEach(() => {
+    store.clear();
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: {
+        localStorage: {
+          getItem: (key: string) => store.get(key) ?? null,
+          setItem,
+          removeItem: (key: string) => store.delete(key),
+        },
+      },
+    });
+    writeDailyThought(null, "today", "the middle?");
+  });
+
+  afterEach(() => {
+    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  });
+
+  it("moves just this puzzle once and leaves an existing guest edit alone", () => {
+    writeDailyThought(null, "other", "yesterday");
+    moveAnonymousThoughtToGuest("player", "today");
+    expect(readDailyThought("player", "today")).toBe("the middle?");
+    expect(readDailyThought(null, "today")).toBe("");
+    expect(readDailyThought(null, "other")).toBe("yesterday");
+    writeDailyThought(null, "today", "another hunch");
+    moveAnonymousThoughtToGuest("player", "today");
+    expect(readDailyThought("player", "today")).toBe("the middle?");
+    expect(readDailyThought(null, "today")).toBe("another hunch");
+  });
+
+  it("keeps the anonymous copy if the new write fails", () => {
+    setItem.mockImplementationOnce(() => {
+      throw new Error("quota");
+    });
+    moveAnonymousThoughtToGuest("player", "today");
+    expect(readDailyThought(null, "today")).toBe("the middle?");
+    expect(readDailyThought("player", "today")).toBe("");
+  });
+});
 
 function makeEntry(overrides: Partial<LocalJournalEntry> = {}): LocalJournalEntry {
   return {

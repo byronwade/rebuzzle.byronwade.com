@@ -249,6 +249,23 @@ export function writeDailyThought(
   return clipped;
 }
 
+/** Only the newly issued guest owns the anonymous thought on this board. */
+export function moveAnonymousThoughtToGuest(guestId: string, puzzleId: string): void {
+  if (typeof window === "undefined" || !guestId || !puzzleId) return;
+  const anonymous = thoughtStorageKey(null, puzzleId);
+  const destination = thoughtStorageKey(guestId, puzzleId);
+  try {
+    const storage = window.localStorage;
+    const thought = storage.getItem(anonymous);
+    if (!thought || storage.getItem(destination) !== null) return;
+    storage.setItem(destination, thought.slice(0, MAX_THOUGHT_LENGTH));
+    // Quota errors or a newer edit in another tab must leave the original intact.
+    if (storage.getItem(anonymous) === thought) storage.removeItem(anonymous);
+  } catch {
+    // Storage can be unavailable in private browsing. Never block the guess.
+  }
+}
+
 export function clearDailyThought(
   userId: string | null | undefined,
   puzzleId: string | null | undefined

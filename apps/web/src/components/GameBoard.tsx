@@ -30,7 +30,11 @@ import {
 import { buildGameOverHref, markJustSolvedInSession } from "@/lib/game/game-over-href";
 import { guessKey } from "@/lib/game/guess-key";
 import { classifyGuessResponse } from "@/lib/game/guess-response-outcome";
-import { clearDailyThought, recordLocalJournalEntry } from "@/lib/game/local-journal";
+import {
+  clearDailyThought,
+  moveAnonymousThoughtToGuest,
+  recordLocalJournalEntry,
+} from "@/lib/game/local-journal";
 import { isComebackVisit, recordPlayDay, shouldPromptGuestSave } from "@/lib/game/play-days";
 import type { GuessReaction, ReactionTier } from "@/lib/game/reactions";
 import { parseBeatMeChallenge, shouldReportShareArrival } from "@/lib/game/share-challenge";
@@ -831,7 +835,9 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     // if React auth state hasn't re-rendered yet — continue after success.
     let submittedOwner = userId ?? null;
     if (!userId) {
-      const created = await ensureGuest().catch(() => null);
+      const created = await ensureGuest((guestId) =>
+        moveAnonymousThoughtToGuest(guestId, gameData.id)
+      ).catch(() => null);
       if (!created) {
         toast({
           title: "Session error",
