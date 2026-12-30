@@ -214,6 +214,150 @@ test.describe("Playing a community puzzle", () => {
   });
 });
 
+test.describe("Studio draft ownership", () => {
+  function board(id: string, title: string, answer: string) {
+    return {
+      id,
+      slug: id,
+      status: "draft",
+      title,
+      answer,
+      explanation: "The visual order tells you how to read this clue.",
+      techniqueId: "simple_compound",
+      difficulty: 5,
+      visual: { layout: "free", layers: [{ kind: "text", content: answer.toUpperCase() }] },
+    };
+  }
+
+  const first = board("a", "First clue", "east");
+  const second = board("b", "Second clue", "west");
+
+  async function openStudio(page: Page, baseURL?: string) {
+    await signIn(page.context(), baseURL);
+    let pending!: Route;
+    const writes: { id?: string; answer: string; layers: { content: string }[] }[] = [];
+    await page.route("**/api/studio/**", async (route) => {
+      const request = route.request();
+      if (request.url().endsWith("/catalog")) {
+        return route.fulfill({ json: { pictograms: [], techniques: [] } });
+      }
+      if (request.method() === "GET") {
+        return route.fulfill({ json: { submissions: [first, second] } });
+      }
+      writes.push(request.postDataJSON());
+      if (writes.length === 1) {
+        pending = route;
+        return;
+      }
+      const body = request.postDataJSON();
+      const saved = board(body.id, body.title, body.answer);
+      return route.fulfill({
+        json: { submission: { ...saved, visual: { ...saved.visual, layers: body.layers } } },
+      });
+    });
+    await page.goto("/studio");
+    await live(page);
+    const publish = page.getByRole("button", { name: /3 · Publish/ });
+    await page.getByRole("button", { name: /Big deal/i }).click();
+    await publish.click();
+    return {
+      publish,
+      save: page.getByRole("button", { name: "Save draft", exact: true }),
+      writes,
+      pending: () => pending,
+    };
+  }
+
+  test("a slow library load cannot hide a board saved while it was pending", async ({
+    page,
+    baseURL,
+  }) => {
+    await signIn(page.context(), baseURL);
+    const reads: Route[] = [];
+    await page.route("**/api/studio/**", async (route) => {
+      if (route.request().url().endsWith("/catalog")) {
+        return route.fulfill({ json: { pictograms: [], techniques: [] } });
+      }
+      if (route.request().method() === "GET") {
+        reads.push(route);
+        return;
+      }
+      return route.fulfill({ json: { submission: board("new", "My latest clue", "deal") } });
+    });
+    await page.goto("/studio");
+    await live(page);
+    await expect.poll(() => reads.length).toBe(1);
+    await page.getByRole("button", { name: /Big deal/i }).click();
+    await page.getByRole("button", { name: /3 · Publish/ }).click();
+    await page.getByRole("button", { name: "Save draft", exact: true }).click();
+    const saved = page.getByRole("button", { name: /My latest clue/ });
+    await expect(saved).toBeVisible();
+    await reads[0].fulfill({ json: { submissions: [first] } });
+    await expect(page.getByRole("button", { name: /First clue/ })).toBeVisible();
+    await expect(saved).toBeVisible();
+    expect(reads).toHaveLength(1);
+  });
+
+  for (const action of ["save", "review", "reopen"] as const) {
+    const name = action === "reopen"
+      ? "reopening a board ignores a late error from its previous save"
+      : `a late ${action} reply stays with the original board`;
+    test(name, async ({ page, baseURL }) => {
+      const { publish, save, writes, pending } = await openStudio(page, baseURL);
+      const openFirst = page.getByRole("button", { name: /First clue/ });
+      await openFirst.click();
+      await publish.click();
+      const check = page.getByRole("button", { name: "Run the check" });
+      await (action === "review" ? check : save).click();
+      await expect.poll(() => writes.length).toBe(1);
+      expect(writes[0]).toMatchObject({ id: "a", answer: "east" });
+      await page.getByRole("button", { name: /Second clue/ }).click();
+      await publish.click();
+      if (action === "reopen") {
+        await openFirst.click();
+        await publish.click();
+        await pending().fulfill({ status: 409, json: { error: "Old save rejected" } });
+      } else if (action === "review") {
+        await pending().fulfill({
+          contentType: "application/x-ndjson",
+          body: JSON.stringify({ type: "persisted", submissionId: "a" }) + "\n",
+        });
+      } else {
+        await pending().fulfill({ json: { submission: first } });
+      }
+      await expect(save).toBeEnabled();
+      await expect(page.getByText("Old save rejected")).toHaveCount(0);
+      await save.click();
+      await expect.poll(() => writes.length).toBe(2);
+      const next = action === "reopen" ? first : second;
+      expect(writes[1]).toMatchObject({
+        id: next.id,
+        answer: next.answer,
+        layers: [{ content: next.answer.toUpperCase() }],
+      });
+      await expect(page.getByText(/^Draft saved\./)).toBeVisible();
+    });
+  }
+
+  test("a slow first save keeps newer artwork and assigns the new draft ID", async ({
+    page,
+    baseURL,
+  }) => {
+    const { publish, save, writes, pending } = await openStudio(page, baseURL);
+    await save.click();
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0].id).toBeUndefined();
+    await page.getByRole("button", { name: /1 · Board/ }).click();
+    await page.getByRole("textbox", { name: "Text", exact: true }).fill("BARGAIN");
+    await publish.click();
+    await pending().fulfill({ json: { submission: board("new", "A deal", "deal") } });
+    await expect(save).toBeEnabled();
+    await save.click();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1]).toMatchObject({ id: "new", layers: [{ content: "BARGAIN" }] });
+  });
+});
+
 test.describe("Studio API auth contracts", () => {
   test("catalog rejects anonymous access", async ({ request }) => {
     const response = await request.get("/api/studio/catalog");
