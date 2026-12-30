@@ -439,17 +439,7 @@ import StoreKitTest
         XCTAssertFalse(app.buttons["checkAnswer"].exists)
     }
 
-    func testPracticeSurvivesChangingTabsWithDraftAndHint() {
-        launchFixture()
-        submit("lighthouse")
-        let practice = app.buttons["resultPractice"]
-        XCTAssertTrue(practice.waitForExistence(timeout: 5))
-        reveal(practice)
-        practice.tap()
-        let sample = app.buttons["archiveFreeSample"]
-        XCTAssertTrue(sample.waitForExistence(timeout: 5))
-        sample.tap()
-        XCTAssertTrue(app.navigationBars["Practice"].waitForExistence(timeout: 5))
+    private func revealFirstPracticeHint() -> XCUIElement {
         let hint = app.buttons["revealPracticeHint"]
         let input = app.textFields["practiceAnswerField"]
         let dock = app.descendants(matching: .any)["gameNavigation"].firstMatch
@@ -471,7 +461,23 @@ import StoreKitTest
             RunLoop.current.run(until: Date().addingTimeInterval(0.05))
         }
         XCTAssertLessThanOrEqual(revealed.frame.maxY, input.frame.minY - 8)
+        return revealed
+    }
+
+    func testPracticeSurvivesChangingTabsWithDraftAndHint() {
+        launchFixture()
+        submit("lighthouse")
+        let practice = app.buttons["resultPractice"]
+        XCTAssertTrue(practice.waitForExistence(timeout: 5))
+        reveal(practice)
+        practice.tap()
+        let sample = app.buttons["archiveFreeSample"]
+        XCTAssertTrue(sample.waitForExistence(timeout: 5))
+        sample.tap()
+        XCTAssertTrue(app.navigationBars["Practice"].waitForExistence(timeout: 5))
+        _ = revealFirstPracticeHint()
         capture("Practice — hint above answer")
+        let input = app.textFields["practiceAnswerField"]
         for _ in 0..<6 where !input.isHittable { app.swipeDown() }
         submitPractice("sunshine")
         let attempts = app.staticTexts["practiceAttemptsRemaining"]
@@ -1031,10 +1037,8 @@ import StoreKitTest
         XCTAssertFalse(app.staticTexts["lighthouse"].exists)
         XCTAssertTrue(app.buttons["checkPracticeAnswer"].exists)
 
-        let hintButton = app.buttons["revealPracticeHint"]
-        reveal(hintButton)
-        hintButton.tap()
-        XCTAssertEqual(app.staticTexts["practiceHint.1"].label, "Read each clue from left to right.")
+        let firstHint = revealFirstPracticeHint()
+        XCTAssertEqual(firstHint.label, "Read each clue from left to right.")
         XCTAssertFalse(app.staticTexts["practiceHint.2"].exists)
 
         let answer = app.textFields["practiceAnswerField"]

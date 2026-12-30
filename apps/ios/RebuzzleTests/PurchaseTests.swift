@@ -3,20 +3,35 @@ import StoreKitTest
 @testable import Rebuzzle
 
 final class PurchaseTests: XCTestCase {
-    @MainActor private func isolatedPurchaseStore() -> PurchaseStore {
-        PurchaseStore(defaults: UserDefaults(suiteName: "rebuzzle.purchase-tests.\(UUID().uuidString)")!)
+    @MainActor private func isolatedPurchaseStore(monitorsStoreKit: Bool = true) -> PurchaseStore {
+        PurchaseStore(
+            defaults: UserDefaults(suiteName: "rebuzzle.purchase-tests.\(UUID().uuidString)")!,
+            monitorsStoreKit: monitorsStoreKit
+        )
     }
 
     /// StoreKit Test publishes cleared transactions asynchronously, so a purchase from an
     /// earlier test can stay visible briefly. Wait (through the app's own entitlement path,
     /// on a separate probe store) for the clean start each test assumes.
     @MainActor func waitForNoLeftoverPlus() async throws {
-        let probe = isolatedPurchaseStore()
+        let probe = isolatedPurchaseStore(monitorsStoreKit: false)
         for _ in 0..<50 {
             await probe.refreshEntitlements()
             if !probe.hasPlus { return }
             try await Task.sleep(for: .milliseconds(100))
         }
+        XCTAssertFalse(probe.hasPlus, "The previous test's Plus entitlement must clear before buying again.")
+    }
+
+    /// Unlike a real process exit, dropping the test's reference can leave the
+    /// launch entitlement refresh (and its transaction listener) in flight.
+    @MainActor private func endAppSession(_ store: inout PurchaseStore?) async throws {
+        weak var previous = store
+        store = nil
+        for _ in 0..<50 where previous != nil {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        XCTAssertNil(previous, "Only the relaunched listener may receive this approval.")
     }
 
     @MainActor func testVerifiedPurchaseGrantsAccessAndRefundRevokesIt() async throws {
@@ -103,6 +118,7 @@ extension PurchaseTests {
             defaults.removePersistentDomain(forName: suiteName)
         }
 
+        try await waitForNoLeftoverPlus()
         var firstStore: PurchaseStore? = PurchaseStore(defaults: defaults)
         var firstEvents = [[String: String]]()
         firstStore?.purchaseAccountIDProvider = { "member-a" }
@@ -115,8 +131,7 @@ extension PurchaseTests {
         ])
         let pending = try XCTUnwrap(session.allTransactions().first)
 
-        // The original store is released as if the app process had ended.
-        firstStore = nil
+        try await endAppSession(&firstStore)
         try session.approveAskToBuyTransaction(identifier: pending.identifier)
 
         // StoreKit must replay the unfinished approval to the new launch listener.
@@ -126,6 +141,7 @@ extension PurchaseTests {
         var rejectedForWrongAccount = false
         relaunchedStore.purchaseAccountIDProvider = { currentAccountID }
         relaunchedStore.onVerifiedPurchase = { event, attributionAccountID in
+            XCTAssertEqual(attributionAccountID, "member-a")
             guard currentAccountID == attributionAccountID else {
                 rejectedForWrongAccount = true
                 return false
@@ -133,11 +149,14 @@ extension PurchaseTests {
             reportedEvents.append(event.payload)
             return true
         }
-        for _ in 0..<50 {
+        // Approval replay and transaction.finish() both precede the callback.
+        // Keep member B signed in until the rejection has actually been observed.
+        for _ in 0..<150 {
             if rejectedForWrongAccount { break }
             try await Task.sleep(for: .milliseconds(100))
         }
         XCTAssertTrue(rejectedForWrongAccount, "A purchase must not be attributed to a different signed-in app account.")
+        XCTAssertTrue(reportedEvents.isEmpty, "No purchase event should reach member B.")
 
         currentAccountID = "member-a"
         relaunchedStore.retryPendingPurchaseAttribution()
@@ -167,6 +186,7 @@ extension PurchaseTests {
             defaults.removePersistentDomain(forName: suiteName)
         }
 
+        try await waitForNoLeftoverPlus()
         var firstStore: PurchaseStore? = PurchaseStore(defaults: defaults)
         firstStore?.purchaseAccountIDProvider = { "member-a" }
         await firstStore?.load()
@@ -175,7 +195,7 @@ extension PurchaseTests {
 
         // Simulate a pending record written by a build that had no source key.
         defaults.removeObject(forKey: "com.byronwade.rebuzzle.plus.awaitingApprovalSource.v1")
-        firstStore = nil
+        try await endAppSession(&firstStore)
         try session.approveAskToBuyTransaction(identifier: pending.identifier)
 
         let relaunchedStore = PurchaseStore(defaults: defaults)
