@@ -3,6 +3,62 @@ import { expect, test } from "@playwright/test";
 test.describe("Signup and scrolling pages", () => {
   test.use({ viewport: { width: 390, height: 667 } });
 
+  for (const action of ["login", "signup", "forgot-password", "reset-password"]) {
+    test(action + " keeps early typing and waits for a safe submit", async ({ page }) => {
+      let release!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const submitted: unknown[] = [];
+      await page.route("**/*", async (route) => {
+        const request = route.request();
+        if (request.resourceType() === "script") await pending;
+        if (new URL(request.url()).pathname === "/api/auth/" + action) {
+          submitted.push(request.postDataJSON());
+          await route.fulfill({ status: 400, json: { error: "Test response" } });
+        } else {
+          await route.continue();
+        }
+      });
+
+      const reset = action === "reset-password";
+      const path = "/" + action + (reset ? "?token=test-token" : "");
+      const form = page.locator("form").filter({ has: page.locator("#email, #password") });
+      const submit = form.locator('button[type="submit"]');
+      const fields: Record<string, string> = {};
+      if (action === "signup") fields.username = "Mia";
+      if (!reset) fields.email = "mia@example.test";
+      if (action !== "forgot-password") fields.password = "test-password";
+      if (action === "signup" || reset) fields.confirmPassword = "test-password";
+      const last = form.locator("input").last();
+      try {
+        await page.goto(path, { waitUntil: "commit" });
+        for (const [name, value] of Object.entries(fields)) {
+          await form.locator('input[name="' + name + '"]').fill(value);
+        }
+        await expect(form).toHaveAttribute("method", "post", { timeout: 2000 });
+        await expect(submit).toBeDisabled({ timeout: 2000 });
+        await last.press("Enter");
+        expect(new URL(page.url()).searchParams.has("email")).toBe(false);
+        expect(new URL(page.url()).searchParams.has("password")).toBe(false);
+        expect(submitted).toHaveLength(0);
+      } finally {
+        release();
+      }
+      await expect(submit).toBeEnabled({ timeout: 45_000 });
+      for (const [name, value] of Object.entries(fields)) {
+        await expect(form.locator('input[name="' + name + '"]')).toHaveValue(value);
+      }
+      await expect(last).toBeFocused();
+      await last.press("Enter");
+      const expected = { ...fields };
+      delete expected.confirmPassword;
+      if (reset) expected.token = "test-token";
+      await expect.poll(() => submitted).toEqual([expected]);
+      await expect(submit).toBeEnabled();
+    });
+  }
+
   test("create account page scrolls on a narrow viewport", async ({
     page,
     browserName,

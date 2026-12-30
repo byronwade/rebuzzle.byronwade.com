@@ -37,6 +37,7 @@ import {
 import type { AvatarPreferences } from "@/lib/avatar";
 import { isDevModeEnabled, setDevModeEnabled } from "@/lib/dev-mode";
 import { fail } from "@/lib/fail";
+import { useAccountForm } from "@/lib/hooks/use-account-form";
 import { useIsClient } from "@/lib/hooks/use-is-client";
 import { playInterfaceSound } from "@/lib/interface-sounds";
 import { cn } from "@/lib/utils";
@@ -81,7 +82,12 @@ export default function SettingsPage() {
   };
 
   // Password change state
-  const [passwordForm, setPasswordForm] = useState({
+  const {
+    values: passwordForm,
+    setValues: setPasswordForm,
+    formRef,
+    ready,
+  } = useAccountForm({
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
@@ -463,6 +469,8 @@ export default function SettingsPage() {
           {isAuthenticated && user && (
             <SettingsSection title="Password">
               <form
+                method="post"
+                ref={formRef}
                 className="space-y-4 p-4 sm:p-5"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -486,7 +494,7 @@ export default function SettingsPage() {
                       className="mt-1.5"
                       id={id}
                       minLength={field === "currentPassword" ? undefined : 6}
-                      name={id}
+                      name={field}
                       onChange={(e) =>
                         setPasswordForm({ ...passwordForm, [field]: e.target.value })
                       }
@@ -502,7 +510,7 @@ export default function SettingsPage() {
                     ) : null}
                   </div>
                 ))}
-                <Button disabled={isChangingPassword} type="submit">
+                <Button disabled={!ready || isChangingPassword} type="submit">
                   {isChangingPassword ? (
                     <Loader2
                       aria-hidden
