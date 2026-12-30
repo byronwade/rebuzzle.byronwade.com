@@ -8,6 +8,7 @@ struct TodayView: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
     @State private var help = false
     @State private var quickStartUsesIntro = false
     @AppStorage("hasSeenFirstSessionQuickStart") private var hasSeenFirstSessionQuickStart = false
@@ -17,12 +18,13 @@ struct TodayView: View {
     @State private var hintFeedback = 0
     @State private var dailyThoughtEditor = false
     @State private var answerFocus = AnswerFocus<String>()
+    @State private var revisitingClue = false
     @AppStorage("gameSounds") private var gameSounds = false
     @State private var sounds = GameSounds()
     var body: some View {
         @Bindable var model = model
         ScrollViewReader { scroll in
-        Page(spacing: 14, inView: answerFocus.keptInView) {
+        Page(spacing: 14, inView: revisitingClue ? nil : answerFocus.keptInView) {
             if let daily = model.daily {
                 if model.game?.gameOver == true {
                     Text("Daily puzzle · " + dateLabel)
@@ -31,6 +33,7 @@ struct TodayView: View {
                     ResultView(shareRequest: $dailyShareRequest)
                     conversation
                 } else {
+                    let compactBoard = widthClass == .compact && !typeSize.isAccessibilitySize
                     VStack(spacing: 0) {
                         let stageHeader = typeSize.isAccessibilitySize
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
@@ -66,13 +69,15 @@ struct TodayView: View {
                                 .accessibilityIdentifier("studyPuzzle")
                             }
                         }
-                        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, 12)
+                        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, compactBoard ? 8 : 12)
                         Rectangle().fill(Theme.line).frame(height: 1)
-                        // Keep every clue and its internal geometry untouched.
-                        PuzzleBoard(puzzle: daily.puzzle).padding(.horizontal, 16).padding(.vertical, 8)
+                        // Fit the turns and hint above the keyboard by trimming whitespace
+                        // before focus changes. The artwork keeps its intrinsic size.
+                        PuzzleBoard(puzzle: daily.puzzle, compactSpacing: compactBoard)
+                            .padding(.horizontal, 16).padding(.vertical, compactBoard ? 4 : 8)
                         Rectangle().fill(Theme.line).frame(height: 1)
                         DailyMarks(game: model.game)
-                            .padding(.horizontal, 16).padding(.vertical, 12)
+                            .padding(.horizontal, 16).padding(.vertical, compactBoard ? 8 : 12)
                             .background(Theme.keyTint)
                     }
                     .id("dailyHeader")
@@ -170,8 +175,16 @@ struct TodayView: View {
             }
             if let error = model.storageError { Notice(message: error) }
         }
+        .onScrollPhaseChange { old, phase, context in
+            // A compact board can show the entire reply, even after the player
+            // scrolls back to the clue. Only a player scroll changes that choice.
+            guard phase == .idle, old == .interacting || old == .decelerating else { return }
+            let geometry = context.geometry
+            revisitingClue = geometry.contentOffset.y + geometry.contentInsets.top <= 1
+        }
         .onChange(of: model.acceptedTurn) { _, turn in
             guard turn != nil else { return }
+            revisitingClue = false
             let destination = model.game?.gameOver == true
                 ? "dailyHeader"
                 : awaitingScoreLockDecision
@@ -189,6 +202,7 @@ struct TodayView: View {
         }
         .onChange(of: hintFeedback) { old, new in
             guard new > old else { return }
+            revisitingClue = false
             Task { @MainActor in
                 await Task.yield()
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
@@ -243,6 +257,7 @@ struct TodayView: View {
             if !canSave { dailyThoughtEditor = false }
         }
         .task(id: model.daily?.puzzle.id) {
+            revisitingClue = false
             guard model.daily != nil, !hasSeenFirstSessionQuickStart, !help else { return }
             quickStartUsesIntro = true
             help = true
@@ -606,8 +621,16 @@ private struct PuzzleStudyView: View {
 struct PuzzleBoard: View {
     let clue: String
     let visual: PuzzleVisual?
-    init(puzzle: Puzzle) { self.clue = puzzle.clue; self.visual = puzzle.visual }
-    init(clue: String, visual: PuzzleVisual?) { self.clue = clue; self.visual = visual }
+    private let minimumHeight: CGFloat
+    init(puzzle: Puzzle, compactSpacing: Bool = false) {
+        self.init(clue: puzzle.clue, visual: puzzle.visual, compactSpacing: compactSpacing)
+    }
+    init(clue: String, visual: PuzzleVisual?, compactSpacing: Bool = false) {
+        self.clue = clue
+        self.visual = visual
+        // Only a minimum. Tall layouts, long text and the reviewed raster keep their full size.
+        self.minimumHeight = compactSpacing ? 108 : 190
+    }
     var body: some View {
         Group {
             if let canonical = visual?.canonicalBoard {
@@ -615,11 +638,11 @@ struct PuzzleBoard: View {
             } else {
                 Group {
                     if let visual, visual.mode != "unicode", let layers = visual.layers, !layers.isEmpty {
-                        VisualBoard(visual: visual, layers: layers)
+                        VisualBoard(visual: visual, layers: layers, minimumHeight: minimumHeight)
                     } else {
                         Text(clue).font(Theme.font(clue.count > 40 ? 26 : 44, weight: .medium, relativeTo: .largeTitle))
                             .multilineTextAlignment(.center).lineSpacing(12).textSelection(.enabled)
-                            .frame(maxWidth: .infinity, minHeight: 190).padding(.vertical, 12)
+                            .frame(maxWidth: .infinity, minHeight: minimumHeight).padding(.vertical, 12)
                     }
                 }.accessibilityLabel("Puzzle: \(clue)")
             }

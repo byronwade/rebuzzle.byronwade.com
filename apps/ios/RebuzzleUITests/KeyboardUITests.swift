@@ -10,6 +10,9 @@ import XCTest
         launch()
         let puzzle = app.buttons["studyPuzzle"]
         let resting = puzzle.frame
+        let marks = app.descendants(matching: .any)["dailyGuessProgress"].firstMatch
+        XCTAssertTrue(marks.waitForExistence(timeout: 5))
+        let restingMarks = marks.frame
         XCTAssertLessThanOrEqual(answer.frame.maxY + 8, tabs.frame.minY, "The answer box rests above the tabs")
 
         answer.tap()
@@ -18,6 +21,16 @@ import XCTest
         XCTAssertTrue(check.isHittable)
         XCTAssertLessThanOrEqual(check.frame.maxY, keyboardTop)
         XCTAssertEqual(puzzle.frame, resting, "Opening the keyboard must not move the puzzle")
+        XCTAssertEqual(marks.frame, restingMarks, "Typing should not move the clue or turn counter")
+        // Leave room for the last line of the counter, the card edge and the dock's fade.
+        XCTAssertLessThanOrEqual(marks.frame.maxY + 32, answer.frame.minY, "All turns must remain legible above the answer")
+        // With a full-height phone keyboard the first hint should clear the fade, too.
+        // Shorter viewports can scroll to it without shifting the board on focus.
+        if app.frame.width < 600 && keyboardTop >= 560 {
+            let hint = app.buttons["askEveForNudge"]
+            XCTAssertTrue(hint.isHittable)
+            XCTAssertLessThanOrEqual(hint.frame.maxY + 24, answer.frame.minY, "The hint key clears the answer bar and its fade")
+        }
         capture("Keyboard — daily answer")
 
         answer.typeText("sun")
