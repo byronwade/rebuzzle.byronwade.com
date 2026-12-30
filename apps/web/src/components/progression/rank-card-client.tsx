@@ -69,7 +69,7 @@ export function StartCard({ rank }: { rank: Rank }) {
           <Link className="play-cta sm:w-auto" href="/">
             Play today’s puzzle
           </Link>
-          <Button asChild size="xl" variant="ghost">
+          <Button asChild className="min-h-13 rounded-[0.875rem] sm:mb-1" size="xl" variant="ghost">
             <Link href="/login">Log in</Link>
           </Button>
         </div>

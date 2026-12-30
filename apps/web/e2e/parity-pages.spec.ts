@@ -1,7 +1,37 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Locator, test } from "@playwright/test";
 import { live } from "./live";
 
 test.describe("Web & iOS parity surfaces", () => {
+  test("desktop menu keys, guest actions and email reminders line up", async ({ page }) => {
+    const frame = async (target: Locator) => {
+      await expect(target).toBeVisible();
+      return target.evaluate((element) => {
+        const { y, width, height } = element.getBoundingClientRect();
+        return { y, width, height };
+      });
+    };
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto("/journey");
+    await live(page);
+    const rail = page.getByRole("complementary", { name: "Game menu" });
+    const bell = await frame(rail.getByRole("button", { name: /Notifications/i }));
+    const heart = await frame(rail.getByRole("link", { name: "Support the developer" }));
+    expect.soft(heart).toEqual(bell);
+    expect.soft(heart.width).toBeGreaterThanOrEqual(44);
+
+    const start = page.getByRole("region", { name: "Your medals start with today’s puzzle." });
+    const play = await frame(start.getByRole("link", { name: "Play today’s puzzle" }));
+    const login = await frame(start.getByRole("link", { name: "Log in" }));
+    expect.soft(login).toMatchObject({ y: play.y, height: play.height });
+
+    await page.goto("/you");
+    const email = await frame(page.getByRole("textbox", { name: "Email address" }));
+    const submit = await frame(page.getByRole("button", { name: "Email me", exact: true }));
+    expect.soft(submit).toMatchObject({ y: email.y, height: email.height });
+    expect.soft(submit.height).toBeGreaterThanOrEqual(44);
+  });
+
   test("phone navigation exposes Play · Journey · Community · Leaders · You and in-game Study & Thought controls", async ({
     page,
   }) => {

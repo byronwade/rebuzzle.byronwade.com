@@ -132,7 +132,7 @@ export function EmailNotificationForm() {
             aria-describedby={problem ? "notification-email-error" : undefined}
             aria-invalid={Boolean(emailError)}
             autoComplete="email"
-            className="sm:flex-1"
+            className="h-11 sm:flex-1"
             disabled={isLoading}
             id="notification-email"
             inputMode="email"
@@ -147,7 +147,7 @@ export function EmailNotificationForm() {
             type="email"
             value={email}
           />
-          <Button disabled={isLoading} type="submit">
+          <Button disabled={isLoading} size="lg" type="submit">
             {isLoading ? (
               spinner
             ) : (

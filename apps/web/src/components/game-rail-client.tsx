@@ -94,7 +94,7 @@ export function GameRail({ nextPlayTime, isPlaying }: GameRailProps) {
               {isDesktop ? <NotificationBadge className="play-key" /> : null}
               <Link
                 aria-label="Support the developer"
-                className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                className="play-key focus-ring inline-flex items-center justify-center rounded-xl"
                 href="https://github.com/sponsors/byronwade"
                 rel="noopener noreferrer"
                 target="_blank"
