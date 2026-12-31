@@ -4,7 +4,7 @@ const config = {
     "^.+\\.[tj]sx?$": ["ts-jest", {tsconfig: {module:"CommonJS",moduleResolution:"Node",verbatimModuleSyntax:false,isolatedModules:true},diagnostics:false}],
     "^.+\\.md$": "<rootDir>/src/test/raw-transformer.cjs",
   },
-  transformIgnorePatterns: ["node_modules/(?!(?:\\.pnpm/(?:fast-png|iobuffer)@|(?:fast-png|iobuffer)/))"],
+  transformIgnorePatterns: ["node_modules/(?!(?:\\.pnpm/(?:fast-png|iobuffer|jose)@|(?:fast-png|iobuffer|jose)/))"],
   resolver: "<rootDir>/src/test/resolver.cjs",
   testEnvironment: "node",
   setupFiles: ["<rootDir>/src/test/no-network.cjs"],

@@ -33,6 +33,19 @@ describe("Worker HTTP contracts", () => {
     ]);
   });
 
+  it("keeps private links out of referrers while enforcing the default on other routes", () => {
+    const request = new Request("https://example.com/unsubscribe?token=example");
+    for (const policy of ["no-referrer", "unsafe-url"]) {
+      const response = applyResponsePolicy(
+        request,
+        new Response(null, { headers: { "Referrer-Policy": policy } })
+      );
+      expect(response.headers.get("Referrer-Policy")).toBe(
+        policy === "no-referrer" ? "no-referrer" : "strict-origin-when-cross-origin"
+      );
+    }
+  });
+
   it("caches public documents and keeps credentials and cookie writes private", () => {
     const publicResponse = applyResponsePolicy(
       new Request("https://example.com/blog"),

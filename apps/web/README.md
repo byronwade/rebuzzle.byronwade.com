@@ -81,6 +81,13 @@ Populate the ignored local file with development credentials. Keep verification 
 
 ## Worker runtime contracts
 
+Reminder links use the existing `AUTH_SECRET` to issue an encrypted, address-specific token valid
+for 90 days. The email footer opens a confirmation page that works without JavaScript. A mail app
+can post its one-click command directly. Opening either URL leaves preferences unchanged.
+Old links containing an email address or user ID, expired links and links issued before a key
+rotation lead players to their latest reminder or **Settings → Reminders**. If the key is absent,
+the sender skips reminders instead of mailing an unusable link.
+
 **MongoDB.** AsyncLocalStorage gives each request its own client and pool. Related queries reuse that client. The lifecycle waits for registered deferred work and closes the client afterward. CLI scripts retain process-local connections. Production requests do not bootstrap indexes; use the existing maintenance scripts separately after review.
 
 Use a Mongo deployment reachable from Workers over TLS. The app negotiates zlib. Development dependency optimization and production builds share the same compatibility transforms. Mongo imports use the Worker process global, and the npm IDNA dependency is resolved before builtin exclusions. Vite excludes unused native Zstandard, Snappy, Kerberos and client-encryption modules. Standard username/password Mongo auth and TLS remain unchanged. Verify network access and the intended URI in staging before release.

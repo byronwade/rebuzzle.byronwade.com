@@ -25,6 +25,7 @@ import {
   sendSignupWelcomeEmail,
   sendStreakAtRiskEmail,
 } from "../email-service";
+import { unsubscribeRecipient } from "../unsubscribe-token";
 
 const address = "mika+daily@example.com";
 const puzzleUrl = "https://rebuzzle.test/";
@@ -35,6 +36,7 @@ beforeEach(() => {
   process.env = {
     ...originalEnv,
     RESEND_API_KEY: "test",
+    AUTH_SECRET: "test-only-mock-reminder-delivery-secret",
     NEXT_PUBLIC_APP_URL: "https://rebuzzle.test",
   };
 });
@@ -59,13 +61,22 @@ it("gives every reminder an unsubscribe link and a button for the mail app", asy
   ]) {
     expect(await sendOne()).toMatchObject({ success: true });
     const { html, headers } = lastEmail();
-    expect(html).toContain("https://rebuzzle.test/unsubscribe?email=mika%2Bdaily%40example.com");
+    const url = new URL(headers["List-Unsubscribe"].slice(1, -1));
+    const token = url.searchParams.get("token") ?? "";
+    expect(await unsubscribeRecipient(token)).toBe(address);
+    expect(html).toContain(`https://rebuzzle.test/unsubscribe?token=${token}`);
+    expect(html).not.toContain("unsubscribe?email=");
     expect(headers).toEqual({
-      "List-Unsubscribe":
-        "<https://rebuzzle.test/api/notifications/email/unsubscribe?email=mika%2Bdaily%40example.com>",
+      "List-Unsubscribe": `<https://rebuzzle.test/api/notifications/email/unsubscribe?token=${token}>`,
       "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
     });
   }
+});
+
+it("never sends a reminder without a working unsubscribe link", async () => {
+  delete process.env.AUTH_SECRET;
+  expect(await sendDailyPuzzleEmail(address, puzzleUrl, {})).toMatchObject({ success: false });
+  expect(send).not.toHaveBeenCalled();
 });
 
 it("offers no way to turn off mail about the account itself", async () => {

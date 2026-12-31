@@ -12,6 +12,7 @@ import { getAppUrl } from "@/lib/env";
 import { renderEmailTemplateSync } from "../emails/render";
 import type { EmailChoice } from "./email-preference";
 import type { ReminderPace } from "./pace";
+import { createUnsubscribeToken } from "./unsubscribe-token";
 
 // Initialize Resend client lazily
 let resend: Resend | null = null;
@@ -131,14 +132,19 @@ export async function sendEmailFromTemplate(
 }
 
 /** Mail that a reader can turn off, from its footer or with their mail app's own button. */
-function sendSubscriptionEmail(
+async function sendSubscriptionEmail(
   email: string,
   subject: string,
   template: (unsubscribeUrl: string) => ReactElement
 ): Promise<EmailResult> {
   const page = new URL("/unsubscribe", getAppUrl());
   const button = new URL("/api/notifications/email/unsubscribe", getAppUrl());
-  for (const url of [page, button]) url.searchParams.set("email", email);
+  try {
+    const token = await createUnsubscribeToken(email);
+    for (const url of [page, button]) url.searchParams.set("token", token);
+  } catch {
+    return { success: false, error: "Could not create the unsubscribe link" };
+  }
   return sendEmailFromTemplate(template(page.href), email, subject, {
     // RFC 8058: the app sends a POST to this address when its button is pressed.
     "List-Unsubscribe": `<${button.href}>`,

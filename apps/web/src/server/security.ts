@@ -26,7 +26,11 @@ export const SECURITY_HEADERS: Record<string, string> = {
 };
 export function applyResponsePolicy(request: Request, original: Response) {
   const response = new Response(original.body, original);
-  for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    // A private link can opt out of referrers even for same-origin requests.
+    if (name === "Referrer-Policy" && response.headers.get(name) === "no-referrer") continue;
+    response.headers.set(name, value);
+  }
   const url = new URL(request.url);
   const publicPage =
     /^\/(blog(?:\/[^/]+)?|puzzles\/[^/]+|how-it-works|privacy|terms|rebuzzle-vs-wordle)\/?$/.test(

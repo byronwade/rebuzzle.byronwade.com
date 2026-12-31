@@ -1,6 +1,7 @@
 import { getCollection } from "@/db/mongodb";
 import { getAuthenticatedUser } from "@/lib/auth-middleware";
 import { sendNotificationWelcomeEmail } from "@/lib/notifications/email-service";
+import { createUnsubscribeToken } from "@/lib/notifications/unsubscribe-token";
 import { GET as status } from "../status/route";
 import { POST as subscribe } from "../subscribe/route";
 import { GET as openLink, POST as unsubscribe } from "../unsubscribe/route";
@@ -178,13 +179,57 @@ describe("the link in an email", () => {
     );
   const oneClick = { "List-Unsubscribe": "One-Click" };
 
-  beforeEach(() => signIn(null));
+  const originalEnv = process.env;
+  let token: string;
+
+  beforeEach(async () => {
+    signIn(null);
+    process.env = { ...originalEnv, AUTH_SECRET: "test-only-mock-reminder-delivery-secret" };
+    token = await createUnsubscribeToken("Player@Example.com ");
+  });
+
+  afterEach(() => {
+    process.env = originalEnv;
+    jest.useRealTimers();
+  });
+
+  it("requires an issued reminder link before changing any subscription", async () => {
+    for (const query of ["?userId=u1", "?email=player%40example.com"]) {
+      expect((await press(query, new URLSearchParams(oneClick))).status).toBe(400);
+      const page = await press(query, new URLSearchParams());
+      expect(page.headers.get("location")).toBe("/unsubscribe?error=invalid-link");
+    }
+    expect(updateOne).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid, ambiguous and expired links without changing any address", async () => {
+    for (const query of [
+      "?token=invalid",
+      `?token=${token}&userId=u1`,
+      `?token=${token}&email=other%40example.com`,
+      `?token=${token}&token=${token}`,
+    ]) {
+      expect((await press(query, new URLSearchParams(oneClick))).status).toBe(400);
+    }
+    const query = `?token=${token}`;
+    expect((await press(query, new URLSearchParams({ ...oneClick, token }))).status).toBe(400);
+    expect((await press(query, new URLSearchParams({ "List-Unsubscribe": "No" }))).status).toBe(
+      400
+    );
+    jest.useFakeTimers().setSystemTime(Date.now() + 91 * 86_400_000);
+    expect((await press(query, new URLSearchParams(oneClick))).status).toBe(400);
+    const page = await press("", new URLSearchParams({ token }));
+    expect(page.headers.get("location")).toBe("/unsubscribe?error=invalid-link");
+    expect(updateOne).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+  });
 
   it("answers a mail app's button directly, in either form encoding", async () => {
     const multipart = new FormData();
     multipart.set("List-Unsubscribe", "One-Click");
     for (const body of [new URLSearchParams(oneClick), multipart]) {
-      expect((await press("?email=Player%40Example.com", body)).status).toBe(200);
+      expect((await press(`?token=${token}`, body)).status).toBe(200);
       expect(updateOne).toHaveBeenLastCalledWith(
         { email: "player@example.com" },
         { $set: { enabled: false, updatedAt: expect.any(Date) } }
@@ -194,25 +239,29 @@ describe("the link in an email", () => {
   });
 
   it("changes nothing when it is only opened, as mail scanners do", () => {
-    const link =
-      "https://rebuzzle.test/api/notifications/email/unsubscribe?email=player%40example.com";
-    expect(openLink(new Request(link)).headers.get("location")).toBe(
-      "https://rebuzzle.test/unsubscribe?email=player%40example.com"
-    );
+    const link = "https://rebuzzle.test/api/notifications/email/unsubscribe";
+    const opened = openLink(new Request(`${link}?token=${token}&utm_source=mail`));
+    expect(opened.headers.get("location")).toBe(`https://rebuzzle.test/unsubscribe?token=${token}`);
+    expect(opened.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(opened.headers.get("cache-control")).toContain("no-store");
+    expect(
+      openLink(new Request(`${link}?email=player%40example.com`)).headers.get("location")
+    ).toBe("https://rebuzzle.test/unsubscribe?error=invalid-link");
     expect(updateOne).not.toHaveBeenCalled();
     expect(updateMany).not.toHaveBeenCalled();
   });
 
   it("brings the button on our own page back to that page", async () => {
-    const button = async (query: string) =>
-      (await press(query, new URLSearchParams())).headers.get("location");
-    expect(await button("?email=player%40example.com")).toBe("/unsubscribe?success=true");
-    expect(await button("")).toBe("/unsubscribe?error=missing-params");
+    const button = async (value: string) =>
+      (await press("", new URLSearchParams({ token: value }))).headers.get("location");
+    expect(await button(token)).toBe("/unsubscribe?success=true");
+    expect(await button("")).toBe("/unsubscribe?error=invalid-link");
     expect(updateOne).toHaveBeenCalledTimes(1);
+    expect(updateOne.mock.calls[0][0]).toEqual({ email: "player@example.com" });
 
     const log = jest.spyOn(console, "error").mockImplementation(() => {});
     updateOne.mockRejectedValueOnce(new Error("lost player@example.com"));
-    expect(await button("?email=player%40example.com")).toBe("/unsubscribe?error=server-error");
+    expect(await button(token)).toBe("/unsubscribe?error=server-error");
     expect(JSON.stringify(log.mock.calls)).not.toContain("player@");
     log.mockRestore();
   });

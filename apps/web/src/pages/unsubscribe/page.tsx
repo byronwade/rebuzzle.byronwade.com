@@ -6,39 +6,29 @@ import { Button } from "@/components/ui/button";
 import { usePageData } from "@/lib/page-data";
 
 export interface UnsubscribeSearch {
-  email?: string;
-  userId?: string;
+  token?: string;
   error?: string;
   success?: string;
 }
 
 /** Mail scanners open links, so opening this page asks. Only its button turns email off. */
-function Question({ email, userId }: UnsubscribeSearch) {
-  const link = new URLSearchParams(userId ? { userId } : { email: email ?? "" });
+function Question({ token }: { token: string }) {
   return (
     <StatusPage
       actions={
         <>
-          <form action={`/api/notifications/email/unsubscribe?${link}`} method="post">
+          <form action="/api/notifications/email/unsubscribe" method="post">
+            <input name="token" type="hidden" value={token} />
             <Button className="w-full" size="lg" type="submit">
               Turn off emails
             </Button>
           </form>
           <Button asChild size="lg" variant="outline">
-            <Link href="/settings#reminders">Pick a different email</Link>
+            <Link href="/settings#reminders">Email settings</Link>
           </Button>
         </>
       }
-      description={
-        email ? (
-          <>
-            <strong className="break-all font-medium text-foreground">{email}</strong> won’t get any
-            more reminders.
-          </>
-        ) : (
-          "You won’t get any more reminders."
-        )
-      }
+      description="This stops reminders for the address that received this email."
       icon={Mail}
       title="Turn off Rebuzzle emails?"
     />
@@ -60,7 +50,7 @@ export default function UnsubscribePage() {
 
   return (
     <Layout>
-      {search.error ? (
+      {search.error === "server-error" ? (
         <StatusPage
           actions={settings}
           description="Open the link in your email again, or turn emails off in settings."
@@ -68,7 +58,7 @@ export default function UnsubscribePage() {
           title="That didn’t go through."
           tone="destructive"
         />
-      ) : search.success ? (
+      ) : search.success === "true" ? (
         <StatusPage
           actions={
             <>
@@ -81,14 +71,14 @@ export default function UnsubscribePage() {
           title="You’re unsubscribed."
           tone="success"
         />
-      ) : search.email || search.userId ? (
-        <Question {...search} />
+      ) : search.token ? (
+        <Question token={search.token} />
       ) : (
         <StatusPage
           actions={settings}
-          description="Open the link in your email, or turn emails off in settings."
+          description="Use the link in your latest reminder, or turn emails off in settings."
           icon={Mail}
-          title="This link has no email address."
+          title="This link is no longer valid."
         />
       )}
     </Layout>
