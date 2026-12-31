@@ -92,7 +92,10 @@ import XCTest
         let typing = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hasKeyboardFocus == true"), object: field)
         XCTAssertEqual(XCTWaiter.wait(for: [typing], timeout: 10), .completed)
         field.typeText(answer)
-        XCTAssertEqual((field.value as? String)?.lowercased(), answer)
+        // After reopening a board, the first accessibility snapshot can still
+        // contain the placeholder. Observe the single edit before submitting it.
+        let typed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value ==[c] %@", answer), object: field)
+        XCTAssertEqual(XCTWaiter.wait(for: [typed], timeout: 5), .completed, "The field must contain the complete guess.")
         let keyboard = app.keyboards.firstMatch
         XCTAssertTrue(keyboard.waitForExistence(timeout: 5))
         let panel = app.descendants(matching: .any)["inputView"].firstMatch
@@ -129,7 +132,7 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Guess 1"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Think of a coastal beacon."].exists)
         XCTAssertFalse(hint.exists)
-        checkCommunityGuess("lighthouse")
+        checkCommunityGuess("lighthouse", reading: "Think of a coastal beacon.")
         assertCommunityWin()
         reopenBoard()
         assertCommunityWin()
