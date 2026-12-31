@@ -697,6 +697,7 @@ import StoreKitTest
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         XCTAssertFalse(entry.label.localizedCaseInsensitiveContains("lighthouse"), "Journal rows must not spoil the answer")
         XCTAssertTrue(entry.label.localizedCaseInsensitiveContains("rebus"), "Journal rows should identify the puzzle type")
+        XCTAssertTrue(entry.isHittable)
         entry.tap()
         XCTAssertTrue(app.navigationBars["Study puzzle"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["journalStudyAnswer"].exists)
@@ -840,18 +841,37 @@ import StoreKitTest
         XCTAssertTrue(unlock.waitForExistence(timeout: 15), "Real StoreKit product must load")
         reveal(unlock)
         unlock.tap()
-        XCTAssertTrue(app.staticTexts["You have Rebuzzle Plus"].waitForExistence(timeout: 15))
+        let confirmation = app.staticTexts["You have Rebuzzle Plus"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 15))
         XCTAssertEqual(store.allTransactions().count, 1, "The UI must perform one actual StoreKit test purchase")
+        let plusBar = app.navigationBars["Rebuzzle Plus"]
+        let tabs = app.descendants(matching: .any)["gameNavigation"].firstMatch
+        let open = app.buttons["openPlusJournal"]
+        let archive = app.buttons["openPuzzleArchive"]
+        XCTAssertTrue(plusBar.waitForExistence(timeout: 5))
+        XCTAssertTrue(tabs.waitForExistence(timeout: 5))
+        XCTAssertTrue(open.waitForExistence(timeout: 5))
+        XCTAssertTrue(archive.waitForExistence(timeout: 5))
+        capture("Plus — confirmation and journal before any scrolling")
+        XCTAssertGreaterThanOrEqual(confirmation.frame.minY, plusBar.frame.maxY)
+        XCTAssertLessThanOrEqual(confirmation.frame.maxY, open.frame.minY)
+        XCTAssertLessThanOrEqual(open.frame.maxY, tabs.frame.minY)
+        XCTAssertTrue(open.isHittable, "The journal must be reachable without a swipe after purchase")
+        XCTAssertEqual(open.frame.width, archive.frame.width, accuracy: 1)
+        XCTAssertEqual(open.frame.height, archive.frame.height, accuracy: 1)
+        XCTAssertLessThan(open.frame.maxY, archive.frame.minY)
         if openFromPlusScreen {
-            let open = app.buttons["openPlusJournal"]
-            reveal(open)
             open.tap()
         } else {
-            let back = app.navigationBars.buttons.firstMatch
+            let back = plusBar.buttons.firstMatch
             XCTAssertTrue(back.waitForExistence(timeout: 5))
+            XCTAssertTrue(back.isHittable)
             back.tap()
-            XCTAssertTrue(app.staticTexts["Keep the moments when it clicked."].waitForExistence(timeout: 5))
         }
+        let journalBar = app.navigationBars["Journal"]
+        XCTAssertTrue(journalBar.waitForExistence(timeout: 5))
+        XCTAssertFalse(journalBar.buttons["Rebuzzle Plus"].exists, "Return to the original journal without stacking another copy.")
+        XCTAssertTrue(app.staticTexts["Keep the moments when it clicked."].waitForExistence(timeout: 5))
     }
 
     private func reveal(_ element: XCUIElement) {

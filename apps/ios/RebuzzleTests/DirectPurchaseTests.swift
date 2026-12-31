@@ -12,11 +12,7 @@ final class DirectPurchaseTests: XCTestCase {
     }
 
     @MainActor func testDirectPurchaseGrantsVerifiedPlus() async throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Rebuzzle", withExtension: "storekit"))
-        let session = try SKTestSession(contentsOf: url)
-        session.resetToDefaultState()
-        session.disableDialogs = true
-        session.clearTransactions()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let store = isolatedPurchaseStore()
         var events = [[String: String]]()
@@ -36,11 +32,7 @@ final class DirectPurchaseTests: XCTestCase {
     }
 
     @MainActor func testDirectPurchaseCanRetryAfterStorefrontFailure() async throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Rebuzzle", withExtension: "storekit"))
-        let session = try SKTestSession(contentsOf: url)
-        session.resetToDefaultState()
-        session.disableDialogs = true
-        session.clearTransactions()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let store = isolatedPurchaseStore()
         var events = [[String: String]]()
@@ -71,11 +63,7 @@ final class DirectPurchaseTests: XCTestCase {
     }
 
     @MainActor func testCancelledPurchaseDoesNotUnlockOrReportFailure() async throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Rebuzzle", withExtension: "storekit"))
-        let session = try SKTestSession(contentsOf: url)
-        session.resetToDefaultState()
-        session.disableDialogs = true
-        session.clearTransactions()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let store = isolatedPurchaseStore()
         var events = [[String: String]]()
@@ -94,11 +82,7 @@ final class DirectPurchaseTests: XCTestCase {
     }
 
     @MainActor func testStoreLoadRecoveryClearsUnavailableMessage() async throws {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Rebuzzle", withExtension: "storekit"))
-        let session = try SKTestSession(contentsOf: url)
-        session.resetToDefaultState()
-        session.disableDialogs = true
-        session.clearTransactions()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let store = isolatedPurchaseStore()
         try await session.setSimulatedError(.generic(.networkError(URLError(.notConnectedToInternet))), forAPI: .loadProducts)
@@ -121,10 +105,7 @@ final class DirectPurchaseTests: XCTestCase {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".storekit")
         try JSONSerialization.data(withJSONObject: configuration).write(to: url)
         defer { try? FileManager.default.removeItem(at: url) }
-        let session = try SKTestSession(contentsOf: url)
-        session.resetToDefaultState()
-        session.disableDialogs = true
-        session.clearTransactions()
+        let session = try await cleanSession(configuration: url)
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let store = isolatedPurchaseStore()
         await store.load()
@@ -139,8 +120,8 @@ final class DirectPurchaseTests: XCTestCase {
 }
 
 extension DirectPurchaseTests {
-    @MainActor private func restoreSession() async throws -> SKTestSession {
-        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "Rebuzzle", withExtension: "storekit"))
+    @MainActor private func cleanSession(configuration: URL? = nil) async throws -> SKTestSession {
+        let url = try XCTUnwrap(configuration ?? Bundle(for: Self.self).url(forResource: "Rebuzzle", withExtension: "storekit"))
         let session = try SKTestSession(contentsOf: url)
         session.resetToDefaultState()
         session.disableDialogs = true
@@ -150,7 +131,7 @@ extension DirectPurchaseTests {
         return session
     }
 
-    /// Check fixture state directly. Never retry the app's restore or its assertions.
+    /// Check fixture state directly. Never retry the app operation or its assertions.
     @MainActor private func waitForPlusState(in session: SKTestSession, transactionID: UInt64?,
                                              timeout: Duration = .seconds(10)) async throws {
         let expected = transactionID.map { Set([$0]) } ?? []
@@ -179,7 +160,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testExplicitRestoreRecoversVerifiedOwnership() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
@@ -193,7 +174,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testFreshStoreDiscoversExistingOwnershipWithoutWaitingForDailyLoad() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let transaction = try await session.buyProduct(identifier: PurchaseStore.plusID)
         await transaction.finish()
@@ -208,7 +189,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testProductReloadPreservesExplicitRestoreOutcome() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
@@ -223,7 +204,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testStoreFailureAfterRestoreRemainsVisible() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
@@ -235,7 +216,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testExplicitRestoreClearsEarlierStoreLoadFailure() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
@@ -250,7 +231,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testRevocationClearsOwnershipConfirmation() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let transaction = try await session.buyProduct(identifier: PurchaseStore.plusID)
         try await waitForPlusState(in: session, transactionID: transaction.id)
@@ -268,7 +249,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testExplicitRestoreWithoutOwnershipDoesNotGrantPlus() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let store = isolatedPurchaseStore()
         var events = [[String: String]]()
@@ -281,7 +262,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testRestoreFailureReleasesBusyAndCanRecover() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let store = isolatedPurchaseStore(monitorsStoreKit: false)
         XCTAssertFalse(store.hasPlus, "A failed-restore test must begin without StoreKit ownership.")
@@ -310,7 +291,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testRestoreNetworkFailurePreservesVerifiedAccess() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         try await seedVerifiedOwnership(in: session)
         let store = isolatedPurchaseStore()
@@ -324,7 +305,7 @@ extension DirectPurchaseTests {
     }
 
     @MainActor func testUnverifiedPurchaseAndRestoreNeverGrantPlus() async throws {
-        let session = try await restoreSession()
+        let session = try await cleanSession()
         defer { session.clearTransactions(); session.resetToDefaultState() }
         let store = isolatedPurchaseStore()
         var events = [[String: String]]()
