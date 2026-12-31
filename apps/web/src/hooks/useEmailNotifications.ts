@@ -14,6 +14,7 @@ import { withLoadingFlag } from "@/lib/with-loading-flag";
 
 interface SavedEmail {
   enabled: boolean;
+  requested?: boolean;
   email: string;
   preference: EmailChoice;
 }
@@ -24,138 +25,149 @@ export function isEmailAddress(value: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
 }
 
+async function readSubscription(userId: string): Promise<SavedEmail> {
+  const response = await fetch(
+    `/api/notifications/email/status?${new URLSearchParams({ userId })}`,
+    { credentials: "include", cache: "no-store" }
+  );
+  if (response.status === 401) return OFF;
+  if (!response.ok) fail("Couldn’t confirm your reminder settings. Reload to check them.");
+  const data = (await response.json()) as Partial<SavedEmail>;
+  return {
+    enabled: data.enabled === true,
+    email: data.email ?? "",
+    preference: savedEmailChoice(data.preference),
+  };
+}
+
 export function useEmailNotifications() {
   const { isAuthenticated, isGuest, userId, user, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
   const [saved, setSaved] = useState(OFF);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // A status reply that left before the player's own change must not undo it.
   const changes = useRef(0);
-  // Guest accounts carry a made-up address, so only members have one to offer.
-  const accountEmail = isAuthenticated && !isGuest ? (user?.email ?? "") : "";
-
-  const checkStatus = useCallback(async () => {
-    // Wait for auth to settle — calling the status API before the session cookie
-    // exists floods production logs with 401s (header + game-over remounts).
-    if (authLoading) return;
-
-    // The endpoint needs a session, so signed-out visitors start from "off".
-    // Guests still ask: their subscription is saved by userId.
-    if (!(isAuthenticated && userId)) {
-      setSaved(OFF);
-      return;
-    }
-
-    const asked = changes.current;
-    try {
-      const response = await fetch(
-        `/api/notifications/email/status?${new URLSearchParams({ userId })}`,
-        { credentials: "include", cache: "no-store" }
-      );
-      if (asked !== changes.current) return;
-      if (response.ok) {
-        const data = (await response.json()) as Partial<SavedEmail>;
-        setSaved({
-          enabled: Boolean(data.enabled),
-          email: data.email ?? "",
-          preference: savedEmailChoice(data.preference),
-        });
-      } else if (response.status === 401) {
-        // A brief session race. Treat it as off without a retry storm.
-        setSaved(OFF);
-      }
-    } catch (err) {
-      console.error("[Notifications] Status check failed:", err);
-    }
-  }, [authLoading, isAuthenticated, userId]);
+  const owner = isAuthenticated && !authLoading ? userId : null;
+  const accountEmail = owner && !isGuest ? (user?.email ?? "") : "";
 
   useEffect(() => {
-    void checkStatus();
-  }, [checkStatus]);
-
-  /** Runs one change with shared progress and error state. Resolves to success. */
-  const run = useCallback(async (change: () => Promise<void>): Promise<boolean> => {
+    const asked = ++changes.current;
+    setSaved(OFF);
     setError(null);
-    changes.current++;
-    return withLoadingFlag(setIsLoading, async () => {
-      try {
-        await change();
-        return true;
-      } catch (err) {
-        // fetch rejects with a TypeError when there is no connection.
-        const offline = err instanceof TypeError || !(err instanceof Error);
-        setError(offline ? "No connection. Check it and try again." : err.message);
-        return false;
-      }
-    });
-  }, []);
-
-  const save = useCallback(async (email: string, preference: EmailChoice) => {
-    const response = await fetch("/api/notifications/email/subscribe", {
-      method: "POST",
-      credentials: "include",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, preference }),
-    });
-    if (!response.ok) {
-      const data = (await response.json().catch(() => null)) as { error?: string } | null;
-      fail(data?.error ?? "Your email could not be saved. Try again.");
+    setIsLoading(false);
+    if (owner) {
+      void readSubscription(owner)
+        .then((status) => {
+          if (changes.current === asked) setSaved(status);
+        })
+        .catch(() => {
+          if (changes.current === asked) setError("Couldn’t check reminders. Reload to try again.");
+        });
     }
-    setSaved({ enabled: true, email: email.toLowerCase().trim(), preference });
+    return () => {
+      changes.current++;
+    };
+  }, [owner]);
+
+  // Neither an older status read nor another player's pending action can update this form.
+  const run = useCallback(async (change: (current: () => boolean) => Promise<void>) => {
+    const ticket = ++changes.current;
+    const current = () => changes.current === ticket;
+    setError(null);
+    return withLoadingFlag(
+      (busy) => {
+        if (current()) setIsLoading(busy);
+      },
+      async () => {
+        try {
+          await change(current);
+          return current();
+        } catch (err) {
+          const offline = err instanceof TypeError || !(err instanceof Error);
+          if (current()) setError(offline ? "No connection. Check it and try again." : err.message);
+          return false;
+        }
+      }
+    );
   }, []);
 
   const subscribe = useCallback(
     (email: string, preference: EmailChoice = saved.preference) =>
-      run(async () => {
-        await save(email, preference);
-        toast({
-          title: "Email reminders on",
-          description: `${emailChoices[preference].title}, around ${emailSendTime(preference)}.`,
-          duration: 4000,
+      run(async (current) => {
+        const response = await fetch("/api/notifications/email/subscribe", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, preference }),
         });
+        if (!response.ok) {
+          const data = (await response.json().catch(() => null)) as { error?: string } | null;
+          fail(data?.error ?? "Your email could not be saved. Try again.");
+        }
+        if (!current()) return;
+        // The public endpoint accepts requests without disclosing existing addresses.
+        // Only the session's own status can confirm a change.
+        const status = owner ? await readSubscription(owner) : OFF;
+        if (!current()) return;
+        if (!status.enabled || status.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+          setSaved({ ...OFF, requested: true, preference: saved.preference });
+          return;
+        }
+        setSaved(status);
+        if (status.preference !== preference) {
+          fail("Your choice didn’t change. Try again.");
+        }
+        if (!saved.enabled) {
+          toast({
+            title: "Email reminders on",
+            description: `${emailChoices[preference].title}, around ${emailSendTime(preference)}.`,
+            duration: 4000,
+          });
+        }
       }),
-    [run, save, saved.preference, toast]
+    [owner, run, saved.enabled, saved.preference, toast]
   );
 
-  /** Before subscribing this only picks an option. After, it saves straight away. */
   const choosePreference = useCallback(
     async (preference: EmailChoice) => {
-      const before = saved;
-      setSaved({ ...before, preference });
-      if (before.enabled && !(await run(() => save(before.email || accountEmail, preference)))) {
-        setSaved(before);
-      }
+      if (saved.requested || isLoading) return;
+      if (!saved.enabled) setSaved({ ...saved, preference });
+      else if (owner) await subscribe(saved.email || accountEmail, preference);
     },
-    [accountEmail, run, save, saved]
+    [accountEmail, isLoading, owner, saved, subscribe]
   );
 
   const unsubscribe = useCallback(
     () =>
-      run(async () => {
-        const url = "/api/notifications/email/unsubscribe";
-        // Signed-out visitors press the same button as a mail app, which answers without a redirect.
-        const response = isAuthenticated
-          ? await fetch(url, {
-              method: "POST",
-              credentials: "include",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ userId }),
-            })
-          : await fetch(`${url}?${new URLSearchParams({ email: saved.email })}`, {
-              method: "POST",
-              body: new URLSearchParams({ "List-Unsubscribe": "One-Click" }),
-            });
+      run(async (current) => {
+        if (!owner || !saved.enabled) fail("Log in to manage your reminders.");
+        const response = await fetch("/api/notifications/email/unsubscribe", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: owner }),
+        });
         if (!response.ok) fail("Email could not be turned off. Try again.");
-        setSaved((current) => ({ ...current, enabled: false }));
+        if (!current()) return;
+        setSaved({ ...saved, enabled: false });
         toast({
           title: "Email reminders off",
           description: "You won’t get any more reminder emails.",
           duration: 3000,
         });
       }),
-    [isAuthenticated, run, saved.email, toast, userId]
+    [owner, run, saved, toast]
   );
 
-  return { ...saved, accountEmail, isLoading, error, subscribe, choosePreference, unsubscribe };
+  const resetRequest = () => setSaved(OFF);
+  return {
+    ...saved,
+    accountEmail,
+    isLoading,
+    error,
+    subscribe,
+    choosePreference,
+    unsubscribe,
+    resetRequest,
+  };
 }

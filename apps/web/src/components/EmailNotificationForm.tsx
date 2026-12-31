@@ -21,6 +21,8 @@ export function EmailNotificationForm() {
   const { isAuthenticated, isLoading: authLoading } = useAuth();
   const {
     enabled,
+    requested,
+    resetRequest,
     email: savedEmail,
     preference,
     accountEmail,
@@ -38,7 +40,7 @@ export function EmailNotificationForm() {
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (isLoading) return;
+    if (isLoading || requested || enabled) return;
     if (!isEmailAddress(email)) {
       setEmailError(
         email.trim() ? "Check the address, like you@example.com." : "Enter your email address."
@@ -64,13 +66,17 @@ export function EmailNotificationForm() {
         <h3 className="font-medium text-foreground text-sm" id="email-reminder-title">
           Email
         </h3>
-        <p className="mt-0.5 text-muted-foreground text-sm">Pick one. Never more than one a day.</p>
+        {!requested && (
+          <p className="mt-0.5 text-muted-foreground text-sm">
+            Pick one. Never more than one a day.
+          </p>
+        )}
       </div>
 
       <RadioGroup
         aria-busy={isLoading}
         aria-labelledby="email-reminder-title"
-        className="gap-1"
+        className={requested ? "hidden" : "gap-1"}
         onValueChange={(value) => {
           // Ignored rather than disabled while saving, or arrow keys would lose their place.
           if (!isLoading) void choosePreference(value as EmailChoice);
@@ -84,14 +90,14 @@ export function EmailNotificationForm() {
             <Label
               className={cn(
                 "-mx-2 flex items-start gap-3 rounded-lg p-2 font-normal",
-                locked ? "cursor-not-allowed" : "cursor-pointer hover:bg-muted/60"
+                locked || requested ? "cursor-not-allowed" : "cursor-pointer hover:bg-muted/60"
               )}
               htmlFor={`email-${choice}`}
               key={choice}
             >
               <RadioGroupItem
                 className="mt-0.5 shrink-0"
-                disabled={locked}
+                disabled={locked || requested}
                 id={`email-${choice}`}
                 value={choice}
               />
@@ -110,7 +116,28 @@ export function EmailNotificationForm() {
         })}
       </RadioGroup>
 
-      {enabled ? (
+      {requested ? (
+        <div className="space-y-3">
+          <p className="text-sm" role="status">
+            Request received. Log in with that email to change existing reminders. To stop them, use
+            Unsubscribe in a reminder.
+          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <Button asChild className="px-2" size="lg">
+              <Link href="/login">Log in</Link>
+            </Button>
+            <Button
+              className="px-2"
+              onClick={resetRequest}
+              size="lg"
+              type="button"
+              variant="outline"
+            >
+              Different email
+            </Button>
+          </div>
+        </div>
+      ) : enabled ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
           <p className="flex min-w-0 items-center gap-1.5 text-sm text-success">
             <CheckCircle2 aria-hidden className="h-4 w-4 shrink-0" />
@@ -165,7 +192,7 @@ export function EmailNotificationForm() {
           </p>
         ) : null}
       </div>
-      {isAuthenticated || authLoading ? null : (
+      {isAuthenticated || authLoading || requested ? null : (
         <p className="text-muted-foreground text-xs">
           Already getting these?{" "}
           <Link className="text-link underline underline-offset-2" href="/login">

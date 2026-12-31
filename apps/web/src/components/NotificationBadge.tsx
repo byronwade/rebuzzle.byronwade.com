@@ -34,6 +34,8 @@ export function NotificationBadge({ className }: { className?: string }) {
 
   const {
     enabled: notificationsEnabled,
+    requested,
+    resetRequest,
     email: subscribedEmail,
     preference,
     accountEmail,
@@ -74,7 +76,10 @@ export function NotificationBadge({ className }: { className?: string }) {
       return;
     }
     setEmailError(null);
-    if (await subscribe(guestEmail.trim())) closeEmailDialog();
+    if (await subscribe(guestEmail.trim())) {
+      closeEmailDialog();
+      setIsOpen(true);
+    }
   };
 
   const getBellIcon = () => {
@@ -181,7 +186,29 @@ export function NotificationBadge({ className }: { className?: string }) {
           )}
 
           <div className="p-4">
-            {notificationsEnabled ? (
+            {requested ? (
+              <div className="space-y-3">
+                <p className="text-sm" role="status">
+                  Request received. Log in with that email to change existing reminders.
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <Button asChild className="px-2" size="lg">
+                    <Link href="/login" onClick={() => setIsOpen(false)}>
+                      Log in
+                    </Link>
+                  </Button>
+                  <Button
+                    className="px-2"
+                    onClick={resetRequest}
+                    size="lg"
+                    type="button"
+                    variant="outline"
+                  >
+                    Different email
+                  </Button>
+                </div>
+              </div>
+            ) : notificationsEnabled ? (
               <>
                 <div className="mb-3 flex items-center gap-3">
                   <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10">
