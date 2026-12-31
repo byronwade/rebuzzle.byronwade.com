@@ -138,6 +138,21 @@ private func progressEntries(outcome: String, attempts: Int) -> String {
     #expect(snapshot.recentEntries.first?.timeZone == nil)
 }
 
+@Test func savedSnapshotsWithUnknownValuesCanBeReadBack() throws {
+    let unknownValues = #"[{"puzzleDate":"2026-10-26","puzzleId":"daily-1","outcome":"failed","attempts":3,"hintCount":null,"completedAt":"2026-10-26T12:34:56Z","timeZone":null}]"#
+    for payload in [
+        snapshotPayload(entries: unknownValues),
+        snapshotPayload(status: "in_progress", summary: "null", entries: "[]", reward: nil)
+    ] {
+        let snapshot = try JSONDecoder().decode(JourneyProgressSnapshot.self, from: payload)
+        let saved = try JSONEncoder().encode(snapshot)
+        #expect(throws: Never.self) {
+            let restored = try JSONDecoder().decode(JourneyProgressSnapshot.self, from: saved)
+            #expect(restored == snapshot)
+        }
+    }
+}
+
 @Test func malformedProgressPayloadsAreRejected() {
     let unknownBadge = #"{"totalXP":300,"level":2,"xpIntoLevel":0,"finishes":0,"solves":0,"firstGuessSolves":0,"unassistedSolves":0,"completedThisWeek":0,"badges":["unknown-badge"]}"#
     let invalidLevelProgress = #"{"totalXP":300,"level":2,"xpIntoLevel":300,"finishes":0,"solves":0,"firstGuessSolves":0,"unassistedSolves":0,"completedThisWeek":0,"badges":[]}"#

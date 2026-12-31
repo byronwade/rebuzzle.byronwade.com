@@ -1,95 +1,101 @@
-import { Button, Heading, Link, Section, Text } from "@react-email/components";
+import { Button, Column, Heading, Row, Section, Text } from "@react-email/components";
+import { levelLine } from "../src/lib/progression/copy";
+import { levelProgress } from "../src/lib/progression/levels";
+import type { ReminderPace } from "../src/lib/notifications/pace";
 import { BaseEmail } from "./components/base-email";
-import { appBaseUrl, colors, fonts, styles } from "./components/theme";
+import { colors, styles } from "./components/theme";
 
 interface DailyPuzzleEmailProps {
   username?: string;
   puzzleUrl: string;
-  puzzleType?: string;
+  /** The tier's name, such as "Hard". */
   difficulty?: string;
+  /** The player's total XP, once it has been counted. */
+  xp?: number;
+  pace?: ReminderPace;
   unsubscribeUrl?: string;
 }
+
+/** Someone who stopped playing hears why this comes less often. */
+const paceNotes: Partial<Record<ReminderPace, string>> = {
+  weekly:
+    "You haven’t played for a while, so this email comes once a week now. Play a daily puzzle and it comes every day again.",
+  last: "You haven’t played for eight weeks, so this is the last one until you play again.",
+};
 
 export function DailyPuzzleEmail({
   username,
   puzzleUrl,
-  puzzleType,
   difficulty,
+  xp,
+  pace = "daily",
   unsubscribeUrl,
 }: DailyPuzzleEmailProps) {
-  const baseUrl = appBaseUrl();
-  const greeting = username ? `${username},` : "Friend,";
+  const progress = xp ? levelProgress(xp) : null;
+  const paceNote = paceNotes[pace];
+  const facts = [
+    ...(difficulty ? [{ label: "Difficulty", value: difficulty }] : []),
+    ...(progress ? [{ label: `Level ${progress.level}`, value: levelLine(progress) }] : []),
+  ];
 
   return (
     <BaseEmail
-      kicker="Daily puzzle"
-      preview="Today's Rebuzzle is live — one board, local midnight to local midnight."
-      showUnsubscribe
+      preview="Three scored guesses, and until midnight to use them."
       unsubscribeUrl={unsubscribeUrl}
     >
-      <Text style={styles.eyebrow}>Ready when you are</Text>
-      <Heading style={styles.h1}>Today&apos;s board is waiting.</Heading>
+      <Heading style={styles.h1}>Today’s rebus is ready.</Heading>
 
       <Text style={styles.p}>
-        {greeting} a fresh visual puzzle just unlocked. Same rules as always: see it, say it, solve
-        it — before your next local midnight.
+        {username ? `${username}, you` : "You"} have three scored guesses and until midnight where
+        you are. Hints are there if you get stuck.
       </Text>
 
-      <Section style={styles.panel}>
-        <Text style={styles.h3}>Today&apos;s challenge</Text>
-        {puzzleType ? (
-          <Text style={metaRowStyle}>
-            <span style={metaLabelStyle}>Type</span> {puzzleType}
-          </Text>
-        ) : null}
-        {difficulty ? (
-          <Text style={metaRowStyle}>
-            <span style={metaLabelStyle}>Feel</span> {difficulty}
-          </Text>
-        ) : null}
-        <Text style={{ ...styles.pSmall, marginBottom: 0 }}>
-          Progressive hints if you need them. Spoiler-free sharing when you finish.
-        </Text>
-      </Section>
+      {facts.length > 0 ? (
+        <Section style={styles.panel}>
+          <Row>
+            {facts.map(({ label, value }) => (
+              <Column key={label} style={factStyle}>
+                <Text style={labelStyle}>{label}</Text>
+                <Text style={valueStyle}>{value}</Text>
+              </Column>
+            ))}
+          </Row>
+        </Section>
+      ) : null}
 
       <Section style={styles.ctaWrap}>
         <Button href={puzzleUrl} style={styles.cta}>
-          Open today&apos;s puzzle
+          Play today’s puzzle
         </Button>
       </Section>
 
-      <Text style={{ ...styles.pSmall, textAlign: "center" as const, marginTop: "18px" }}>
-        <Link href={`${baseUrl}/leaderboard`} style={styles.link}>
-          Leaderboard
-        </Link>
-        {" · "}
-        <Link href={`${baseUrl}/profile`} style={styles.link}>
-          Your stats
-        </Link>
-        {" · "}
-        <Link href={`${baseUrl}/blog`} style={styles.link}>
-          Blog
-        </Link>
-      </Text>
+      {paceNote ? <Text style={noteStyle}>{paceNote}</Text> : null}
     </BaseEmail>
   );
 }
 
-const metaRowStyle = {
-  margin: "0 0 6px",
+const noteStyle = {
+  ...styles.p,
   fontSize: "15px",
-  lineHeight: "1.5",
-  color: colors.inkSoft,
+  color: colors.muted,
 };
 
-const metaLabelStyle = {
-  display: "inline-block",
-  minWidth: "48px",
-  fontFamily: fonts.mono,
-  fontSize: "11px",
-  fontWeight: "500" as const,
-  letterSpacing: "0.14em",
-  textTransform: "uppercase" as const,
-  color: colors.subtle,
-  marginRight: "10px",
+const factStyle = {
+  width: "50%",
+  verticalAlign: "top" as const,
+};
+
+const labelStyle = {
+  margin: "0",
+  fontSize: "13px",
+  lineHeight: "1.5",
+  color: colors.muted,
+};
+
+const valueStyle = {
+  margin: "0",
+  fontSize: "17px",
+  fontWeight: "600" as const,
+  lineHeight: "1.4",
+  color: colors.ink,
 };

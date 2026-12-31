@@ -5,8 +5,6 @@
  * Tiers are non-overlapping: Hard 4–5 · Difficult 6 · Evil 7 · Impossible 8–9
  */
 
-import { GLOBAL_CONTEXT } from "@/ai/config/global";
-
 /** Human-readable difficulty tier names */
 export type DifficultyName = "Hard" | "Difficult" | "Evil" | "Impossible";
 
@@ -28,12 +26,13 @@ export interface GroupedDifficultyInfo {
   accentClass: string;
 }
 
-const DEFAULT_RANGES: Record<Lowercase<DifficultyName>, DifficultyRange> = {
+/** The only copy: the puzzle maker reads it from here, so players don't download its settings. */
+export const DIFFICULTY_RANGES: Record<Lowercase<DifficultyName>, DifficultyRange> = {
   hard: { min: 4, max: 5 },
   difficult: { min: 6, max: 6 },
   evil: { min: 7, max: 7 },
   impossible: { min: 8, max: 9 },
-} as const;
+};
 
 const DESCRIPTIONS: Record<DifficultyName, string> = {
   Hard: "Clever but fair — one clear idea with a light twist",
@@ -55,28 +54,28 @@ export const DIFFICULTY_ACCENTS: Record<
 > = {
   Hard: {
     badge: "border-link/25 bg-link/10 text-link",
-    glow: "shadow-[0_0_24px_-10px_rgba(0,112,243,0.5)]",
+    glow: "",
     dot: "bg-link",
   },
   Difficult: {
-    badge: "border-warning/30 bg-warning/10 text-[#ab570a] dark:text-warning",
-    glow: "shadow-[0_0_24px_-10px_rgba(245,166,35,0.5)]",
+    badge: "border-warning/30 bg-warning/10 text-warning",
+    glow: "",
     dot: "bg-warning",
   },
   Evil: {
-    badge: "border-[#ff0080]/25 bg-[#ff0080]/10 text-[#c0005f] dark:text-[#ff4da6]",
-    glow: "shadow-[0_0_24px_-10px_rgba(255,0,128,0.5)]",
-    dot: "bg-[#ff0080]",
+    badge: "border-destructive/30 bg-destructive/10 text-destructive",
+    glow: "",
+    dot: "bg-destructive",
   },
   Impossible: {
     badge: "border-transparent bg-foreground text-background",
-    glow: "shadow-[0_0_28px_-8px_rgba(121,40,202,0.55)]",
-    dot: "bg-[#00dfd8]",
+    glow: "",
+    dot: "bg-brand",
   },
 };
 
 export function getDifficultyName(difficulty: number | string | undefined): DifficultyName {
-  const ranges = GLOBAL_CONTEXT.difficultyCalibration.ranges ?? DEFAULT_RANGES;
+  const ranges = DIFFICULTY_RANGES;
 
   if (typeof difficulty === "string") {
     if (difficulty === "easy" || difficulty === "medium" || difficulty === "hard") {
@@ -113,11 +112,9 @@ function getDailyDifficulties(): DifficultyInfo[] {
 
 export function getGroupedDailyDifficulties(): GroupedDifficultyInfo[] {
   const order: DifficultyName[] = ["Hard", "Difficult", "Evil", "Impossible"];
-  const ranges = GLOBAL_CONTEXT.difficultyCalibration.ranges ?? DEFAULT_RANGES;
 
   return order.map((name) => {
-    const key = name.toLowerCase() as Lowercase<DifficultyName>;
-    const range = ranges[key];
+    const range = DIFFICULTY_RANGES[name.toLowerCase() as Lowercase<DifficultyName>];
     const levels: number[] = [];
     for (let i = range.min; i <= range.max; i++) levels.push(i);
     return {

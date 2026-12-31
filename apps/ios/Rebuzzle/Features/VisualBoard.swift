@@ -5,6 +5,7 @@ import RebuzzleCore
 struct VisualBoard: View {
     let visual: PuzzleVisual
     let layers: [VisualLayer]
+    let minimumHeight: CGFloat
     var body: some View {
         Group {
             switch visual.layout {
@@ -19,7 +20,7 @@ struct VisualBoard: View {
                 }.frame(height: 220)
             default: HStack(spacing: 12) { layerViews }
             }
-        }.frame(maxWidth: .infinity, minHeight: 190).padding(.vertical, 12)
+        }.frame(maxWidth: .infinity, minHeight: minimumHeight).padding(.vertical, 12)
     }
     private var layerViews: some View {
         ForEach(Array(layers.enumerated()), id: \.offset) { _, layer in VisualLayerView(layer: layer).frame(maxWidth: .infinity) }

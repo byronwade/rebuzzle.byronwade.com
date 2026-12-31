@@ -136,12 +136,6 @@ async function setupMongoDB() {
     await db.collection("userAchievements").createIndex({ userId: 1, achievementId: 1 }, { unique: true });
     await db.collection("userAchievements").createIndex({ unlockedAt: -1 });
 
-    // Levels collection
-    console.log("📊 Setting up levels collection...");
-    await db.createCollection("levels");
-    await db.collection("levels").createIndex({ level: 1 }, { unique: true });
-    await db.collection("levels").createIndex({ pointsRequired: 1 });
-    await db.collection("levels").createIndex({ isActive: 1 });
 
     // Push Subscriptions collection
     console.log("🔔 Setting up pushSubscriptions collection...");

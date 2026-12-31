@@ -34,7 +34,7 @@ struct ArchiveView: View {
             Text("Replay a puzzle with three fresh guesses and progressive hints. Your daily result, streak, and rewards stay as they are.")
                 .font(Theme.font(14)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
 
-            if !model.purchases.hasPlus {
+            if !model.effectiveHasPlus {
                 freeArchiveSection
             } else if loading && puzzles.isEmpty {
                 ProgressView("Finding past puzzles…")
@@ -79,31 +79,36 @@ struct ArchiveView: View {
             let puzzle = route.isFreeSample
                 ? freeSample
                 : puzzles.first(where: { $0.id == route.puzzleID })
-            if model.player?.id == route.accountID,
-               let puzzle, puzzle.id == route.puzzleID {
-                PracticeGameView(
-                    puzzle: puzzle,
-                    api: model.api,
-                    storage: model.storage,
-                    accountID: route.accountID ?? "",
-                    isFreeSample: route.isFreeSample
-                )
-            } else {
-                ContentUnavailableView(
-                    "Puzzle unavailable",
-                    systemImage: "puzzlepiece",
-                    description: Text("This puzzle isn't available for the current Rebuzzle account.")
-                )
+            Group {
+                if model.player?.id == route.accountID,
+                   let puzzle, puzzle.id == route.puzzleID {
+                    PracticeGameView(
+                        puzzle: puzzle,
+                        api: model.api,
+                        storage: model.storage,
+                        accountID: route.accountID ?? "",
+                        isFreeSample: route.isFreeSample
+                    )
+                } else {
+                    ContentUnavailableView(
+                        "Puzzle unavailable",
+                        systemImage: "puzzlepiece",
+                        description: Text("This puzzle isn't available for the current Rebuzzle account.")
+                    )
+                }
             }
+            .aboveTabs()
         }
         .task {
             await model.purchases.refreshEntitlements()
-            if model.purchases.hasPlus { await load(reset: true) }
+            await model.syncAccountPlusStatus()
+            if model.effectiveHasPlus { await load(reset: true) }
             else { await loadFreeSample() }
         }
         .refreshable {
             await model.purchases.refreshEntitlements()
-            if model.purchases.hasPlus { await load(reset: true) }
+            await model.syncAccountPlusStatus()
+            if model.effectiveHasPlus { await load(reset: true) }
             else { await loadFreeSample() }
         }
     }
@@ -209,7 +214,7 @@ struct ArchiveView: View {
     }
 
     @MainActor private func load(reset: Bool) async {
-        guard !loading, model.purchases.hasPlus else { return }
+        guard !loading, model.effectiveHasPlus else { return }
         loading = true
         error = nil
         if reset {
@@ -228,7 +233,7 @@ struct ArchiveView: View {
     }
 
     @MainActor private func loadFreeSample() async {
-        guard !sampleLoading, !model.purchases.hasPlus else { return }
+        guard !sampleLoading, !model.effectiveHasPlus else { return }
         sampleLoading = true
         sampleError = nil
         defer { sampleLoading = false; sampleLoaded = true }

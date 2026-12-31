@@ -38,10 +38,10 @@ export function notifyLocalStorage(key: string): void {
  * Subscribe to a localStorage string key without effect-driven setState.
  * Server snapshot is always `null` to avoid hydration mismatches.
  */
-export function useLocalStorageRaw(key: string): string | null {
+export function useLocalStorageRaw(key: string, read = readRaw): string | null {
   return useSyncExternalStore(
     (onStoreChange) => subscribeToKey(key, onStoreChange),
-    () => readRaw(key),
+    () => read(key),
     () => null
   );
 }
@@ -49,8 +49,8 @@ export function useLocalStorageRaw(key: string): string | null {
 /**
  * Parse JSON from localStorage. Returns `fallback` when missing/invalid/SSR.
  */
-export function useLocalStorageJson<T>(key: string, fallback: T): T {
-  const raw = useLocalStorageRaw(key);
+export function useLocalStorageJson<T>(key: string, fallback: T, read = readRaw): T {
+  const raw = useLocalStorageRaw(key, read);
   if (raw == null) return fallback;
   try {
     return JSON.parse(raw) as T;

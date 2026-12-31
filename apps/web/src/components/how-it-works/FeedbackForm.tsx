@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { useIsClient } from "@/lib/hooks/use-is-client";
 import { cn } from "@/lib/utils";
 
 const TOPICS = [
@@ -16,20 +17,21 @@ const TOPICS = [
   { id: "other", label: "Other" },
 ] as const;
 
-type TopicId = (typeof TOPICS)[number]["id"];
-
 export function HowItWorksFeedbackForm({ className }: { className?: string }) {
-  const [topic, setTopic] = useState<TopicId>("ai");
-  const [message, setMessage] = useState("");
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-  const [honeypot, setHoneypot] = useState("");
+  const ready = useIsClient();
+  const [defaults, setDefaults] = useState({ topic: "ai", email: "", name: "" });
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  const onSubmit = (event: React.FormEvent) => {
+  const onSubmit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!ready || pending) return;
+    // Read the actual fields, including text entered before hydration.
+    const fields = new FormData(event.currentTarget);
+    const topic = String(fields.get("topic") ?? "ai");
+    const email = String(fields.get("email") ?? "").trim();
+    const name = String(fields.get("name") ?? "").trim();
     setError(null);
 
     startTransition(async () => {
@@ -39,11 +41,11 @@ export function HowItWorksFeedbackForm({ className }: { className?: string }) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             topic,
-            message,
-            email: email.trim() || undefined,
-            name: name.trim() || undefined,
+            message: fields.get("message"),
+            email: email || undefined,
+            name: name || undefined,
             page: "/how-it-works",
-            website: honeypot,
+            website: fields.get("website"),
           }),
         });
         const data = (await response.json()) as { success?: boolean; error?: string };
@@ -52,7 +54,7 @@ export function HowItWorksFeedbackForm({ className }: { className?: string }) {
           return;
         }
         setDone(true);
-        setMessage("");
+        setDefaults({ topic, email, name });
       } catch {
         setError("Network error — please try again.");
       }
@@ -78,15 +80,19 @@ export function HowItWorksFeedbackForm({ className }: { className?: string }) {
   }
 
   return (
-    <form className={cn("relative space-y-6", className)} noValidate onSubmit={onSubmit}>
+    <form
+      className={cn("relative space-y-6", className)}
+      method="post"
+      noValidate
+      onSubmit={onSubmit}
+    >
       <div className="space-y-2">
         <Label htmlFor="feedback-topic">Topic</Label>
         <select
           className="flex h-10 w-full rounded-md border border-border bg-background px-3 text-base focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:text-sm"
           id="feedback-topic"
           name="topic"
-          onChange={(event) => setTopic(event.target.value as TopicId)}
-          value={topic}
+          defaultValue={defaults.topic}
         >
           {TOPICS.map((option) => (
             <option key={option.id} value={option.id}>
@@ -101,11 +107,9 @@ export function HowItWorksFeedbackForm({ className }: { className?: string }) {
         <Textarea
           id="feedback-message"
           name="message"
-          onChange={(event) => setMessage(event.target.value)}
           placeholder="What should we know? Be as concrete as you like — model choices, gate ideas, UX nits…"
           required
           rows={6}
-          value={message}
         />
         <p className="text-subtle text-xs">10–4,000 characters.</p>
       </div>
@@ -113,13 +117,7 @@ export function HowItWorksFeedbackForm({ className }: { className?: string }) {
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="feedback-name">Name (optional)</Label>
-          <Input
-            autoComplete="name"
-            id="feedback-name"
-            name="name"
-            onChange={(event) => setName(event.target.value)}
-            value={name}
-          />
+          <Input autoComplete="name" id="feedback-name" name="name" defaultValue={defaults.name} />
         </div>
         <div className="space-y-2">
           <Label htmlFor="feedback-email">Email (optional)</Label>
@@ -128,10 +126,9 @@ export function HowItWorksFeedbackForm({ className }: { className?: string }) {
             id="feedback-email"
             inputMode="email"
             name="email"
-            onChange={(event) => setEmail(event.target.value)}
             placeholder="so we can reply"
             type="email"
-            value={email}
+            defaultValue={defaults.email}
           />
         </div>
       </div>
@@ -139,14 +136,7 @@ export function HowItWorksFeedbackForm({ className }: { className?: string }) {
       {/* Honeypot */}
       <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden" tabIndex={-1}>
         <Label htmlFor="feedback-website">Website</Label>
-        <Input
-          autoComplete="off"
-          id="feedback-website"
-          name="website"
-          onChange={(event) => setHoneypot(event.target.value)}
-          tabIndex={-1}
-          value={honeypot}
-        />
+        <Input autoComplete="off" id="feedback-website" name="website" tabIndex={-1} />
       </div>
 
       {error ? (
@@ -156,7 +146,7 @@ export function HowItWorksFeedbackForm({ className }: { className?: string }) {
       ) : null}
 
       <div className="flex flex-wrap items-center gap-4">
-        <Button disabled={pending} type="submit">
+        <Button disabled={!ready || pending} type="submit">
           {pending ? "Sending…" : "Send feedback"}
         </Button>
         <p className="text-subtle text-xs leading-5">

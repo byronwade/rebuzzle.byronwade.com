@@ -3,15 +3,17 @@
 import { useEffect, useSyncExternalStore } from "react";
 
 /**
- * Streak and points for the header HUD.
+ * Streak, level and XP for the header HUD.
  *
  * One fetch of /api/user/stats per session (re-run after a short TTL on
- * navigation), shared by every subscriber. The game board publishes fresh
- * numbers after a solve so the HUD ticks up without another round trip.
+ * navigation), shared by every subscriber. The game publishes fresh numbers
+ * after a finish so the HUD ticks up without another round trip.
  */
 export type PlayerHudStats = {
-  points: number;
   streak: number;
+  level: number;
+  /** Total XP. Null until the server has counted it for this player. */
+  xp: number | null;
 };
 
 const REFRESH_AFTER_MS = 60_000;
@@ -20,12 +22,15 @@ let snapshot: PlayerHudStats | null = null;
 let fetchedAt = 0;
 let inflight: Promise<void> | null = null;
 let ownerId: string | null = null;
-// Bumped on every owner change and every publish, so a response that started
-// before either (another player's, or pre-solve numbers) is dropped.
+// Bumped on every owner change, so another player's late response is dropped.
 let generation = 0;
+// Numbers published since the last load began. That load may have read the
+// player's stats before the finish that changed them, so these win.
+let published: Partial<PlayerHudStats> = {};
 const listeners = new Set<() => void>();
 
-function emit() {
+function show(next: PlayerHudStats | null) {
+  snapshot = next;
   for (const listener of listeners) listener();
 }
 
@@ -42,31 +47,29 @@ function getServerSnapshot() {
   return null;
 }
 
-export function publishPlayerStats(stats: PlayerHudStats) {
-  // A read already in flight saw the pre-solve numbers; don't let it land.
-  generation += 1;
-  inflight = null;
-  snapshot = { points: stats.points, streak: stats.streak };
+export function publishPlayerStats(stats: Partial<PlayerHudStats>) {
+  published = { ...published, ...stats };
+  if (!snapshot) return;
   fetchedAt = Date.now();
-  emit();
+  show({ ...snapshot, ...stats });
 }
 
 function load() {
   if (inflight) return inflight;
   const requestGeneration = generation;
+  published = {};
   const request: Promise<void> = fetch("/api/user/stats", { credentials: "include" })
     .then(async (response) => {
       if (!response.ok || requestGeneration !== generation) return;
-      const data = (await response.json()) as {
-        stats?: { points?: number; streak?: number } | null;
-      };
+      const { stats } = (await response.json()) as { stats?: Partial<PlayerHudStats> | null };
       if (requestGeneration !== generation) return;
-      snapshot = {
-        points: data.stats?.points ?? 0,
-        streak: data.stats?.streak ?? 0,
-      };
       fetchedAt = Date.now();
-      emit();
+      show({
+        streak: stats?.streak ?? 0,
+        level: stats?.level || 1,
+        xp: stats?.xp ?? null,
+        ...published,
+      });
     })
     .catch(() => {})
     .finally(() => {
@@ -84,9 +87,9 @@ export function usePlayerHud(userId: string | null, refreshKey?: string) {
       ownerId = userId;
       generation += 1;
       inflight = null;
-      snapshot = null;
+      published = {};
       fetchedAt = 0;
-      emit();
+      show(null);
     }
     if (!userId) return;
     if (Date.now() - fetchedAt < REFRESH_AFTER_MS) return;

@@ -5,88 +5,107 @@ import RebuzzleCore
 struct TodayView: View {
     @Environment(AppModel.self) private var model
     @AppStorage("haptics") private var haptics = true
+    @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var widthClass
     @State private var help = false
     @State private var quickStartUsesIntro = false
     @AppStorage("hasSeenFirstSessionQuickStart") private var hasSeenFirstSessionQuickStart = false
     @State private var study: PuzzleStudy?
     @State private var dailyShareRequest: DailyResultShareRequest?
-    @State private var continuedScoreLockedPuzzleID: String?
     @State private var showingExpiredReviewFor: String?
-    @State private var dismissedExpiredReviewID: String?
     @State private var hintFeedback = 0
     @State private var dailyThoughtEditor = false
-    @FocusState private var answerFocused: Bool
-    @State private var wrongGuessShakes: CGFloat = 0
+    @State private var answerFocus = AnswerFocus<String>()
+    @State private var revisitingClue = false
+    @AppStorage("gameSounds") private var gameSounds = false
+    @State private var sounds = GameSounds()
     var body: some View {
         @Bindable var model = model
         ScrollViewReader { scroll in
-        Page(spacing: 18, bottomSafeAreaClearance: 72) {
+        Page(spacing: 14, inView: revisitingClue ? nil : answerFocus.keptInView) {
             if let daily = model.daily {
-                VStack(alignment: .leading, spacing: 6) {
-                    let masthead = typeSize.isAccessibilitySize
-                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                        : AnyLayout(HStackLayout(alignment: .center, spacing: 12))
-                    masthead {
-                        Text("Make it click.")
-                            .font(Theme.display(42)).tracking(-1.5)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-                        EveAvatar(celebrating: model.game?.wasSuccessful == true)
-                            .accessibilityLabel("Eve, your AI puzzle author")
-                    }
-                    Text("Daily puzzle · " + dateLabel)
-                        .font(Theme.font(13)).foregroundStyle(Theme.secondary)
-                }
-                .id("dailyHeader")
                 if model.game?.gameOver == true {
+                    Text("Daily puzzle · " + dateLabel)
+                        .font(Theme.font(13, weight: .medium)).foregroundStyle(Theme.secondary)
+                        .id("dailyHeader")
                     ResultView(shareRequest: $dailyShareRequest)
                     conversation
                 } else {
+                    let compactBoard = widthClass == .compact && !typeSize.isAccessibilitySize
                     VStack(spacing: 0) {
                         let stageHeader = typeSize.isAccessibilitySize
                             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
-                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 12))
+                            : AnyLayout(HStackLayout(alignment: .center, spacing: 8))
                         stageHeader {
-                            Text(daily.puzzle.typeName)
-                                .font(Theme.font(13, weight: .semibold))
-                            if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
-                            DifficultyBadge(difficulty: daily.puzzle.difficulty)
-                                .accessibilityIdentifier("dailyDifficultyTier")
-                            Button {
-                                dismissAnswerKeyboard()
-                                study = PuzzleStudy(puzzle: daily.puzzle)
-                            } label: {
-                                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                                    .font(.system(size: 16, weight: .medium))
-                                    .frame(minWidth: 44, minHeight: 44)
-                                    .contentShape(Rectangle())
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text("Daily puzzle · " + dateLabel)
+                                    .font(Theme.font(12, weight: .semibold, relativeTo: .caption))
+                                    .foregroundStyle(Theme.accent)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(daily.puzzle.typeName)
+                                    .font(Theme.display(25)).tracking(-0.6)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityAddTraits(.isHeader)
                             }
-                            .buttonStyle(.plain).foregroundStyle(Theme.accent)
-                            .accessibilityLabel("Study puzzle")
-                            .accessibilityIdentifier("studyPuzzle")
-                        }.padding(.horizontal, 16).padding(.vertical, 2)
-                        Rectangle().fill(Theme.secondary.opacity(0.16)).frame(height: 1)
-                        // Keep every clue and its internal geometry untouched.
-                        PuzzleBoard(puzzle: daily.puzzle).padding(16)
+                            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+                            HStack(spacing: 4) {
+                                DifficultyBadge(difficulty: daily.puzzle.difficulty)
+                                    .padding(.horizontal, 9).padding(.vertical, 6)
+                                    .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 8))
+                                    .accessibilityIdentifier("dailyDifficultyTier")
+                                Button {
+                                    answerFocus.focused = false
+                                    study = PuzzleStudy(puzzle: daily.puzzle)
+                                } label: {
+                                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                                        .font(.system(size: 17, weight: .bold))
+                                        .frame(minWidth: 44, minHeight: 44)
+                                        .contentShape(Rectangle())
+                                }
+                                .buttonStyle(KeyStyle(width: 44))
+                                .accessibilityLabel("Study puzzle")
+                                .accessibilityIdentifier("studyPuzzle")
+                            }
+                        }
+                        .padding(.leading, 16).padding(.trailing, 6).padding(.vertical, compactBoard ? 8 : 12)
+                        Rectangle().fill(Theme.line).frame(height: 1)
+                        // Fit the turns and hint above the keyboard by trimming whitespace
+                        // before focus changes. The artwork keeps its intrinsic size.
+                        PuzzleBoard(puzzle: daily.puzzle, compactSpacing: compactBoard)
+                            .padding(.horizontal, 16).padding(.vertical, compactBoard ? 4 : 8)
+                        Rectangle().fill(Theme.line).frame(height: 1)
+                        DailyMarks(game: model.game)
+                            .padding(.horizontal, 16).padding(.vertical, compactBoard ? 8 : 12)
+                            .background(Theme.keyTint)
                     }
-                    .background(Theme.panel, in: RoundedRectangle(cornerRadius: 20))
-                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.ink.opacity(0.20), lineWidth: 1))
-                    VStack(alignment: .leading, spacing: 14) {
-                        attemptHeader
+                    .id("dailyHeader")
+                    .background(Theme.panel)
+                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(Theme.keyEdge, lineWidth: 1.75))
+                    .background(RoundedRectangle(cornerRadius: 20).fill(Theme.keyEdge).offset(y: 4))
+                    .padding(.bottom, 4)
+                    VStack(alignment: .leading, spacing: 10) {
                         if model.game?.attempts.isEmpty == false || !model.nudgeReveals.isEmpty { conversation }
                         if model.game?.gameOver != true, model.hintsShown < daily.puzzle.hints.count {
                             Button {
-                                dismissAnswerKeyboard()
+                                answerFocus.focused = false
                                 let previous = model.hintsShown
                                 model.revealHint()
-                                if model.hintsShown > previous { hintFeedback += 1 }
+                                if model.hintsShown > previous {
+                                    hintFeedback += 1
+                                    if gameSounds { sounds.play(.nudge) }
+                                }
                             } label: {
                                 Group {
                                     if typeSize.isAccessibilitySize {
                                         VStack(alignment: .leading, spacing: 10) {
                                             nudgeButtonCopy
+                                                .frame(maxWidth: .infinity, alignment: .leading)
+                                            Text("A hint appears in your conversation")
+                                                .font(Theme.font(12)).foregroundStyle(Theme.secondary)
+                                                .fixedSize(horizontal: false, vertical: true)
                                                 .frame(maxWidth: .infinity, alignment: .leading)
                                             Text("\(daily.puzzle.hints.count - model.hintsShown) left")
                                                 .font(Theme.font(12, weight: .medium))
@@ -102,16 +121,13 @@ struct TodayView: View {
                                                 .font(Theme.font(11, weight: .medium))
                                                 .foregroundStyle(Theme.secondary)
                                         }
-                                        .frame(minHeight: 56)
-                                        .padding(.horizontal, 12)
-                                        .padding(.vertical, 4)
+                                        .frame(minHeight: 46)
+                                        .padding(.horizontal, 4)
                                     }
                                 }
                                 .contentShape(Rectangle())
-                                .background(Theme.panel, in: RoundedRectangle(cornerRadius: 15))
-                                .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Theme.accent.opacity(0.18), lineWidth: 1))
                             }
-                            .buttonStyle(.plain).foregroundStyle(Theme.ink)
+                            .buttonStyle(KeyStyle(width: nil))
                             .disabled(!model.sessionReady)
                             .accessibilityLabel("Ask Eve for a nudge")
                             .accessibilityHint("Reveals the next hint in your conversation")
@@ -120,74 +136,30 @@ struct TodayView: View {
                         if model.game?.scoreLocked == true {
                             scoreLockCard.id("scoreLockCard")
                         }
-                        if !awaitingScoreLockDecision {
-                            VStack(alignment: .leading, spacing: 12) {
-                                answerField
-                                if let error = model.error { Notice(message: error) }
-                                if model.needsReconciliation || !model.sessionReady {
-                                    Button { Task { await model.load() } } label: {
-                                        HStack { if model.busy { ProgressView().tint(Theme.canvas) }; Text("Refresh progress"); Image(systemName: "arrow.clockwise") }
-                                    }.buttonStyle(CommitStyle()).disabled(model.busy)
-                                } else if !answerFocused {
-                                    Button { submitAnswer() } label: {
-                                        HStack { Text("Check answer"); if model.submitting { ProgressView().tint(Theme.canvas) } else { Image(systemName: "arrow.right") } }
-                                    }.buttonStyle(CommitStyle()).disabled(model.submitting || model.busy).accessibilityIdentifier("checkAnswer")
-                                }
-                            }
+                        // At every other size the answer bar shows this.
+                        if typeSize.isAccessibilitySize, !awaitingScoreLockDecision, let error = model.error {
+                            Notice(message: error).id("answerNotice")
                         }
-                        if let review = model.game?.expiredReview, dismissedExpiredReviewID != review.puzzleId {
+                        if let review = model.game?.expiredReview, model.dismissedReview != model.dailyChoice(for: review.puzzleId) {
                             expiredReviewCard(review)
                         }
                     }.id("answerSection")
                     if model.canSaveDailyThought {
                         Button {
-                            dismissAnswerKeyboard()
+                            answerFocus.focused = false
                             dailyThoughtEditor = true
                         } label: {
-                            Group {
-                                if typeSize.isAccessibilitySize {
-                                    VStack(alignment: .leading, spacing: 10) {
-                                        HStack(alignment: .top, spacing: 10) {
-                                            dailyThoughtIcon
-                                            Text("Save a thought")
-                                                .font(Theme.font(15, weight: .semibold))
-                                                .foregroundStyle(Theme.ink)
-                                                .fixedSize(horizontal: false, vertical: true)
-                                            Spacer(minLength: 4)
-                                            Image(systemName: "chevron.right")
-                                                .font(.system(size: 12, weight: .semibold))
-                                                .foregroundStyle(Theme.secondary)
-                                                .padding(.top, 10)
-                                        }
-                                        Text(dailyThoughtSubtitle)
-                                            .font(Theme.font(12))
-                                            .foregroundStyle(Theme.secondary)
-                                            .fixedSize(horizontal: false, vertical: true)
-                                    }
-                                } else {
-                                    HStack(spacing: 12) {
-                                        dailyThoughtIcon
-                                        VStack(alignment: .leading, spacing: 3) {
-                                            Text("Save a thought")
-                                                .font(Theme.font(15, weight: .semibold))
-                                                .foregroundStyle(Theme.ink)
-                                            Text(dailyThoughtSubtitle)
-                                                .font(Theme.font(12))
-                                                .foregroundStyle(Theme.secondary)
-                                                .fixedSize(horizontal: false, vertical: true)
-                                        }
-                                        Spacer(minLength: 4)
-                                        Image(systemName: "chevron.right")
-                                            .font(.system(size: 12, weight: .semibold))
-                                            .foregroundStyle(Theme.secondary)
-                                    }
+                            HStack(spacing: 10) {
+                                dailyThoughtIcon
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text("Save a thought").font(Theme.font(14, weight: .semibold))
+                                    Text(dailyThoughtSubtitle).font(Theme.font(12)).foregroundStyle(Theme.secondary)
                                 }
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Theme.secondary)
                             }
-                            .frame(maxWidth: .infinity, minHeight: 64, alignment: .leading)
-                            .padding(.horizontal, 12)
-                            .background(Theme.panel, in: RoundedRectangle(cornerRadius: 16))
-                            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.accent.opacity(0.16), lineWidth: 1))
-                            .contentShape(RoundedRectangle(cornerRadius: 16))
+                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Save a thought")
@@ -203,14 +175,22 @@ struct TodayView: View {
             }
             if let error = model.storageError { Notice(message: error) }
         }
-        .onChange(of: model.game?.attempts.count) { old, new in
-            guard let old, let new, new > old else { return }
+        .onScrollPhaseChange { old, phase, context in
+            // A compact board can show the entire reply, even after the player
+            // scrolls back to the clue. Only a player scroll changes that choice.
+            guard phase == .idle, old == .interacting || old == .decelerating else { return }
+            let geometry = context.geometry
+            revisitingClue = geometry.contentOffset.y + geometry.contentInsets.top <= 1
+        }
+        .onChange(of: model.acceptedTurn) { _, turn in
+            guard turn != nil else { return }
+            revisitingClue = false
             let destination = model.game?.gameOver == true
                 ? "dailyHeader"
-                : model.game?.scoreLocked == true
+                : awaitingScoreLockDecision
                     ? "scoreLockCard"
                     : "answerSection"
-            let anchor: UnitPoint = model.game?.gameOver == true || model.game?.scoreLocked == true
+            let anchor: UnitPoint = model.game?.gameOver == true || awaitingScoreLockDecision
                 ? .top
                 : .bottom
             Task { @MainActor in
@@ -220,8 +200,9 @@ struct TodayView: View {
                 }
             }
         }
-        .onChange(of: model.nudgeReveals.count) { old, new in
+        .onChange(of: hintFeedback) { old, new in
             guard new > old else { return }
+            revisitingClue = false
             Task { @MainActor in
                 await Task.yield()
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
@@ -229,37 +210,33 @@ struct TodayView: View {
                 }
             }
         }
-        .onChange(of: model.game?.scoreLocked) { old, isLocked in
-            guard old != true, isLocked == true else { return }
+        .onChange(of: model.error) { _, error in
+            guard error != nil, typeSize.isAccessibilitySize else { return }
             Task { @MainActor in
                 await Task.yield()
                 withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
-                    scroll.scrollTo("scoreLockCard", anchor: .center)
+                    scroll.scrollTo("answerNotice", anchor: .bottom)
                 }
             }
         }
-        }
-        .navigationTitle("Rebuzzle").navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Button("How to play", systemImage: "questionmark.circle") {
-                    quickStartUsesIntro = false
-                    help = true
-                }
-            }
-            ToolbarItemGroup(placement: .keyboard) {
-                Button("Hide keyboard", systemImage: "keyboard.chevron.compact.down") {
-                    dismissAnswerKeyboard(forceResign: true)
-                }
-                .accessibilityIdentifier("dismissAnswerKeyboard")
-                Spacer()
-                Button("Check answer", systemImage: "arrow.right") {
-                    submitAnswer()
-                }
-                .disabled(model.submitting || model.busy || !model.sessionReady || model.needsReconciliation)
-                .accessibilityIdentifier("checkAnswerFromKeyboard")
+        .onChange(of: model.game?.gameOver) { wasOver, isOver in
+            // A reveal ends the game without issuing a scored turn.
+            guard wasOver == false, isOver == true, model.game?.wasSuccessful != true else { return }
+            Task { @MainActor in
+                await Task.yield()
+                scroll.scrollTo("dailyHeader", anchor: .top)
             }
         }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            GameHeader(title: "Rebuzzle") {
+                answerFocus.focused = false
+                quickStartUsesIntro = false
+                help = true
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) { answerBar }
         .sheet(isPresented: $help, onDismiss: {
             hasSeenFirstSessionQuickStart = true
             quickStartUsesIntro = false
@@ -273,68 +250,62 @@ struct TodayView: View {
             DailyThoughtSheet()
         }
         .refreshable { await model.load() }
-        .onChange(of: model.daily?.puzzle.id) { _, _ in
-            continuedScoreLockedPuzzleID = nil
+        .onChange(of: model.game?.expiredReview.flatMap { model.dailyChoice(for: $0.puzzleId) }) { _, _ in
             showingExpiredReviewFor = nil
-            dismissedExpiredReviewID = nil
         }
         .onChange(of: model.canSaveDailyThought) { _, canSave in
             if !canSave { dailyThoughtEditor = false }
         }
         .task(id: model.daily?.puzzle.id) {
+            revisitingClue = false
             guard model.daily != nil, !hasSeenFirstSessionQuickStart, !help else { return }
             quickStartUsesIntro = true
             help = true
         }
-        .sensoryFeedback(.success, trigger: model.game?.wasSuccessful == true) { _, new in new && haptics }
-        .sensoryFeedback(.selection, trigger: hintFeedback) { _, _ in haptics }
-        .sensoryFeedback(.impact(weight: .light), trigger: model.game?.attempts.count) { old, new in
-            guard let old, let new else { return false }
-            return haptics && new > old && model.game?.attempts.last?.correct == false
+        .overlay { CelebrationBurst(turn: model.acceptedTurn) }
+        .onChange(of: model.acceptedTurn) { _, turn in
+            guard let turn, gameSounds, phase == .active else { return }
+            sounds.play(turn.mark == .solved ? .click : .stamp)
         }
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: model.game?.gameOver)
+        .sensoryFeedback(.selection, trigger: hintFeedback) { _, _ in haptics }
+        .sensoryFeedback(.success, trigger: model.acceptedTurn) { _, turn in
+            phase == .active && haptics && turn?.mark == .solved
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: model.acceptedTurn) { _, turn in
+            phase == .active && haptics && turn != nil && turn?.mark != .solved
+        }
     }
     /// Kept out of `body`, which is already near the type checker's time budget.
-    private var answerField: some View {
+    @ViewBuilder private var answerBar: some View {
         @Bindable var model = model
-        return TextField("Your answer", text: $model.draft, prompt: Text("Your answer…").foregroundStyle(Theme.secondary), axis: .horizontal)
-            .lineLimit(1...3).textInputAutocapitalization(.never).autocorrectionDisabled()
-            .submitLabel(.go).focused($answerFocused).modifier(FieldStyle())
-            // The padded box reads as the field, so a tap anywhere in it should focus.
-            .contentShape(RoundedRectangle(cornerRadius: 10))
-            .simultaneousGesture(TapGesture().onEnded { answerFocused = true })
-            .accessibilityLabel("Your answer")
-            .accessibilityIdentifier("answerField")
-            .onSubmit { submitAnswer() }
+        if model.daily != nil, model.game?.gameOver != true, !awaitingScoreLockDecision {
+            AnswerBar(text: $model.draft, focused: $answerFocus.focused, message: model.error,
+                      fieldIdentifier: "answerField", hideIdentifier: "dismissAnswerKeyboard", submit: submitAnswer) {
+                if needsRefresh {
+                    AnswerKey(title: "Refresh", icon: "arrow.clockwise", label: "Refresh progress", primary: false,
+                              busy: model.busy, action: submitAnswer)
+                        .disabled(model.busy)
+                } else {
+                    AnswerKey(label: model.submitting ? "Checking…" : "Check answer", busy: model.submitting, action: submitAnswer)
+                        .disabled(model.submitting || model.busy || !model.sessionReady)
+                        .accessibilityIdentifier("checkAnswer")
+                }
+            }
             .onChange(of: model.draft) { _, _ in model.saveDraft() }
-            .modifier(WrongGuessShake(shakes: wrongGuessShakes))
-            .onChange(of: model.game?.attempts.count, shakeAfterWrongGuess)
-    }
-    private func shakeAfterWrongGuess(from old: Int?, to new: Int?) {
-        guard let old, let new, new > old, !reduceMotion, let game = model.game,
-              game.gameOver != true, game.attempts.last?.correct == false else { return }
-        withAnimation(.linear(duration: 0.4)) { wrongGuessShakes += 1 }
-    }
-    private func submitAnswer() {
-        dismissAnswerKeyboard()
-        Task { await model.submit() }
-    }
-    private func dismissAnswerKeyboard(forceResign: Bool = false) {
-        let shouldResign = answerFocused || forceResign
-        answerFocused = false
-        guard shouldResign else { return }
-        // Let SwiftUI commit the FocusState change before asking UIKit to resign.
-        // Sending both in the same update can leave a large-type TextField visually
-        // unfocused but unable to reacquire the keyboard on its next tap.
-        Task { @MainActor in
-            await Task.yield()
-            guard !answerFocused else { return }
-            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
         }
+    }
+    private var needsRefresh: Bool { model.needsReconciliation || (!model.sessionReady && !model.busy) }
+    /// The key beside the box and the return key do the same.
+    private func submitAnswer() {
+        guard !model.submitting, !model.busy else { return }
+        if needsRefresh { Task { await model.load() }; return }
+        // The keyboard makes way for the reply. With something to put right first it stays, or opens.
+        answerFocus.focused = model.draftProblem != nil
+        Task { await model.submit() }
     }
     private var awaitingScoreLockDecision: Bool {
         guard let game = model.game else { return false }
-        return game.scoreLocked == true && game.phase == "score_locked" && continuedScoreLockedPuzzleID != game.puzzleId
+        return game.scoreLocked == true && game.phase == "score_locked" && model.continuedDaily != model.dailyChoice(for: game.puzzleId)
     }
     private var scoreLockCard: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -344,25 +315,31 @@ struct TodayView: View {
                     Text("Your scored round is complete.")
                         .font(Theme.font(15, weight: .semibold))
                         .accessibilityIdentifier("scoreLockedMessage")
-                    Text("Your three scored guesses are saved. Take as long as you need to find the connection.")
+                    Text("Your three guesses are saved. Keep solving for free or see the answer when you’re ready.")
                         .font(Theme.font(13)).foregroundStyle(Theme.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            if let error = model.error { Notice(message: error) }
+            if awaitingScoreLockDecision, let error = model.error { Notice(message: error) }
             if awaitingScoreLockDecision {
-                HStack(spacing: 10) {
+                let actions = typeSize.isAccessibilitySize
+                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                    : AnyLayout(HStackLayout(spacing: 10))
+                actions {
                     Button {
-                        if let puzzleID = model.game?.puzzleId { continuedScoreLockedPuzzleID = puzzleID }
-                        dismissAnswerKeyboard()
+                        if let puzzleID = model.game?.puzzleId {
+                            model.continuedDaily = model.dailyChoice(for: puzzleID)
+                        }
+                        answerFocus.focused = false
                     } label: {
                         Label("Keep solving", systemImage: "arrow.right")
                             .frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(CommitStyle())
+                    .disabled(model.submitting || model.busy)
                     .accessibilityIdentifier("continueSolving")
                     Button {
-                        dismissAnswerKeyboard()
+                        answerFocus.focused = false
                         Task { await model.revealAnswer() }
                     } label: {
                         HStack(spacing: 6) {
@@ -384,7 +361,7 @@ struct TodayView: View {
                     Text("Score locked · puzzle still open")
                         .font(Theme.font(12, weight: .medium)).foregroundStyle(Theme.secondary)
                     Spacer(minLength: 8)
-                    Button("Reveal answer") { dismissAnswerKeyboard(); Task { await model.revealAnswer() } }
+                    Button("Reveal answer") { answerFocus.focused = false; Task { await model.revealAnswer() } }
                         .font(Theme.font(12, weight: .semibold)).foregroundStyle(Theme.accent)
                         .disabled(model.submitting || model.busy)
                         .accessibilityIdentifier("revealAnswer")
@@ -408,7 +385,7 @@ struct TodayView: View {
                 }
                 Spacer(minLength: 0)
                 Button {
-                    dismissedExpiredReviewID = review.puzzleId
+                    model.dismissedReview = model.dailyChoice(for: review.puzzleId)
                     showingExpiredReviewFor = nil
                 } label: {
                     Image(systemName: "xmark.circle.fill").font(.system(size: 18)).foregroundStyle(Theme.secondary)
@@ -436,23 +413,29 @@ struct TodayView: View {
         .background(Theme.field, in: RoundedRectangle(cornerRadius: 16))
     }
     private var conversation: some View {
-        VStack(alignment: .leading, spacing: 24) {
-            ForEach(DailyConversationTimeline.entries(attempts: model.game?.attempts ?? [], reveals: model.nudgeReveals)) { entry in
-                switch entry {
-                case .guess(let guess):
-                    GuessTurnView(guess: guess, reply: model.eve.replies[guess.attemptNumber],
-                                  pending: model.eve.pendingAttempts.contains(guess.attemptNumber),
-                                  failed: model.eve.failedAttempts.contains(guess.attemptNumber),
-                                  canRetry: !model.eve.pendingAttempts.contains(guess.attemptNumber),
-                                  latest: guess.id == model.game?.attempts.last?.id,
-                                  onRetry: { _ = model.eve.retry(guess: guess) })
-                        .id("turn-\(guess.attemptNumber)")
-                case .nudge(let reveal):
-                    if let daily = model.daily, daily.puzzle.hints.indices.contains(reveal.hintIndex) {
-                        EveNudgeTurnView(number: reveal.hintIndex + 1, hint: daily.puzzle.hints[reveal.hintIndex])
-                            .id("eveNudge-\(reveal.hintIndex + 1)")
-                    }
+        let entries = DailyConversationTimeline.entries(attempts: model.game?.attempts ?? [], reveals: model.nudgeReveals)
+        return VStack(alignment: .leading, spacing: 24) {
+            ForEach(entries) { entry in
+                // The ForEach builds either a guess or a hint. Give the scroll reader a
+                // single, explicit destination for the whole turn, including Eve's reply.
+                turn(entry).id(entry.id).onScrollVisibilityChange(threshold: 0.95) { visible in
+                    if entry.id == entries.last?.id { answerFocus.newestInView = visible ? entry.id : nil }
                 }
+            }
+        }
+    }
+    @ViewBuilder private func turn(_ entry: DailyConversationEntry) -> some View {
+        switch entry {
+        case .guess(let guess):
+            GuessTurnView(guess: guess, reply: model.eve.replies[guess.attemptNumber],
+                          pending: model.eve.pendingAttempts.contains(guess.attemptNumber),
+                          failed: model.eve.failedAttempts.contains(guess.attemptNumber),
+                          canRetry: !model.eve.pendingAttempts.contains(guess.attemptNumber),
+                          latest: guess.id == model.game?.attempts.last?.id,
+                          onRetry: { _ = model.eve.retry(guess: guess) })
+        case .nudge(let reveal):
+            if let daily = model.daily, daily.puzzle.hints.indices.contains(reveal.hintIndex) {
+                EveNudgeTurnView(number: reveal.hintIndex + 1, hint: daily.puzzle.hints[reveal.hintIndex])
             }
         }
     }
@@ -466,78 +449,24 @@ struct TodayView: View {
     private var dailyThoughtSubtitle: String {
         model.dailyThought.isEmpty ? "Leave yourself a clue for later" : "Your thought is saved on this device"
     }
-    private var dateLabel: String {
-        guard let date = model.daily?.puzzleDate else { return Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) }
+    private static let puzzleDateParser: DateFormatter = {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd"
-        guard let parsed = formatter.date(from: date) else { return date }
+        return formatter
+    }()
+    private var dateLabel: String {
+        guard let date = model.daily?.puzzleDate else { return Date().formatted(.dateTime.weekday(.wide).month(.wide).day()) }
+        guard let parsed = Self.puzzleDateParser.date(from: date) else { return date }
         return parsed.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
-    private var attemptHeader: some View {
-        let attempts = model.game?.attempts ?? []
-        let maximum = model.game?.maxAttempts ?? 3
-        let remaining = model.game?.attemptsLeft ?? maximum
-        let progressValue = model.game?.scoreLocked == true
-            ? "Your score is saved. Keep solving."
-            : "\(remaining) \(remaining == 1 ? "guess" : "guesses") remaining"
-        let layout = typeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(spacing: 12))
-        return layout {
-            HStack(spacing: 8) {
-                ForEach(0..<maximum, id: \.self) { index in
-                    let submitted = index < attempts.count
-                    let active = index == attempts.count
-                    let correct = submitted && attempts[index].correct
-                    let resultColor = correct ? Theme.success : Theme.error
-                    ZStack {
-                        Circle().fill(active ? Theme.accent : submitted ? resultColor.opacity(0.13) : Theme.field)
-                        Circle().strokeBorder(active ? Theme.accent : submitted ? resultColor.opacity(0.48) : Theme.secondary.opacity(0.25), lineWidth: 1)
-                        if submitted {
-                            Image(systemName: correct ? "checkmark" : "xmark")
-                                .font(.system(size: 15, weight: .bold))
-                                .transition(reduceMotion ? .opacity : .scale(scale: 0.55).combined(with: .opacity))
-                        } else {
-                            Text("\(index + 1)").font(Theme.display(18)).monospacedDigit()
-                        }
-                    }
-                    .foregroundStyle(submitted ? resultColor : active ? Color.white : Theme.secondary)
-                    .frame(width: 40, height: 40)
-                    .shadow(color: active ? Theme.accent.opacity(0.20) : .clear, radius: 0, x: 0, y: 3)
-                    .animation(reduceMotion ? nil : .spring(response: 0.38, dampingFraction: 0.64), value: model.game?.attempts.count)
-                }
-            }.accessibilityHidden(true)
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
-            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 3) {
-                Text(model.game?.scoreLocked == true ? "Take your time" : "Your move")
-                    .font(Theme.font(14, weight: .semibold))
-                Text(model.game?.scoreLocked == true ? "Your score is saved" : "\(remaining) \(remaining == 1 ? "guess" : "guesses") remaining")
-                    .font(Theme.font(12)).foregroundStyle(Theme.secondary)
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityIdentifier("dailyGuessProgress")
-        .accessibilityLabel("Guess progress")
-        .accessibilityValue(progressValue)
-    }
     private var nudgeButtonCopy: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "sparkles")
-                .font(.system(size: 17, weight: .semibold))
-                .foregroundStyle(Theme.accent)
-                .frame(width: 38, height: 38)
-                .background(Theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 12))
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Ask Eve for a nudge")
-                    .font(Theme.font(14, weight: .semibold))
-                    .fixedSize(horizontal: false, vertical: true)
-                Text("A hint appears in your conversation")
-                    .font(Theme.font(12))
-                    .foregroundStyle(Theme.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .center, spacing: 10) {
+            EveTile().frame(width: 32, height: 32)
+            Text("Ask Eve for a nudge")
+                .font(Theme.font(14, weight: .semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 }
@@ -597,8 +526,9 @@ private struct DailyThoughtSheet: View {
                         }
                         .frame(minHeight: 176)
                         .padding(8)
-                        .background(Theme.canvas, in: RoundedRectangle(cornerRadius: 16))
-                        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Theme.secondary.opacity(0.20), lineWidth: 1))
+                        .background(Theme.panel, in: RoundedRectangle(cornerRadius: 10))
+                        .overlay(RoundedRectangle(cornerRadius: 10)
+                            .strokeBorder(editorFocused ? Theme.accent : Theme.outline.opacity(0.55), lineWidth: editorFocused ? 2 : 1.5))
                         Text("Saved on this device for today’s puzzle. It is never sent to Eve, submitted as a guess, or shared.")
                             .font(Theme.font(12))
                             .foregroundStyle(Theme.secondary)
@@ -620,6 +550,8 @@ private struct DailyThoughtSheet: View {
                 .padding(20)
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            .scrollDismissesKeyboard(.interactively)
+            .doneKey(showing: editorFocused, identifier: "dismissDailyThoughtKeyboard") { editorFocused = false }
             .background(Theme.canvas.ignoresSafeArea())
             .navigationTitle("Save a thought")
             .navigationBarTitleDisplayMode(.inline)
@@ -631,11 +563,6 @@ private struct DailyThoughtSheet: View {
                     }
                     .fontWeight(.semibold)
                     .accessibilityIdentifier("closeDailyThought")
-                }
-                ToolbarItemGroup(placement: .keyboard) {
-                    Spacer()
-                    Button("Done") { editorFocused = false }
-                        .accessibilityIdentifier("dismissDailyThoughtKeyboard")
                 }
             }
             .onAppear { thought = model.dailyThought }
@@ -694,8 +621,16 @@ private struct PuzzleStudyView: View {
 struct PuzzleBoard: View {
     let clue: String
     let visual: PuzzleVisual?
-    init(puzzle: Puzzle) { self.clue = puzzle.clue; self.visual = puzzle.visual }
-    init(clue: String, visual: PuzzleVisual?) { self.clue = clue; self.visual = visual }
+    private let minimumHeight: CGFloat
+    init(puzzle: Puzzle, compactSpacing: Bool = false) {
+        self.init(clue: puzzle.clue, visual: puzzle.visual, compactSpacing: compactSpacing)
+    }
+    init(clue: String, visual: PuzzleVisual?, compactSpacing: Bool = false) {
+        self.clue = clue
+        self.visual = visual
+        // Only a minimum. Tall layouts, long text and the reviewed raster keep their full size.
+        self.minimumHeight = compactSpacing ? 108 : 190
+    }
     var body: some View {
         Group {
             if let canonical = visual?.canonicalBoard {
@@ -703,11 +638,11 @@ struct PuzzleBoard: View {
             } else {
                 Group {
                     if let visual, visual.mode != "unicode", let layers = visual.layers, !layers.isEmpty {
-                        VisualBoard(visual: visual, layers: layers)
+                        VisualBoard(visual: visual, layers: layers, minimumHeight: minimumHeight)
                     } else {
                         Text(clue).font(Theme.font(clue.count > 40 ? 26 : 44, weight: .medium, relativeTo: .largeTitle))
                             .multilineTextAlignment(.center).lineSpacing(12).textSelection(.enabled)
-                            .frame(maxWidth: .infinity, minHeight: 190).padding(.vertical, 12)
+                            .frame(maxWidth: .infinity, minHeight: minimumHeight).padding(.vertical, 12)
                     }
                 }.accessibilityLabel("Puzzle: \(clue)")
             }
@@ -717,17 +652,9 @@ struct PuzzleBoard: View {
 struct ResultView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
-    /// Celebrate a solve once per puzzle, not every time the result is reopened.
-    @AppStorage("celebratedDailyPuzzleID") private var celebratedPuzzleID = ""
-    @State private var celebrating = false
     @Binding var shareRequest: DailyResultShareRequest?
     @State private var renderedShareSummary: DailyShareSummary?
     @State private var renderedSharePNG: Data?
-    private func celebrateFirstSolve(of game: GameSession) {
-        guard game.wasSuccessful == true, celebratedPuzzleID != game.puzzleId else { return }
-        celebratedPuzzleID = game.puzzleId
-        celebrating = true
-    }
     var body: some View {
         if let game = model.game {
             let continuationGuessCount = max(0, game.attempts.count - game.maxAttempts)
@@ -736,29 +663,26 @@ struct ResultView: View {
             let attemptHistoryAccessibilityLabel = hasContinuationGuesses
                 ? "\(game.maxAttempts) scored guesses, \(continuationGuessCount) continuation \(continuationGuessCount == 1 ? "guess" : "guesses"), \(resultOutcome)"
                 : "\(game.attempts.count) of \(game.maxAttempts) guesses, \(resultOutcome)"
-            VStack(alignment: .leading, spacing: 24) {
-                VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 10) {
                     let lateSolve = game.wasSuccessful == true && game.scoreLocked == true && game.attempts.count > game.maxAttempts
-                    Text(game.wasSuccessful == true ? "Aha!" : "The reveal.")
-                        .font(Theme.display(game.wasSuccessful == true ? 80 : 48)).tracking(-2)
-                        .foregroundStyle(game.wasSuccessful == true ? Theme.reward : Theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
+                    HStack(alignment: .center, spacing: 10) {
+                        Text(game.wasSuccessful == true ? "Aha!" : "The reveal.")
+                            .font(Theme.display(game.wasSuccessful == true ? 44 : 34)).tracking(-1.5)
+                            .foregroundStyle(game.wasSuccessful == true ? Theme.accent : Theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .accessibilityAddTraits(.isHeader)
+                        if game.wasSuccessful == true && !typeSize.isAccessibilitySize {
+                            Spacer(minLength: 0)
+                            EveTile(celebrating: true).frame(width: 46, height: 46)
+                        }
+                    }
                     Label(game.wasSuccessful == true ? "You found it." : "Here’s the connection.", systemImage: game.wasSuccessful == true ? "checkmark.seal.fill" : "eye")
                         .font(Theme.font(14, weight: .medium)).foregroundStyle(game.wasSuccessful == true ? Theme.reward : Theme.secondary)
                     Text(game.revealedAnswer ?? "Puzzle complete")
                         .font(Theme.display(32)).tracking(-0.8).textSelection(.enabled)
                         .fixedSize(horizontal: false, vertical: true)
-                    HStack(spacing: 8) {
-                        ForEach(0..<game.maxAttempts, id: \.self) { index in
-                            let guess = game.attempts.first { $0.attemptNumber == index + 1 }
-                            Image(systemName: guess?.correct == true ? "checkmark" : guess != nil ? "minus" : "circle")
-                                .font(.system(size: 16, weight: .semibold))
-                                .frame(width: 44, height: 44)
-                                .foregroundStyle(guess?.correct == true ? Theme.panel : Theme.secondary)
-                                .background(guess?.correct == true ? Theme.success : Theme.field, in: RoundedRectangle(cornerRadius: 8))
-                        }
-                    }.accessibilityElement(children: .ignore)
-                    .accessibilityLabel(attemptHistoryAccessibilityLabel)
+                    DailyMarks(game: game, resultLabel: attemptHistoryAccessibilityLabel)
                     if let explanation = game.explanation, !explanation.isEmpty {
                         Text(explanation).font(Theme.font(16)).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
                     }
@@ -769,11 +693,7 @@ struct ResultView: View {
                             .accessibilityIdentifier("lateSolveMessage")
                     }
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(24).background(Theme.panel, in: RoundedRectangle(cornerRadius: 24))
-                .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(game.wasSuccessful == true ? Theme.reward.opacity(0.40) : Theme.secondary.opacity(0.20), lineWidth: 1))
-                .overlay(alignment: .top) { CelebrationBurst(isActive: celebrating) }
-                .onAppear { celebrateFirstSolve(of: game) }
+                .gameCard()
                 if let summary = game.dailyShareSummary {
                     dailyShareAction(summary)
                 } else {
@@ -784,6 +704,18 @@ struct ResultView: View {
                 Text("Same puzzle. Your answer stays a secret.").font(Theme.font(12)).foregroundStyle(Theme.secondary)
                 DailyReturnCard()
                 DailyStreakCard(presentation: model.streakPresentation(for: game), context: .result)
+                JourneyRewards(game: game)
+                NavigationLink(value: RebuzzleRoute.archive) {
+                    HStack {
+                        Label(model.effectiveHasPlus ? "Practice a past puzzle" : "Try a free practice puzzle",
+                              systemImage: "puzzlepiece")
+                        Spacer(minLength: 6)
+                        Image(systemName: "chevron.right").font(.caption)
+                    }
+                    .font(Theme.font(15, weight: .semibold)).frame(minHeight: 44)
+                }
+                .accessibilityHint("Unscored practice keeps today’s result intact.")
+                .accessibilityIdentifier("resultPractice")
                 if let daily = model.daily,
                    game.puzzleId == daily.puzzle.id,
                    game.puzzleDate == daily.puzzleDate {
@@ -795,7 +727,6 @@ struct ResultView: View {
                         onViewed: { model.recordGrowthEvent(.dailySolvePulseViewed) }
                     )
                 }
-                JourneyRewards(game: game)
                 let metrics = typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 20)) : AnyLayout(HStackLayout(spacing: 32))
                 metrics {
                     resultMetric(
@@ -806,12 +737,14 @@ struct ResultView: View {
                     resultMetric("\(model.journal.entries.count)", "Days played here")
                 }
                 if let daily = model.daily {
-                    TimelineView(.periodic(from: .now, by: 1)) { context in
+                    let deadline = DailyReturnTiming.deadline(daily.nextPuzzleTime) ?? .distantPast
+                    // Eligibility only changes at the server reset. The countdown owns the second ticks.
+                    TimelineView(.explicit([Date.now, deadline].sorted())) { _ in
                         if DailyQualityFeedbackEligibility.canRate(
                             resultPuzzleDate: game.puzzleDate,
                             dailyPuzzleDate: daily.puzzleDate,
                             nextPuzzleTime: daily.nextPuzzleTime,
-                            now: context.date
+                            now: Date()
                         ) {
                             DailyQualityPulse { rating in
                                 model.recordGrowthEvent(
@@ -828,7 +761,7 @@ struct ResultView: View {
                 }
                 if model.journal.entries.contains(where: { $0.id == game.puzzleId }) {
                     NavigationLink(value: RebuzzleRoute.journal) {
-                        Label(model.purchases.hasPlus ? "Add a thought to your journal" : "Keep this connection", systemImage: "book.closed")
+                        Label(model.effectiveHasPlus ? "Add a thought to your journal" : "Keep this connection", systemImage: "book.closed")
                     }.font(Theme.font(14)).frame(minHeight: 44).accessibilityIdentifier("keepConnection")
                 }
             }
@@ -1001,7 +934,7 @@ struct HelpView: View {
                         Label("Three scored guesses. Then keep solving.", systemImage: "circle.grid.3x1")
                         Label("Eve reacts to each guess. Hints offer a nudge.", systemImage: "sparkles")
                         Label("A new puzzle at your local midnight.", systemImage: "sunrise")
-                        Label("Earn XP, collect badges, challenge a friend.", systemImage: "star")
+                        Label("Earn XP, collect medals, challenge a friend.", systemImage: "star")
                     }.font(Theme.font(16))
                     Text("Daily play is free. Plus adds a personal journal and deeper insights, never an advantage.").font(Theme.font(14)).foregroundStyle(Theme.secondary)
                     Button("Let’s play") { dismiss() }.buttonStyle(CommitStyle())
@@ -1070,6 +1003,12 @@ struct GuessTurnView: View {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(title).font(Theme.display(20))
                             .accessibilityIdentifier(latest ? "guessFeedback" : "guessFeedback-\(guess.id)")
+                        if !guess.correct, let similarity = guess.similarity, (0...100).contains(similarity) {
+                            Text("Similarity · \(Int(similarity.rounded()))%")
+                                .font(Theme.font(13, weight: .semibold)).monospacedDigit()
+                                .foregroundStyle(guess.mark == .warm || guess.mark == .close ? Theme.reward : Theme.secondary)
+                                .accessibilityIdentifier("guessSimilarity-\(guess.id)")
+                        }
                         if let reaction = guess.reaction {
                             Text(reaction.line).font(Theme.font(15)).foregroundStyle(Theme.secondary)
                         }
@@ -1151,12 +1090,8 @@ private struct EveNudgeTurnView: View {
 struct EveAvatar: View {
     var celebrating = false
     var body: some View {
-        Image(systemName: "face.smiling.inverse")
-            .font(.system(size: 30, weight: .regular))
-            .foregroundStyle(celebrating ? Theme.reward : Theme.accent)
-            .frame(width: 38, height: 38)
-            .background(celebrating ? Theme.reward.opacity(0.12) : Theme.accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 13))
-            .rotationEffect(.degrees(celebrating ? -8 : 0))
+        EveTile(celebrating: celebrating).frame(width: 38, height: 38)
+            .accessibilityElement(children: .ignore)
             .accessibilityLabel("Eve")
     }
 }

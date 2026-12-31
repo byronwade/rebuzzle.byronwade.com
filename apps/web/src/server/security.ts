@@ -11,11 +11,11 @@ export const SECURITY_HEADERS: Record<string, string> = {
     : "max-age=31536000; includeSubDomains; preload",
   "Content-Security-Policy": [
     "default-src 'self'",
-    `script-src 'self' 'unsafe-inline'${development ? " 'unsafe-eval'" : ""}`,
+    `script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com${development ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
     "font-src 'self' https://fonts.gstatic.com data:",
     "img-src 'self' data: https: blob:",
-    `connect-src 'self'${development ? " ws: wss:" : ""}`,
+    `connect-src 'self' https://cloudflareinsights.com${development ? " ws: wss:" : ""}`,
     "frame-src 'self'",
     "object-src 'none'",
     "base-uri 'self'",
@@ -26,7 +26,11 @@ export const SECURITY_HEADERS: Record<string, string> = {
 };
 export function applyResponsePolicy(request: Request, original: Response) {
   const response = new Response(original.body, original);
-  for (const [name, value] of Object.entries(SECURITY_HEADERS)) response.headers.set(name, value);
+  for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
+    // A private link can opt out of referrers even for same-origin requests.
+    if (name === "Referrer-Policy" && response.headers.get(name) === "no-referrer") continue;
+    response.headers.set(name, value);
+  }
   const url = new URL(request.url);
   const publicPage =
     /^\/(blog(?:\/[^/]+)?|puzzles\/[^/]+|how-it-works|privacy|terms|rebuzzle-vs-wordle)\/?$/.test(

@@ -13,9 +13,6 @@ jest.mock("@/lib/auth-middleware", () => ({
   getAuthenticatedUser: jest.fn().mockResolvedValue({ userId: "self" }),
 }));
 jest.mock("@/lib/auth", () => ({ updateUserStats: jest.fn() }));
-jest.mock("@/lib/achievements/service", () => ({
-  checkAndAwardAchievements: jest.fn().mockResolvedValue({ newlyUnlocked: [] }),
-}));
 jest.mock("@/server/request-scope", () => ({
   ...jest.requireActual("@/server/request-scope"),
   after: jest.fn(),
@@ -278,3 +275,41 @@ it("keeps the legacy three-miss run terminal when play mode is omitted", async (
     expect.objectContaining({ won: false, attempts: 3 })
   );
 });
+
+it("keeps the score-locked game open in Eve’s feedback", async () => {
+  jest.mocked(db.puzzleAttemptOps.getTodayGuessContext).mockResolvedValue({
+    hasFinal: false,
+    guessCount: 2,
+    maxHintsUsed: 0,
+    firstGuessAt: null,
+    playMode: "extended",
+  } as never);
+  jest
+    .mocked(validateAnswer)
+    .mockResolvedValue({ isCorrect: false, confidence: 0.5, method: "test" } as never);
+  const response = await guess({ playMode: "extended" });
+  expect(await response.json()).toMatchObject({
+    reaction: { tier: "warm" },
+    gameOver: false,
+    attemptsLeft: 0,
+  });
+});
+
+it.each(["extended", "classic", undefined])(
+  "protects a repeated guess in a %s daily without charging a turn or validation call",
+  async (mode) => {
+    jest.mocked(db.puzzleAttemptOps.getTodayGuessContext).mockResolvedValue({
+      hasFinal: false,
+      guessCount: 1,
+      previousGuesses: ["Another   Idea"],
+      maxHintsUsed: 0,
+      firstGuessAt: null,
+      playMode: mode,
+    } as never);
+    const response = await guess({ playMode: "extended", guess: " another idea " });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ duplicateGuess: true, attemptsLeft: 2 });
+    expect(validateAnswer).not.toHaveBeenCalled();
+    expect(db.puzzleAttemptOps.createAtomicDailyAttempt).not.toHaveBeenCalled();
+  }
+);

@@ -5,6 +5,7 @@
  */
 
 import type { StoredAnswerResearch } from "@/ai/research/types";
+import type { EmailChoice } from "@/lib/notifications/email-preference";
 
 export interface User {
   _id?: string;
@@ -44,7 +45,14 @@ export interface UserStats {
   maxStreak: number; // Highest streak ever achieved
   totalGames: number;
   wins: number;
+  /** Follows `xp`, never leaderboard points. */
   level: number;
+  /** A copy of what the daily history adds up to; missing until it is first counted. */
+  xp?: number;
+  /** One-off credit, so the move from points-based levels never took a level away. */
+  xpCarry?: number;
+  /** The player has been shown everything they earned up to this moment. */
+  progressSeenAt?: Date;
   dailyChallengeStreak: number;
   lastPlayDate?: Date;
   // Achievement tracking fields
@@ -78,7 +86,7 @@ export interface UserStats {
   lastBonusDate?: Date; // Date of last bonus
   // Wordle-style retention stats
   guessDistribution?: number[]; // wins by attempt count [1, 2, 3]
-  recentPlayDates?: string[]; // UTC YYYY-MM-DD keys, newest first
+  recentPlayDates?: string[]; // YYYY-MM-DD on the player's own calendar, newest first
   /** Durable deduplication keys for completion stats that can be retried. */
   appliedStatsEventIds?: string[];
 }
@@ -126,7 +134,7 @@ export type PuzzleVisualLayer =
     } & LayerPositionFields);
 
 export interface PuzzleVisual {
-  canonicalBoard?: import("@/ai/puzzle-agent/visual/canonical-contract").CanonicalBoard;
+  canonicalBoard?: import("@/ai/puzzle-agent/visual/canonical-image").CanonicalBoard;
   styleId: "ink-pictogram-v1";
   mode: "composed" | "unicode" | "hybrid";
   layout: "row" | "stack" | "grid" | "overlay" | "free";
@@ -514,36 +522,26 @@ export interface UserAchievement {
   id: string;
   userId: string;
   achievementId: string;
+  /** When the puzzle that earned it was finished. */
   unlockedAt: Date;
-  notifiedByEmail: boolean;
-  // Context about how it was earned
   context?: {
     puzzleId?: string;
-    score?: number;
-    streak?: number;
-    timeTaken?: number;
-    attempts?: number;
   };
 }
 
-export interface Level {
-  _id?: string;
-  id: string;
-  levelNumber: number;
-  pointsRequired: number;
-  createdAt: Date;
-}
-
-// Email subscription (replaces push subscription)
+/** One address and the single scheduled email its reader chose. */
 export interface EmailSubscription {
   _id?: string;
   id: string;
   userId?: string;
   email: string;
   enabled: boolean;
-  lastSentAt?: Date;
-  /** Last streak-at-risk Reminder send (UTC day dedupe) */
-  lastStreakReminderAt?: Date;
+  /** Missing on older rows, which were offered the daily puzzle email. */
+  emailPreference?: EmailChoice;
+  /** UTC day of the last scheduled email of any kind. */
+  lastNotificationDay?: string;
+  /** Newest recap post already sent to this address. */
+  lastRecapSlug?: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -554,6 +552,8 @@ export interface InAppNotification {
   id: string;
   userId: string;
   type: "puzzle_ready" | "streak_milestone" | "achievement" | "general" | "ugc_featured";
+  /** Local YYYY-MM-DD of the announced daily. Older reminders may lack it. */
+  puzzleDate?: string;
   title: string;
   message: string;
   link?: string;
@@ -799,33 +799,12 @@ export interface NewAchievement {
   createdAt: Date;
 }
 
-export interface NewUserAchievement {
-  id: string;
-  userId: string;
-  achievementId: string;
-  unlockedAt: Date;
-  notifiedByEmail: boolean;
-  context?: {
-    puzzleId?: string;
-    score?: number;
-    streak?: number;
-    timeTaken?: number;
-    attempts?: number;
-  };
-}
-
-export interface NewLevel {
-  id: string;
-  levelNumber: number;
-  pointsRequired: number;
-  createdAt: Date;
-}
-
 export interface NewEmailSubscription {
   id: string;
   userId?: string;
   email: string;
   enabled: boolean;
+  emailPreference?: EmailChoice;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -834,6 +813,8 @@ export interface NewInAppNotification {
   id: string;
   userId: string;
   type: "puzzle_ready" | "streak_milestone" | "achievement" | "general" | "ugc_featured";
+  /** Local YYYY-MM-DD of the announced daily. Older reminders may lack it. */
+  puzzleDate?: string;
   title: string;
   message: string;
   link?: string;

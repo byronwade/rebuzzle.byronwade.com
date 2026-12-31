@@ -13,6 +13,21 @@ public struct Guess: Codable, Sendable, Identifiable {
         self.reaction = reaction; self.similarity = similarity; self.wordResults = wordResults
     }
 }
+public enum ScoredMark: Equatable, Sendable {
+    case open, current, miss, warm, close, solved
+}
+
+public extension Guess {
+    var mark: ScoredMark {
+        if correct { return .solved }
+        switch reaction?.tier {
+        case "close": return .close
+        case "warm": return .warm
+        default: return .miss
+        }
+    }
+}
+
 public struct GameSession: Codable, Sendable {
     public var success: Bool
     public var puzzleId: String
@@ -30,6 +45,21 @@ public struct GameSession: Codable, Sendable {
     public var playMode: String?
     public var finalizationReason: String?
     public var expiredReview: ExpiredDailyReview?
+    /// Case and accidental spacing changes do not spend another turn.
+    public func hasTried(_ guess: String) -> Bool {
+        func key(_ text: String) -> String {
+            text.split(whereSeparator: \.isWhitespace).joined(separator: " ").lowercased()
+        }
+        let proposed = key(guess)
+        return attempts.contains { key($0.guess) == proposed }
+    }
+    /// Free continuation never changes the three scored slots.
+    public var scoredMarks: [ScoredMark] {
+        (1...3).map { number in
+            if let guess = attempts.first(where: { $0.attemptNumber == number }) { return guess.mark }
+            return !gameOver && scoreLocked != true && number == attempts.count + 1 ? .current : .open
+        }
+    }
     public var revealedAnswer: String? { gameOver ? answer : nil }
     public var dailyShareSummary: DailyShareSummary? {
         guard gameOver else { return nil }
@@ -43,10 +73,13 @@ public struct GameSession: Codable, Sendable {
         attempts = []; hintsUsed = 0; attemptsLeft = 3; maxAttempts = 3; gameOver = false
         phase = nil; scoreLocked = nil; playMode = nil; finalizationReason = nil; expiredReview = nil
     }
-    public mutating func apply(_ response: GuessResponse, guess: String) {
-        if !attempts.contains(where: { $0.attemptNumber == response.attemptNumber }) {
-            attempts.append(Guess(guess: guess, correct: response.correct, attemptNumber: response.attemptNumber, reaction: response.reaction, similarity: response.similarity, wordResults: response.wordResults))
-        }
+    @discardableResult
+    public mutating func apply(_ response: GuessResponse, guess: String) -> Guess? {
+        guard response.success, !gameOver,
+              !attempts.contains(where: { $0.attemptNumber == response.attemptNumber }) else { return nil }
+        let accepted = Guess(guess: guess, correct: response.correct, attemptNumber: response.attemptNumber,
+                             reaction: response.reaction, similarity: response.similarity, wordResults: response.wordResults)
+        attempts.append(accepted)
         attemptsLeft = response.attemptsLeft; maxAttempts = response.maxAttempts
         gameOver = response.gameOver; wasSuccessful = response.gameOver ? response.correct : nil
         answer = response.gameOver ? response.answer : nil
@@ -54,6 +87,7 @@ public struct GameSession: Codable, Sendable {
         phase = response.phase ?? (response.gameOver ? (response.correct ? "solved" : "exhausted") : "scored")
         scoreLocked = response.scoreLocked ?? (response.phase == "score_locked" || response.phase == "continuing")
         playMode = response.playMode ?? (scoreLocked == true ? "extended" : nil)
+        return accepted
     }
 
     public mutating func applyReveal(_ response: RevealResponse) {

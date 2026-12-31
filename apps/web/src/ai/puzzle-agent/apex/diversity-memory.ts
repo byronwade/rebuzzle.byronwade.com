@@ -10,11 +10,7 @@ import type { DiversitySnapshot } from "./types";
 type RecentDoc = {
   answer?: string;
   category?: string;
-  puzzle?: string;
-  rebusPuzzle?: string;
   metadata?: { techniqueId?: string; category?: string };
-  difficulty?: string | number;
-  createdAt?: Date;
 };
 
 function countBy(values: string[]): Array<{ id: string; count: number }> {
@@ -45,11 +41,9 @@ export async function loadDiversitySnapshot(input?: {
       .project({
         answer: 1,
         category: 1,
-        puzzle: 1,
-        rebusPuzzle: 1,
-        metadata: 1,
-        difficulty: 1,
-        createdAt: 1,
+        "metadata.techniqueId": 1,
+        "metadata.category": 1,
+        _id: 0,
       })
       .sort({ createdAt: -1 })
       .limit(limit)

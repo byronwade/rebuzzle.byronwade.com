@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, useTransition } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from "react";
 import {
   type StudioPuzzleDraft,
   toStudioEditorValues,
@@ -337,8 +337,14 @@ const MIN_ANSWER_LENGTH = 2;
 const MIN_EXPLANATION_LENGTH = 24;
 
 export function PuzzleStudio() {
-  const { isAuthenticated, isGuest, isLoading, user } = useAuth();
+  const auth = useAuth();
+  return <StudioEditor auth={auth} key={auth.userId} />;
+}
+
+function StudioEditor({ auth }: { auth: ReturnType<typeof useAuth> }) {
+  const { isAuthenticated, isGuest, isLoading, user } = auth;
   const [pending, startTransition] = useTransition();
+  const selection = useRef(0);
   const [step, setStep] = useState<StepId>("board");
   const [pictograms, setPictograms] = useState<CatalogPictogram[]>([]);
   const [techniques, setTechniques] = useState<TechniqueOption[]>([]);
@@ -373,6 +379,7 @@ export function PuzzleStudio() {
   const boardRef = useRef<HTMLDivElement>(null);
   const [error, setError] = useState<string | null>(null);
   const [loaded, setLoaded] = useState(false);
+  const libraryRequested = useRef(false);
   const [reviewing, setReviewing] = useState(false);
   const [reviewedVisual, setReviewedVisual] = useState<PuzzleVisual | null>(null);
   const [shipFingerprint, setShipFingerprint] = useState<string | null>(null);
@@ -422,6 +429,22 @@ export function PuzzleStudio() {
       }),
     [title, answer, explanation, hints, techniqueId, difficulty, layout, freeCanvasHeight, layers]
   );
+  const latestFingerprint = useRef(currentFingerprint);
+  useLayoutEffect(() => {
+    latestFingerprint.current = currentFingerprint;
+  }, [currentFingerprint]);
+
+  // A new draft has no ID yet, and reopening a saved board reuses its ID.
+  // Only the originating editor may adopt an ID. Only unchanged content may adopt artwork or grades.
+  function trackDraft() {
+    const owner = selection.current;
+    const isOpen = () => owner === selection.current;
+    return {
+      isOpen,
+      isUnchanged: () => isOpen() && latestFingerprint.current === currentFingerprint,
+    };
+  }
+
   useEffect(() => {
     setGrade(null);
     setReviewedVisual(null);
@@ -432,7 +455,9 @@ export function PuzzleStudio() {
   const canSubmitPublish = canPublish && eveShipReady;
 
   useEffect(() => {
-    if (!isAuthenticated || isGuest) return;
+    // This editor is keyed by account. An effect replay shares its initial request.
+    if (!isAuthenticated || isGuest || libraryRequested.current) return;
+    libraryRequested.current = true;
     void (async () => {
       try {
         const [catalogRes, listRes] = await Promise.all([
@@ -453,7 +478,12 @@ export function PuzzleStudio() {
         }
         if (listRes.ok) {
           const data = (await listRes.json()) as { submissions: StudioSubmission[] };
-          setSubmissions(data.submissions);
+          // The editor can save a new board before this initial list arrives.
+          setSubmissions((saved) => {
+            if (saved.length === 0) return data.submissions;
+            const newer = new Set(saved.map((row) => row.id));
+            return [...saved, ...data.submissions.filter((row) => !newer.has(row.id))];
+          });
         } else if (listRes.status === 403) {
           setError("Create a free account to use Studio.");
         }
@@ -484,8 +514,22 @@ export function PuzzleStudio() {
     return marks.filter((m) => m.label.toLowerCase().includes(q) || m.value.includes(q));
   }, [catalogQuery, marks]);
 
+  function openBoard(id?: string, published?: string) {
+    selection.current++;
+    setDraftId(id);
+    setSelectedIndex(0);
+    setLastAdded(null);
+    setGrade(null);
+    setPublishedSlug(published ?? null);
+    setStatusMessage(null);
+    setError(null);
+    setEveReview(hydrateEveReviewFromSnapshot(null));
+    setShipFingerprint(null);
+    setReviewedVisual(null);
+  }
+
   function resetBoard() {
-    setDraftId(undefined);
+    openBoard();
     setTitle("");
     setAnswer("");
     setExplanation("");
@@ -495,16 +539,8 @@ export function PuzzleStudio() {
     setLayout("free");
     setFreeCanvasHeight(undefined);
     setLayers([]);
-    setSelectedIndex(0);
     setCatalogTab("icons");
     setAiPrompt("");
-    setGrade(null);
-    setPublishedSlug(null);
-    setStatusMessage(null);
-    setError(null);
-    setEveReview(hydrateEveReviewFromSnapshot(null));
-    setShipFingerprint(null);
-    setReviewedVisual(null);
     setStep("board");
   }
 
@@ -526,6 +562,7 @@ export function PuzzleStudio() {
   }
 
   async function runEveReviewStream() {
+    const draft = trackDraft();
     setError(null);
     setStatusMessage(null);
     setReviewing(true);
@@ -576,6 +613,7 @@ export function PuzzleStudio() {
       while (true) {
         const { done, value } = await reader.read();
         if (done) break;
+        if (!draft.isOpen()) continue;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split("\n");
         buffer = lines.pop() ?? "";
@@ -590,6 +628,7 @@ export function PuzzleStudio() {
           if (event.type === "persisted" && typeof event.submissionId === "string") {
             setDraftId(event.submissionId);
           }
+          if (!draft.isUnchanged()) continue;
           if (event.type === "error") {
             setReviewedVisual(null);
             setShipFingerprint(null);
@@ -601,19 +640,7 @@ export function PuzzleStudio() {
               | undefined;
             if (review?.ok && review.verdict === "ship" && review.reviewedVisual?.canonicalBoard) {
               setReviewedVisual(review.reviewedVisual);
-              setShipFingerprint(
-                studioContentFingerprint({
-                  title,
-                  answer,
-                  explanation,
-                  hints,
-                  techniqueId,
-                  difficulty,
-                  layout,
-                  freeCanvasHeight,
-                  layers,
-                })
-              );
+              setShipFingerprint(currentFingerprint);
             } else {
               setShipFingerprint(null);
             }
@@ -621,27 +648,30 @@ export function PuzzleStudio() {
           setEveReview((prev) => applyReviewEvent(prev, event));
         }
       }
+      if (!draft.isOpen()) return;
       if (buffer.trim()) {
         try {
           const event = JSON.parse(buffer) as Record<string, unknown>;
           if (event.type === "persisted" && typeof event.submissionId === "string") {
             setDraftId(event.submissionId);
           }
-          setEveReview((prev) => applyReviewEvent(prev, event));
+          if (draft.isUnchanged()) setEveReview((prev) => applyReviewEvent(prev, event));
         } catch {
           /* ignore trailing partial */
         }
       }
+      if (!draft.isUnchanged()) return;
       setStatusMessage(
         "Eve finished — snapshot saved on your draft. Publish when verdict is ship."
       );
     } catch (err) {
+      if (!draft.isUnchanged()) return;
       const message = err instanceof Error ? err.message : "Eve review failed";
       setError(message);
       setEveReview((prev) => ({ ...prev, running: false, error: message }));
     } finally {
       setReviewing(false);
-      setEveReview((prev) => ({ ...prev, running: false }));
+      if (draft.isOpen()) setEveReview((prev) => ({ ...prev, running: false }));
     }
   }
 
@@ -678,11 +708,7 @@ export function PuzzleStudio() {
       );
     }
 
-    setDraftId(undefined);
-    setPublishedSlug(null);
-    setGrade(null);
-    setEveReview(hydrateEveReviewFromSnapshot(null));
-    setShipFingerprint(null);
+    openBoard();
     setTitle(template.label);
     setAnswer(template.answer);
     setExplanation(template.explanation);
@@ -691,7 +717,6 @@ export function PuzzleStudio() {
     setDifficulty(template.difficulty);
     setLayout("free");
     setLayers(nextLayers);
-    setLastAdded(null);
     setSelectedIndex(Math.max(0, nextLayers.length - 1));
     setStatusMessage(`Loaded “${template.label}” — drag pieces anywhere, then continue.`);
     setStep("board");
@@ -796,6 +821,7 @@ export function PuzzleStudio() {
   async function generateAiImage() {
     const concept = aiPrompt.trim();
     if (concept.length < 2 || aiGenerating || aiQuota.remaining <= 0) return;
+    const draft = trackDraft();
     setAiGenerating(true);
     setError(null);
     try {
@@ -819,6 +845,7 @@ export function PuzzleStudio() {
       ) {
         setAiQuota({ used: data.used, limit: data.limit, remaining: data.remaining });
       }
+      if (!draft.isOpen()) return;
       if (!response.ok || !data.layer) {
         throw new Error(data.error || "AI generation failed");
       }
@@ -835,7 +862,7 @@ export function PuzzleStudio() {
         } left`
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "AI generation failed");
+      if (draft.isOpen()) setError(err instanceof Error ? err.message : "AI generation failed");
     } finally {
       setAiGenerating(false);
     }
@@ -843,7 +870,7 @@ export function PuzzleStudio() {
 
   function loadGeneratedPuzzleDraft(draft: StudioPuzzleDraft) {
     const editor = toStudioEditorValues(draft);
-    setDraftId(editor.draftId);
+    openBoard(editor.draftId);
     setTitle(editor.title);
     setAnswer(editor.answer);
     setExplanation(editor.explanation);
@@ -853,16 +880,8 @@ export function PuzzleStudio() {
     setLayout(editor.layout);
     setFreeCanvasHeight(editor.freeCanvasHeight);
     setLayers(editor.layers);
-    setSelectedIndex(0);
-    setLastAdded(null);
-    setGrade(null);
-    setPublishedSlug(null);
-    setReviewedVisual(null);
-    setShipFingerprint(null);
-    setEveReview(hydrateEveReviewFromSnapshot(null));
     setCatalogTab("icons");
     setStep("board");
-    setError(null);
     setStatusMessage(
       "Puzzle idea loaded. Edit it, then save a draft or send it through Eve review."
     );
@@ -871,7 +890,7 @@ export function PuzzleStudio() {
 
   function loadSubmission(row: StudioSubmission) {
     const locked = row.status === "approved" || row.status === "featured";
-    setDraftId(locked ? undefined : row.id);
+    openBoard(locked ? undefined : row.id, locked ? row.slug : undefined);
     setTitle(row.title ?? "");
     setAnswer(row.answer);
     setExplanation(row.explanation ?? "");
@@ -887,11 +906,6 @@ export function PuzzleStudio() {
     setLayers(
       row.visual.layers.map((layer, index) => withDefaultPosition(layer as VisualLayer, index))
     );
-    setGrade(null);
-    setEveReview(hydrateEveReviewFromSnapshot(null));
-    setReviewedVisual(null);
-    setShipFingerprint(null);
-    setPublishedSlug(row.status === "approved" || row.status === "featured" ? row.slug : null);
     setStatusMessage(
       locked
         ? `Viewing published “${row.title || row.answer}”. Editing creates a new draft.`
@@ -908,6 +922,7 @@ export function PuzzleStudio() {
       setStep("publish");
       return;
     }
+    const draft = trackDraft();
     startTransition(async () => {
       try {
         const response = await fetch("/api/studio/submissions", {
@@ -947,6 +962,22 @@ export function PuzzleStudio() {
             }>;
           };
         };
+        const saved = data.submission;
+        if (saved) {
+          // The save endpoint returns the same public row as the library.
+          setSubmissions((rows) => [saved, ...rows.filter((row) => row.id !== saved.id)]);
+          if (!draft.isOpen()) return;
+          const published = saved.status === "approved" || saved.status === "featured";
+          setDraftId(published ? undefined : saved.id);
+          if (published) setPublishedSlug(saved.slug);
+        }
+        if (!draft.isUnchanged()) {
+          if (draft.isOpen()) {
+            if (response.ok) setStatusMessage("Your latest edits are still unsaved.");
+            else setError("The earlier save failed. Your latest edits are still here.");
+          }
+          return;
+        }
         if (data.grade) setGrade(data.grade);
         if (data.review) {
           setEveReview((prev) => ({
@@ -969,19 +1000,9 @@ export function PuzzleStudio() {
             }),
           }));
         }
-        if (data.submission) {
-          setDraftId(
-            data.submission.status === "approved" || data.submission.status === "featured"
-              ? undefined
-              : data.submission.id
-          );
-          if (!submit) {
-            setLayers(data.submission.visual.layers);
-            setLayout(data.submission.visual.layout);
-          }
-          if (data.submission.status === "approved" || data.submission.status === "featured") {
-            setPublishedSlug(data.submission.slug);
-          }
+        if (saved && !submit) {
+          setLayers(saved.visual.layers);
+          setLayout(saved.visual.layout);
         }
         if (!response.ok) {
           setError(data.error || "Couldn’t save — check the issues below.");
@@ -1001,13 +1022,8 @@ export function PuzzleStudio() {
           setStatusMessage("Draft saved. Run Eve’s full review before publishing.");
           setStep("publish");
         }
-        const listRes = await fetch("/api/studio/submissions", { credentials: "include" });
-        if (listRes.ok) {
-          const list = (await listRes.json()) as { submissions: StudioSubmission[] };
-          setSubmissions(list.submissions);
-        }
       } catch {
-        setError("Network error while saving");
+        if (draft.isOpen()) setError("Network error while saving");
       }
     });
   }
@@ -1022,7 +1038,7 @@ export function PuzzleStudio() {
 
   if (!isAuthenticated || isGuest) {
     return (
-      <div className="mx-auto max-w-page px-4 py-12 md:px-6 md:py-16">
+      <div className="mx-auto max-w-page px-4 py-6 md:px-6 md:py-16">
         <div className="max-w-2xl">
           <PageHeader
             className="mb-0 md:mb-0"
@@ -1030,7 +1046,7 @@ export function PuzzleStudio() {
             eyebrow="Studio"
             title="Make a rebus in three steps."
           />
-          <ol className="mt-10 border-border border-t">
+          <ol className="mt-6 border-border border-t md:mt-10">
             {[
               {
                 title: "Build the board",
@@ -1047,7 +1063,7 @@ export function PuzzleStudio() {
               },
             ].map((step, i) => (
               <li
-                className="grid grid-cols-[2.5rem_minmax(0,1fr)] gap-4 border-border border-b py-5 md:grid-cols-[3.5rem_minmax(0,1fr)]"
+                className="grid grid-cols-[2rem_minmax(0,1fr)] gap-3 border-border border-b py-3 md:grid-cols-[3.5rem_minmax(0,1fr)] md:gap-4 md:py-5"
                 key={step.title}
               >
                 <span className="pt-1 font-mono text-subtle text-xs tabular-nums">0{i + 1}</span>
@@ -1060,8 +1076,8 @@ export function PuzzleStudio() {
               </li>
             ))}
           </ol>
-          <div className="mt-10 flex flex-col gap-2 sm:flex-row">
-            <Button asChild size="lg">
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row md:mt-10">
+            <Button asChild size="lg" variant="brand">
               <Link href={isGuest ? "/signup?next=/studio" : "/login?next=/studio"}>
                 {isGuest ? "Create a free account" : "Log in to open Studio"}
               </Link>

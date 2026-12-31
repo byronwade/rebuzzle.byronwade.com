@@ -83,31 +83,6 @@ function ProfilePageSkeleton({ className }: { className?: string }) {
   );
 }
 
-/** Leaderboard shell */
-export function LeaderboardPageSkeleton({ className }: { className?: string }) {
-  return (
-    <Layout>
-      <div
-        className={cn("mx-auto max-w-4xl space-y-4 px-4 py-3 md:px-6", className)}
-        role="status"
-        aria-label="Loading leaderboard"
-      >
-        <div className="space-y-2 text-center">
-          <Skeleton className="mx-auto h-8 w-48" />
-          <Skeleton className="mx-auto h-4 w-64" />
-        </div>
-        <Skeleton className="h-10 w-full rounded-xl" />
-        <div className="space-y-2">
-          {Array.from({ length: 8 }).map((_, i) => (
-            <Skeleton className="h-14 w-full rounded-xl" key={i} />
-          ))}
-        </div>
-        <span className="sr-only">Loading leaderboard</span>
-      </div>
-    </Layout>
-  );
-}
-
 /** Settings shell */
 function SettingsPageSkeleton({ className }: { className?: string }) {
   return (

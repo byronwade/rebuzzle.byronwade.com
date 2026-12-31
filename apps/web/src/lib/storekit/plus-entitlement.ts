@@ -6,6 +6,7 @@ import {
   Type,
 } from "@apple/app-store-server-library";
 import { db } from "@/db";
+import { getAuthenticatedUser } from "@/lib/auth-middleware";
 import { APPLE_ROOT_CERTIFICATES } from "./apple-root-certificates";
 
 export const STOREKIT_TRANSACTION_HEADER = "X-Rebuzzle-StoreKit-Transaction";
@@ -105,6 +106,12 @@ export async function verifyPlusTransaction(
 
   try {
     if (await db.storeKitOps.isTransactionRevoked(transaction.transactionId)) return null;
+    if (
+      transaction.originalTransactionId !== transaction.transactionId &&
+      (await db.storeKitOps.isTransactionRevoked(transaction.originalTransactionId))
+    ) {
+      return null;
+    }
   } catch (error) {
     console.error("Unable to confirm App Store transaction status:", error);
     return null;
@@ -112,7 +119,90 @@ export async function verifyPlusTransaction(
   return transaction;
 }
 
-export async function hasPlusEntitlement(request: Request): Promise<boolean> {
-  const transaction = await verifyPlusTransaction(request.headers.get(STOREKIT_TRANSACTION_HEADER));
-  return transaction !== null;
+async function resolveMemberUserId(request: Request, knownUserId?: string): Promise<string | null> {
+  try {
+    const auth = knownUserId ? null : await getAuthenticatedUser(request);
+    if (!knownUserId && (!auth || auth.isGuestToken)) return null;
+    const candidateId = knownUserId ?? auth?.userId;
+    if (!candidateId) return null;
+    if (typeof db.userOps?.findById === "function") {
+      const user = await db.userOps.findById(candidateId);
+      if (!user || user.isGuest || user.email?.endsWith("@guest.rebuzzle.local")) return null;
+    }
+    return candidateId;
+  } catch {
+    return null;
+  }
+}
+
+export async function hasAccountPlusEntitlement(userId: string): Promise<boolean> {
+  if (!userId || typeof db.storeKitOps.findAccountEntitlement !== "function") return false;
+  try {
+    const bound = await db.storeKitOps.findAccountEntitlement(userId);
+    if (!bound || bound.productId !== PLUS_PRODUCT_ID) return false;
+    if (!isAllowedEntitlementEnvironment(bound.environment)) return false;
+    if (await db.storeKitOps.isTransactionRevoked(bound.transactionId)) return false;
+    if (
+      bound.originalTransactionId !== bound.transactionId &&
+      (await db.storeKitOps.isTransactionRevoked(bound.originalTransactionId))
+    ) {
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Unable to read account Plus entitlement:", error);
+    return false;
+  }
+}
+
+export async function resolvePlusStatus(
+  request: Request,
+  userId?: string
+): Promise<{
+  hasPlus: boolean;
+  linkedAccount: boolean;
+}> {
+  const rawHeader = request.headers.get(STOREKIT_TRANSACTION_HEADER);
+  if (rawHeader !== null) {
+    const transaction = await verifyPlusTransaction(rawHeader);
+    if (!transaction) return { hasPlus: false, linkedAccount: false };
+    const memberUserId = await resolveMemberUserId(request, userId);
+    if (
+      memberUserId &&
+      typeof transaction.transactionId === "string" &&
+      typeof transaction.originalTransactionId === "string" &&
+      typeof transaction.environment === "string" &&
+      typeof db.storeKitOps.bindAccountEntitlement === "function"
+    ) {
+      try {
+        const bound = await db.storeKitOps.bindAccountEntitlement({
+          userId: memberUserId,
+          transactionId: transaction.transactionId,
+          originalTransactionId: transaction.originalTransactionId,
+          productId: PLUS_PRODUCT_ID,
+          environment: transaction.environment,
+        });
+        if (bound === false) {
+          const ownActive = await hasAccountPlusEntitlement(memberUserId);
+          return { hasPlus: ownActive, linkedAccount: ownActive };
+        }
+        return { hasPlus: true, linkedAccount: true };
+      } catch (error) {
+        console.error("Unable to persist account Plus entitlement:", error);
+        const ownActive = await hasAccountPlusEntitlement(memberUserId);
+        return { hasPlus: ownActive, linkedAccount: ownActive };
+      }
+    }
+    return { hasPlus: true, linkedAccount: false };
+  }
+
+  const memberUserId = await resolveMemberUserId(request, userId);
+  if (!memberUserId) return { hasPlus: false, linkedAccount: false };
+  const active = await hasAccountPlusEntitlement(memberUserId);
+  return { hasPlus: active, linkedAccount: active };
+}
+
+export async function hasPlusEntitlement(request: Request, userId?: string): Promise<boolean> {
+  const status = await resolvePlusStatus(request, userId);
+  return status.hasPlus;
 }

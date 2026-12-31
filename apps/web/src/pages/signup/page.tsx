@@ -8,6 +8,7 @@ import { useAuth } from "@/components/AuthProvider";
 import { AuthField, AuthNotice, AuthShell, authFooterLink } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useAccountForm } from "@/lib/hooks/use-account-form";
 import { useRouter } from "@/lib/navigation";
 import { safeInternalRedirect } from "@/lib/safe-internal-redirect";
 import { withLoadingFlag } from "@/lib/with-loading-flag";
@@ -17,7 +18,12 @@ export default function SignupPage() {
   const { toast } = useToast();
   const { refreshAuth } = useAuth();
   const [isLoading, setIsLoading] = useState(false);
-  const [formData, setFormData] = useState({
+  const {
+    values: formData,
+    setValues: setFormData,
+    formRef,
+    ready,
+  } = useAccountForm({
     username: "",
     email: "",
     password: "",
@@ -168,9 +174,6 @@ export default function SignupPage() {
                 : "Your account is ready.",
             });
 
-            // Store user data temporarily
-            localStorage.setItem("username", formData.username.trim());
-
             router.push(
               safeInternalRedirect(new URLSearchParams(window.location.search).get("next"))
             );
@@ -199,7 +202,7 @@ export default function SignupPage() {
 
   return (
     <AuthShell
-      description="Free, and it keeps your streak, points and achievements on every device."
+      description="Free, and it keeps your streak, points and medals on every device."
       footer={
         <p>
           Already have an account?{" "}
@@ -210,7 +213,14 @@ export default function SignupPage() {
       }
       title="Create your account."
     >
-      <form aria-label="Create account" className="space-y-4" noValidate onSubmit={handleSubmit}>
+      <form
+        method="post"
+        ref={formRef}
+        aria-label="Create account"
+        className="space-y-4"
+        noValidate
+        onSubmit={handleSubmit}
+      >
         {errors.form ? <AuthNotice>{errors.form}</AuthNotice> : null}
 
         <AuthField
@@ -281,7 +291,7 @@ export default function SignupPage() {
         <Button
           aria-busy={isLoading}
           className="w-full"
-          disabled={isLoading}
+          disabled={!ready || isLoading}
           size="lg"
           type="submit"
         >
@@ -308,4 +318,4 @@ export default function SignupPage() {
   );
 }
 
-const SIGNUP_PERKS = ["Streak and stats", "Leaderboard rank", "Achievements", "Daily reminders"];
+const SIGNUP_PERKS = ["Streak and stats", "Leaderboard rank", "Medals", "Daily reminders"];

@@ -94,6 +94,8 @@ export interface PuzzleGenerationParams {
   answerSeed?: string;
   /** Exact legacy ingredients; optional seed inspiration for approved mechanism design. */
   answerSeedCuePlan?: readonly AnswerSeedVisualCue[];
+  /** Short, host-authored design idea. Never evidence that a board works. */
+  seedDesignNote?: string;
   /** Corroborated web-research brief about the answer (meaning, wordings, origin). */
   answerResearch?: string;
   /** Banned normalized answer keys */
@@ -345,6 +347,7 @@ export async function runPuzzleAgentGeneration(
       answer: params.answerSeed,
       targetDifficulty: params.targetDifficulty,
       cues: params.answerSeedCuePlan,
+      seedDesignNote: params.seedDesignNote,
       preferredTechniques: params.preferredTechniques,
       revisionInstructions: params.revisionInstructions,
       previousVisual: params.mechanismPreviousVisual,

@@ -15,6 +15,8 @@ import {
 import { type ReactNode, useEffect, useState } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
+import { BrowserReminder } from "@/components/BrowserReminder";
+import { DeleteAccountCard } from "@/components/delete-account-card-client";
 import { EmailNotificationForm } from "@/components/EmailNotificationForm";
 import Layout from "@/components/Layout";
 import { PageHeader } from "@/components/PageHeader";
@@ -35,6 +37,7 @@ import {
 import type { AvatarPreferences } from "@/lib/avatar";
 import { isDevModeEnabled, setDevModeEnabled } from "@/lib/dev-mode";
 import { fail } from "@/lib/fail";
+import { useAccountForm } from "@/lib/hooks/use-account-form";
 import { useIsClient } from "@/lib/hooks/use-is-client";
 import { playInterfaceSound } from "@/lib/interface-sounds";
 import { cn } from "@/lib/utils";
@@ -55,7 +58,7 @@ export default function SettingsPage() {
 
   // Hydrate from localStorage once after mount (no effect-driven setState)
   if (mounted && !hydrated) {
-    const initial = readAppSettings(localStorage, createDefaultAppSettings(theme === "dark"));
+    const initial = readAppSettings(undefined, createDefaultAppSettings(theme === "dark"));
     setSettings(initial);
     setDevMode(isDevModeEnabled());
     setHydrated(true);
@@ -71,15 +74,18 @@ export default function SettingsPage() {
 
   // Every control saves the moment it changes; there is no separate save step.
   const updateSettings = (patch: Partial<AppSettings>) => {
-    setSettings((current) => {
-      const next = { ...current, ...patch };
-      writeAppSettings(next);
-      return next;
-    });
+    const next = { ...readAppSettings(undefined, settings), ...patch };
+    setSettings(next);
+    if (!writeAppSettings(next)) toast({ title: "Settings changed for this tab only" });
   };
 
   // Password change state
-  const [passwordForm, setPasswordForm] = useState({
+  const {
+    values: passwordForm,
+    setValues: setPasswordForm,
+    formRef,
+    ready,
+  } = useAccountForm({
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
@@ -139,24 +145,35 @@ export default function SettingsPage() {
     if (confirm("Reset every setting to its default?")) {
       const defaultSettings = createDefaultAppSettings();
       setSettings(defaultSettings);
-      writeAppSettings(defaultSettings);
+      const saved = writeAppSettings(defaultSettings);
       void playInterfaceSound("sound-on", { ignorePreference: true });
       toast({
         title: "Settings reset",
-        description: "Everything is back to the defaults.",
+        description: saved
+          ? "Everything is back to the defaults."
+          : "This reset applies to this tab only.",
       });
     }
   };
 
   const handleClearData = () => {
-    if (confirm("Delete all game data on this device? This can’t be undone.")) {
-      localStorage.removeItem("userStats");
-      localStorage.removeItem("gameCompletion");
-      localStorage.removeItem("appSettings");
+    if (
+      confirm(
+        "Clear this device? Your preferences here go back to normal. Your level, medals and streak stay with your account."
+      )
+    ) {
+      try {
+        localStorage.clear();
+      } catch {
+        toast({
+          title: "Couldn’t clear this device",
+          description: "Allow site storage to try again.",
+        });
+        return;
+      }
       toast({
-        title: "Data cleared",
-        description: "All game data on this device was deleted.",
-        variant: "destructive",
+        title: "Device cleared",
+        description: "Nothing from the game is saved on this device now.",
       });
       setTimeout(() => {
         window.location.href = "/";
@@ -283,6 +300,18 @@ export default function SettingsPage() {
               description="Audio cues for guesses, hints, results and key actions."
               htmlFor="sound"
               label="Sound effects"
+            />
+            <SettingsRow
+              control={
+                <Switch
+                  checked={settings.haptics}
+                  id="haptics"
+                  onCheckedChange={(checked) => updateSettings({ haptics: checked })}
+                />
+              }
+              description="Short taps for hints and confirmed guesses on devices that support vibration."
+              htmlFor="haptics"
+              label="Haptic feedback"
             />
             <SettingsRow
               control={
@@ -431,15 +460,25 @@ export default function SettingsPage() {
             </div>
           </SettingsSection>
 
-          <SettingsSection description="A nudge when the new puzzle drops." title="Daily reminder">
-            <div className="p-4 sm:p-5">
-              <EmailNotificationForm />
-            </div>
-          </SettingsSection>
+          <div className="scroll-mt-24" id="reminders">
+            <SettingsSection
+              description="Choose how to hear about the new puzzle, or turn it all off. If you stop playing, daily reminders drop to once a week and end after eight weeks."
+              title="Daily reminder"
+            >
+              <div className="p-4 sm:p-5">
+                <EmailNotificationForm />
+              </div>
+              <div className="p-4 empty:hidden sm:p-5">
+                <BrowserReminder />
+              </div>
+            </SettingsSection>
+          </div>
 
           {isAuthenticated && user && (
             <SettingsSection title="Password">
               <form
+                method="post"
+                ref={formRef}
                 className="space-y-4 p-4 sm:p-5"
                 onSubmit={(e) => {
                   e.preventDefault();
@@ -463,7 +502,7 @@ export default function SettingsPage() {
                       className="mt-1.5"
                       id={id}
                       minLength={field === "currentPassword" ? undefined : 6}
-                      name={id}
+                      name={field}
                       onChange={(e) =>
                         setPasswordForm({ ...passwordForm, [field]: e.target.value })
                       }
@@ -479,7 +518,7 @@ export default function SettingsPage() {
                     ) : null}
                   </div>
                 ))}
-                <Button disabled={isChangingPassword} type="submit">
+                <Button disabled={!ready || isChangingPassword} type="submit">
                   {isChangingPassword ? (
                     <Loader2
                       aria-hidden
@@ -494,7 +533,7 @@ export default function SettingsPage() {
           )}
 
           <SettingsSection
-            description="Your stats live on this device. We don’t sell or share them."
+            description="Your level, medals and streak are kept with your account, not on this device."
             title="Data"
           >
             <SettingsRow
@@ -514,9 +553,10 @@ export default function SettingsPage() {
                   Clear…
                 </Button>
               }
-              description="Delete stats, streaks and saved games on this device."
-              label="Clear game data"
+              description="Delete the preferences and past results this browser remembers."
+              label="Clear this device"
             />
+            <DeleteAccountCard />
           </SettingsSection>
 
           <SettingsSection

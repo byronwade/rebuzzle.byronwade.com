@@ -1,3 +1,5 @@
+import { getSessionId } from "./session-tracker";
+
 /**
  * Analytics Tracking Module
  *
@@ -76,24 +78,6 @@ export interface AnalyticsEventData {
 }
 
 /**
- * Get or create session ID from localStorage
- */
-function getSessionId(): string {
-  if (typeof window === "undefined") {
-    return `session_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-  }
-
-  const stored = localStorage.getItem("analytics_session_id");
-  if (stored) {
-    return stored;
-  }
-
-  const sessionId = `session_${Date.now()}_${Math.random().toString(36).substring(7)}`;
-  localStorage.setItem("analytics_session_id", sessionId);
-  return sessionId;
-}
-
-/**
  * Get user ID from localStorage (if authenticated)
  */
 function getUserId(): string | undefined {
@@ -120,6 +104,7 @@ function getUserId(): string | undefined {
  */
 export function trackEvent(eventName: string, eventData?: Record<string, any>): void {
   const sessionId = getSessionId();
+  if (!sessionId) return;
   const userId = getUserId();
 
   // In development, log to console
@@ -175,27 +160,26 @@ export function trackEvent(eventName: string, eventData?: Record<string, any>): 
 /**
  * Track user session start
  */
-export function trackUserSession(): string {
+export function trackUserSession(): string | undefined {
   const sessionId = getSessionId();
-  const userId = getUserId();
+  if (!sessionId) return;
 
-  // Check if this is a returning user
-  const lastVisit = localStorage.getItem("analytics_last_visit");
-  const isReturning = !!lastVisit;
   const now = Date.now();
+  let lastVisit: string | null;
+  try {
+    lastVisit = localStorage.getItem("analytics_last_visit");
+    localStorage.setItem("analytics_last_visit", String(now));
+  } catch {
+    return;
+  }
 
   if (!lastVisit || now - Number.parseInt(lastVisit, 10) > 30 * 60 * 1000) {
-    // New session if no last visit or more than 30 minutes ago
-    trackEvent(analyticsEvents.USER_VISIT, {
-      isReturningUser: isReturning,
-    });
-
-    if (isReturning && userId) {
+    trackEvent(analyticsEvents.USER_VISIT, { isReturningUser: !!lastVisit });
+    const userId = getUserId();
+    if (lastVisit && userId) {
       trackEvent(analyticsEvents.USER_RETURN, { userId });
     }
   }
-
-  localStorage.setItem("analytics_last_visit", now.toString());
 
   return sessionId;
 }

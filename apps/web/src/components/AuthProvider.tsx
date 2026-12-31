@@ -214,6 +214,21 @@ export function AuthProvider({
     void checkAuth();
   }, [pathname, checkAuth, authState.isLoading]);
 
+  // A reminder turned on in this browser, often as a guest, follows the player who signs in here.
+  // Reading it is enough: the server moves it to the current player.
+  const { isLoading, userId } = authState;
+  const reminderPlayer = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (isLoading) return;
+    const before = reminderPlayer.current;
+    reminderPlayer.current = userId;
+    if (before === undefined || !userId || before === userId) return;
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    void import("@/lib/notifications/browser-client")
+      .then(({ readReminder }) => readReminder())
+      .catch(() => undefined);
+  }, [isLoading, userId]);
+
   const refreshAuth = useCallback(async () => {
     // Quiet refresh — do not flip isLoading or the whole UI flashes a skeleton
     // (guest warm-up, post-login, etc.). Keep the current shell painted.

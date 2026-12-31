@@ -1,5 +1,7 @@
+import { addCalendarDays, getLocalPuzzleDate } from "@/lib/game/daily-lock";
+
 /**
- * Track distinct UTC puzzle days played on this device.
+ * Track the distinct days played on this device, on the player's own calendar.
  * Used to gate guest signup until day 2 — conversion feels earned.
  */
 
@@ -17,11 +19,7 @@ function readPlayDays(): string[] {
   }
 }
 
-function todayKey(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
-export function recordPlayDay(dateKey: string = todayKey()): number {
+export function recordPlayDay(dateKey: string = getLocalPuzzleDate()): number {
   if (typeof window === "undefined") return 0;
   try {
     const next = [...readPlayDays()];
@@ -56,10 +54,5 @@ export function getLastPlayDay(): string | null {
 /** True when the player has history but last play was before yesterday (gap ≥ 2 days). */
 export function isComebackVisit(): boolean {
   const last = getLastPlayDay();
-  if (!last) return false;
-  const lastMs = Date.parse(`${last}T00:00:00.000Z`);
-  const todayMs = Date.parse(`${todayKey()}T00:00:00.000Z`);
-  if (Number.isNaN(lastMs) || Number.isNaN(todayMs)) return false;
-  const gapDays = Math.round((todayMs - lastMs) / (24 * 60 * 60 * 1000));
-  return gapDays >= 2;
+  return last !== null && last < addCalendarDays(getLocalPuzzleDate(), -1);
 }

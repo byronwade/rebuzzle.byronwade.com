@@ -16,8 +16,8 @@ import { listOriginalPictogramCandidates } from "@/ai/puzzle-agent/visual/origin
 import { sanitizePictogramSvg } from "@/ai/puzzle-agent/visual/sanitize-svg";
 import { INK_PICTOGRAM_STYLE_ID } from "@/ai/puzzle-agent/visual/style";
 
-function emojiFallbackFor(concept: string): string {
-  const cleaned = concept
+function emojiFallbackFor(concept: string | undefined): string {
+  const cleaned = (typeof concept === "string" ? concept : "")
     .replace(/[^a-z0-9]+/gi, "")
     .slice(0, 2)
     .toUpperCase();
@@ -40,21 +40,30 @@ export function hydrateStudioVisual(input: {
       };
     }
     if (layer.kind !== "pictogram") return layer;
+    const rawConcept = typeof layer.concept === "string" ? layer.concept.trim() : "";
     const curated = layer.assetId
       ? resolveCuratedPictogramByAssetId(layer.assetId)
-      : resolveCuratedPictogram(layer.concept);
-    if (!curated || !isApprovedCuratedPictogramReading(curated.assetId, layer.concept)) {
+      : rawConcept
+        ? resolveCuratedPictogram(rawConcept)
+        : null;
+    const resolvedConcept = rawConcept || curated?.canonicalConcept || "";
+    if (
+      !curated ||
+      !resolvedConcept ||
+      !isApprovedCuratedPictogramReading(curated.assetId, resolvedConcept)
+    ) {
       issues.push(
-        `Unsupported pictogram reading or asset "${layer.concept}" — pick an approved reading from the catalog`
+        `Unsupported pictogram reading or asset "${resolvedConcept || layer.assetId || "unknown"}" — pick an approved reading from the catalog`
       );
       return {
         ...layer,
-        emojiFallback: layer.emojiFallback || emojiFallbackFor(layer.concept),
+        concept: resolvedConcept,
+        emojiFallback: layer.emojiFallback || emojiFallbackFor(resolvedConcept),
       };
     }
     return {
       kind: "pictogram" as const,
-      concept: layer.concept,
+      concept: resolvedConcept,
       role: layer.role,
       svg: curated.svg,
       assetId: curated.assetId,

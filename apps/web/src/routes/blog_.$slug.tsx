@@ -1,9 +1,8 @@
 import { createFileRoute, isNotFound } from "@tanstack/react-router";
-import { lazy } from "react";
 import { blogPostLoader } from "@/lib/page-loaders";
 import { metadataHead } from "@/lib/seo/types";
+import Page from "@/pages/blog/[slug]/page";
 
-const Page = lazy(() => import("@/pages/blog/[slug]/page"));
 export const Route = createFileRoute("/blog_/$slug")({
   validateSearch: (search: Record<string, unknown>) => search as Record<string, string>,
   loaderDeps: ({ search }) => search,

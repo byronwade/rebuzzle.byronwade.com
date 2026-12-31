@@ -26,9 +26,6 @@ jest.mock("@/lib/auth-middleware", () => ({
   getAuthenticatedUser: jest.fn().mockResolvedValue({ userId: "tester" }),
 }));
 jest.mock("@/lib/auth", () => ({ updateUserStats: jest.fn() }));
-jest.mock("@/lib/achievements/service", () => ({
-  checkAndAwardAchievements: jest.fn(),
-}));
 jest.mock("@/db/analytics-ops", () => ({
   nativeGrowthEventOps: { recordFinalAttemptSignal: jest.fn() },
 }));
@@ -51,7 +48,6 @@ jest.mock("@/lib/storekit/plus-entitlement", () => ({
 import { validateAnswer } from "@/ai/services/answer-validation";
 import { db } from "@/db";
 import { nativeGrowthEventOps } from "@/db/analytics-ops";
-import { checkAndAwardAchievements } from "@/lib/achievements/service";
 import { updateUserStats } from "@/lib/auth";
 import { getAuthenticatedUser } from "@/lib/auth-middleware";
 import {
@@ -159,7 +155,6 @@ it("allows an unscored guess on the exact free archive sample without Plus proof
   expect(db.puzzleAttemptOps.createAtomicDailyAttempt).not.toHaveBeenCalled();
   expect(db.dailyProgressOps.materializeFromAttempt).not.toHaveBeenCalled();
   expect(updateUserStats).not.toHaveBeenCalled();
-  expect(checkAndAwardAchievements).not.toHaveBeenCalled();
   expect(nativeGrowthEventOps.recordFinalAttemptSignal).not.toHaveBeenCalled();
 });
 
@@ -332,6 +327,5 @@ it("does not call daily scoring, progress, or learning writes", async () => {
   expect(db.puzzleAttemptOps.createAtomicDailyAttempt).not.toHaveBeenCalled();
   expect(db.dailyProgressOps.materializeFromAttempt).not.toHaveBeenCalled();
   expect(updateUserStats).not.toHaveBeenCalled();
-  expect(checkAndAwardAchievements).not.toHaveBeenCalled();
   expect(nativeGrowthEventOps.recordFinalAttemptSignal).not.toHaveBeenCalled();
 });

@@ -1,11 +1,16 @@
 let audioContext: AudioContext | null = null;
-const bufferCache = new Map<string, AudioBuffer>();
+const bufferCache = new Map<string, Promise<AudioBuffer>>();
 
 export function getAudioContext(): AudioContext {
-  if (!audioContext) {
+  if (!audioContext || audioContext.state === "closed") {
     audioContext = new AudioContext();
   }
   return audioContext;
+}
+
+export function unlockAudio() {
+  const context = getAudioContext();
+  if (context.state === "suspended") void context.resume().catch(() => {});
 }
 
 export async function decodeAudioData(dataUri: string): Promise<AudioBuffer> {
@@ -24,9 +29,14 @@ export async function decodeAudioData(dataUri: string): Promise<AudioBuffer> {
     bytes[i] = binaryString.charCodeAt(i);
   }
 
-  const audioBuffer = await ctx.decodeAudioData(bytes.buffer.slice(0));
-  bufferCache.set(dataUri, audioBuffer);
-  return audioBuffer;
+  const pending = ctx.decodeAudioData(bytes.buffer);
+  bufferCache.set(dataUri, pending);
+  try {
+    return await pending;
+  } catch (error) {
+    bufferCache.delete(dataUri);
+    throw error;
+  }
 }
 
 export interface PlaySoundOptions {
@@ -61,6 +71,8 @@ export async function playSound(
   gain.connect(ctx.destination);
 
   source.onended = () => {
+    source.disconnect();
+    gain.disconnect();
     onEnd?.();
   };
 

@@ -1,13 +1,23 @@
 import { notFound } from "@tanstack/react-router";
 import { db } from "@/db";
 import type { UserPuzzleSubmission } from "@/db/models";
-import { getCollection } from "@/db/mongodb";
+import { timeframeStart } from "@/db/operations";
+import { getAuthenticatedUser } from "@/lib/auth-middleware";
 import { getCachedLeaderboardData } from "@/lib/cache/leaderboard";
+import { toPublicVisual } from "@/lib/game/public-visual";
+import { resolveCurrentStreak } from "@/lib/game/retention-stats";
+import {
+  BOARD_SIZE,
+  type BoardId,
+  type BoardPlayer,
+  boardFrom,
+  type OwnStanding,
+} from "@/lib/leaderboard";
+import { blankProgression, loadProgression } from "@/lib/progression/load";
 import {
   generateBlogListMetadata,
   generateBlogPostMetadata,
   generatePageMetadata,
-  generatePuzzleMetadata,
   generatePuzzleTypeMetadata,
 } from "@/lib/seo/metadata";
 import { PUZZLE_TYPE_INFO } from "@/lib/seo/puzzle-type-info";
@@ -24,78 +34,10 @@ import {
   fetchBlogPostsPaginated,
   fetchBlogPostWithStats,
 } from "./actions/blogActions";
-import {
-  canUsePuzzlePreview,
-  fetchGameData,
-  fetchGameOverSolution,
-  isPuzzleCompletedForToday,
-} from "./actions/gameActions";
+import { fetchGameOverSolution } from "./actions/gameActions";
+import { getRequest } from "./request";
 
 export type PageInput = { params: Record<string, string>; search: Record<string, string> };
-export async function homeData({ search }: PageInput) {
-  if (
-    process.env.NODE_ENV !== "production" &&
-    process.env.REBUZZLE_E2E === "true" &&
-    search.test === "extended-daily"
-  ) {
-    return {
-      attemptStatus: { hasAttempt: false, wasSuccessful: false },
-      gameData: {
-        id: "e2e-extended-daily",
-        puzzle: "🐝 + 4",
-        puzzleType: "rebus",
-        explanation: "",
-        difficulty: 5,
-        leaderboard: [],
-        hints: [],
-        isCompleted: false,
-        blogPost: null,
-      } as Awaited<ReturnType<typeof fetchGameData>>,
-      previewAllowed: false,
-      failed: false,
-      e2e: true,
-      head: metadataHead({ title: "Daily puzzle test" }),
-    };
-  }
-  try {
-    const [attemptStatus, gameData, previewAllowed] = await Promise.all([
-      isPuzzleCompletedForToday(),
-      fetchGameData(false),
-      search.preview === "true" ? canUsePuzzlePreview() : Promise.resolve(false),
-    ]);
-    return {
-      attemptStatus,
-      gameData,
-      previewAllowed,
-      failed: false,
-      e2e: false,
-      head: metadataHead(
-        generatePuzzleMetadata({
-          answer: "rebus puzzle",
-          puzzleType: "rebus",
-          difficulty: 5,
-          explanation: "Daily rebus puzzle game",
-        })
-      ),
-    };
-  } catch (error) {
-    console.error("[home loader]", error);
-    return {
-      attemptStatus: null,
-      gameData: null,
-      previewAllowed: false,
-      failed: true,
-      e2e: false,
-      head: metadataHead(
-        generatePageMetadata({
-          title: "Daily rebus puzzle",
-          description: "Play today's Rebuzzle puzzle.",
-          url: "/",
-        })
-      ),
-    };
-  }
-}
 export async function blogData(_input: PageInput) {
   const paginatedPosts = await fetchBlogPostsPaginated({ page: 1, limit: 20 });
   return {
@@ -139,6 +81,18 @@ export async function puzzleTypeData({ params }: PageInput) {
     ),
   };
 }
+function sanitizeSubmissionVisual(
+  visual: UserPuzzleSubmission["visual"],
+  fallback: string
+): UserPuzzleSubmission["visual"] {
+  return (toPublicVisual(visual) ?? {
+    mode: "unicode",
+    layout: "row",
+    layers: [],
+    unicodeFallback: fallback,
+  }) as unknown as UserPuzzleSubmission["visual"];
+}
+
 function publicPuzzle(row: UserPuzzleSubmission) {
   return {
     id: row.id,
@@ -147,7 +101,7 @@ function publicPuzzle(row: UserPuzzleSubmission) {
     username: row.username,
     status: row.status,
     rebusPuzzle: row.rebusPuzzle,
-    visual: row.visual,
+    visual: sanitizeSubmissionVisual(row.visual, row.rebusPuzzle),
   };
 }
 export async function communityData(_input: PageInput) {
@@ -166,7 +120,7 @@ export async function communityPuzzleData({ params }: PageInput) {
     status: found.status,
     puzzleId: found.puzzleId,
     rebusPuzzle: found.rebusPuzzle,
-    visual: found.visual,
+    visual: sanitizeSubmissionVisual(found.visual, found.rebusPuzzle),
     hints: found.hints,
     techniqueId: found.techniqueId,
   };
@@ -205,29 +159,74 @@ export async function creatorData({ params }: PageInput) {
     ),
   };
 }
-export async function leaderboardData(_input: PageInput) {
-  return { leaderboard: await getCachedLeaderboardData(25, "allTime", "points") };
+/** One of the leaderboard's lists, and where the player asking for it stands. */
+export async function leaderboardData({ search }: PageInput) {
+  const board = boardFrom(search.list);
+  try {
+    const [entries, viewer] = await Promise.all([
+      board === "streak"
+        ? getCachedLeaderboardData(BOARD_SIZE, "allTime", "streak")
+        : getCachedLeaderboardData(BOARD_SIZE, board, "points"),
+      getAuthenticatedUser(getRequest()),
+    ]);
+    const players = entries.map(
+      ({ user, stats }): BoardPlayer => ({
+        id: user.id,
+        name: user.username,
+        level: stats.level,
+        points: stats.points,
+        streak: stats.streak,
+      })
+    );
+    const you = viewer ? await ownStanding(viewer.userId, viewer.username, board, players) : null;
+    return { board, players, you };
+  } catch (error) {
+    console.error("[leaderboard loader]", error);
+    return { board, players: null, you: null };
+  }
+}
+/** Only someone who isn't on the list costs another read. Without an answer the list still shows. */
+async function ownStanding(
+  id: string,
+  name: string,
+  board: BoardId,
+  players: readonly BoardPlayer[]
+): Promise<OwnStanding | null> {
+  const listed = players.find((player) => player.id === id);
+  if (listed) return { ...listed, rank: players.indexOf(listed) + 1 };
+  try {
+    const stats = await db.userStatsOps.findByUserId(id);
+    const you = {
+      id,
+      name,
+      level: stats?.level ?? 1,
+      points: stats?.points ?? 0,
+      streak: stats ? resolveCurrentStreak(stats) : 0,
+    };
+    if (board === "streak" || you.points === 0) return { ...you, rank: null };
+    const opened = timeframeStart(board);
+    const counts = !opened || (stats?.lastPlayDate && new Date(stats.lastPlayDate) >= opened);
+    return { ...you, rank: counts ? await db.userStatsOps.getUserRank(id, board) : null };
+  } catch (error) {
+    console.error("[leaderboard own place]", error);
+    return null;
+  }
+}
+/** A player's own medals. A visitor gets the whole set with nothing earned yet. */
+export async function achievementsData() {
+  try {
+    const user = await getAuthenticatedUser(getRequest());
+    if (!user) return { player: "visitor" as const, progression: blankProgression() };
+    const { progression } = await loadProgression(user.userId);
+    return {
+      player: user.isGuestToken ? ("guest" as const) : ("member" as const),
+      progression,
+    };
+  } catch (error) {
+    console.error("[achievements loader]", error);
+    return { player: null, progression: null };
+  }
 }
 export async function gameOverData({ search }: PageInput) {
   return { params: search, solution: await fetchGameOverSolution() };
-}
-export async function unsubscribeData({ search: params }: PageInput) {
-  let status: "success" | "error" | "not-found" = "not-found";
-  const email: string | null = params.email ?? null;
-  if (params.error) status = "error";
-  else if (params.success === "true") status = "success";
-  else if (params.email || params.userId) {
-    try {
-      const query = params.userId
-        ? { userId: params.userId }
-        : { email: params.email!.toLowerCase().trim() };
-      await getCollection("emailSubscriptions").updateOne(query, {
-        $set: { enabled: false, updatedAt: new Date() },
-      });
-      status = "success";
-    } catch {
-      status = "error";
-    }
-  }
-  return { status, email };
 }

@@ -88,9 +88,17 @@ import StoreKitTest
 
     private func revealDisclosure() -> XCUIElement {
         let disclosure = app.buttons["dailySolvePulseDisclosure"]
+        let tabs = app.descendants(matching: .any)["gameNavigation"].firstMatch
         XCTAssertTrue(disclosure.waitForExistence(timeout: 5))
-        for _ in 0..<8 where !disclosure.isHittable { app.swipeUp() }
+        // A fast fling can consume the next tap while the result is still moving.
+        // Bring the whole button above the tabs before testing the single tap.
+        for _ in 0..<8 {
+            if disclosure.isHittable && disclosure.frame.maxY <= tabs.frame.minY { break }
+            app.swipeUp(velocity: .slow)
+        }
         XCTAssertTrue(disclosure.isHittable)
+        XCTAssertLessThanOrEqual(disclosure.frame.maxY, tabs.frame.minY)
+        XCTAssertEqual(disclosure.value as? String, "Collapsed")
         return disclosure
     }
 

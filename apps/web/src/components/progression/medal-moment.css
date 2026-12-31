@@ -1,0 +1,413 @@
+/*
+ * The full screen for a new rank or a rare medal. The plain rules are the
+ * finished picture. Movement is added on top, so reduced motion and a tap that
+ * skips ahead both land on the same screen.
+ */
+
+.moment {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  max-width: none;
+  height: 100dvh;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: var(--field);
+  color: var(--on);
+  --medal-outline: var(--rim);
+  --medal-card: color-mix(in srgb, var(--on) 10%, var(--field));
+  --medal-text: var(--on);
+  --medal-muted: var(--soft);
+  --play-bar: var(--bar);
+}
+
+.moment[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+html:has(.moment[open]) {
+  overflow: hidden;
+}
+
+.moment[data-field="rank"] {
+  --field: #3a6ae0;
+  --on: #f7f4ee;
+  --soft: #dbe6fc;
+  --rim: #1e3f99;
+  --bar: #eab842;
+  --key: #fdfcfa;
+  --key-on: #201b14;
+  --key-edge: #1e3f99;
+}
+
+.moment[data-field="gold"] {
+  --field: #eab842;
+  --on: #201b14;
+  --soft: #5c4206;
+  --rim: #201b14;
+  --bar: #3a6ae0;
+  --key: #201b14;
+  --key-on: #f7f4ee;
+  --key-edge: #8a6106;
+}
+
+.dark .moment[data-field="gold"] {
+  --field: #1e1605;
+  --on: #f7f4ee;
+  --soft: #d8b968;
+  --rim: #9a7a2c;
+  --bar: #eab842;
+  --key: #eab842;
+  --key-on: #201b14;
+  --key-edge: #8f6709;
+}
+
+.moment[data-field="diamond"] {
+  --field: #c2ecf9;
+  --on: #06222f;
+  --soft: #28566a;
+  --rim: #123344;
+  --bar: #3a6ae0;
+  --key: #0b2a38;
+  --key-on: #f7f4ee;
+  --key-edge: #5fb3cf;
+}
+
+.dark .moment[data-field="diamond"] {
+  --field: #0a222d;
+  --on: #d9f5fe;
+  --soft: #8fc3d6;
+  --rim: #4a8aa3;
+  --bar: #8ac7e0;
+  --key: #8ac7e0;
+  --key-on: #06222f;
+  --key-edge: #2b7d9c;
+}
+
+.moment[data-field="hidden"] {
+  --field: #17275e;
+  --on: #f7f4ee;
+  --soft: #c9d5f8;
+  --rim: #0d1636;
+  --bar: #eab842;
+  --key: #f7f4ee;
+  --key-on: #201b14;
+  --key-edge: #3a6ae0;
+}
+
+.moment[data-field="impossible"] {
+  --field: #0a0a0a;
+  --on: #f7f4ee;
+  --soft: #b7b7b7;
+  --rim: #eab842;
+  --bar: #eab842;
+  --key: #eab842;
+  --key-on: #201b14;
+  --key-edge: #8f6709;
+}
+
+.moment-confetti {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.moment-confetti > canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.moment-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.moment-inner {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  max-width: 28rem;
+  margin: auto;
+  padding: calc(2rem + env(safe-area-inset-top)) 1.5rem 1.25rem;
+  text-align: center;
+}
+
+.moment-kind {
+  color: var(--soft);
+  font-weight: 600;
+  font-size: 0.9375rem;
+}
+
+.moment-art {
+  position: relative;
+  width: min(13.125rem, 32dvh, 60vw);
+  margin-block: 1.5rem 1.625rem;
+}
+
+.moment-art .medal-art {
+  width: 100%;
+  height: auto;
+}
+
+.moment-ring {
+  position: absolute;
+  inset: 6%;
+  border: 4px solid var(--on);
+  border-radius: 50%;
+  opacity: 0;
+}
+
+.moment-glint {
+  opacity: 0;
+}
+
+.moment-name {
+  outline: none;
+  font-size: clamp(2rem, 10vw, 2.5rem);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.moment-why {
+  max-width: 20em;
+  margin-top: 0.625rem;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+  text-wrap: balance;
+}
+
+.moment-gain {
+  margin-top: 0.875rem;
+  font-weight: 700;
+  font-size: 1.25rem;
+}
+
+.moment-level {
+  width: 100%;
+  max-width: 18.75rem;
+  margin-top: 1.625rem;
+  color: var(--soft);
+  font-size: 0.875rem;
+  line-height: 1.5;
+}
+
+.moment .level-bar {
+  height: 0.875rem;
+  margin-bottom: 0.5rem;
+  background: color-mix(in srgb, var(--on) 18%, transparent);
+}
+
+.moment-more {
+  width: 100%;
+  margin-top: 1.75rem;
+  padding-top: 0.875rem;
+  border-top: 1.5px solid color-mix(in srgb, var(--on) 20%, transparent);
+  text-align: left;
+}
+
+.moment-more h3 {
+  margin-bottom: 0.375rem;
+  color: var(--soft);
+  font-weight: 600;
+  font-size: 0.875rem;
+}
+
+.moment-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block: 0.375rem;
+  font-size: 0.875rem;
+  line-height: 1.4;
+}
+
+.moment-row .medal-art {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.moment-row > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.moment-row strong {
+  display: block;
+  font-weight: 600;
+  font-size: 1rem;
+}
+
+.moment-row :is(p, span) {
+  color: var(--soft);
+}
+
+.moment-actions {
+  display: flex;
+  gap: 0.75rem;
+  width: 100%;
+  max-width: 28rem;
+  margin-inline: auto;
+  padding: 0.75rem 1.5rem calc(1.5rem + env(safe-area-inset-bottom));
+}
+
+.moment-key {
+  flex: 2;
+  min-height: 3.25rem;
+  border-radius: 0.875rem;
+  background: var(--key);
+  box-shadow: 0 4px 0 var(--key-edge);
+  color: var(--key-on);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  touch-action: manipulation;
+}
+
+.moment-key[data-quiet] {
+  flex: 1;
+  border: 2px solid color-mix(in srgb, var(--on) 55%, transparent);
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+}
+
+.moment-key[data-quiet]:hover {
+  border-color: var(--on);
+}
+
+.moment-key:focus-visible {
+  outline: 3px solid var(--on);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .moment-key:active {
+    transform: translateY(2px);
+  }
+
+  .moment:not([data-still]) {
+    & .moment-art {
+      animation: moment-land 420ms ease-out backwards;
+    }
+
+    & .moment-ring {
+      animation: moment-ring 500ms ease-out 260ms;
+    }
+
+    & .moment-glint {
+      animation: moment-glint 300ms ease-in-out;
+      animation-delay: calc(420ms + var(--glint) * 97ms);
+    }
+
+    & .level-bar > [data-grow] {
+      animation: level-fill 600ms cubic-bezier(0.23, 1, 0.32, 1) 300ms backwards;
+    }
+
+    &[data-field="rank"] .moment-art {
+      animation: moment-settle 720ms cubic-bezier(0.23, 1, 0.32, 1) backwards;
+    }
+
+    &[data-field="rank"] .moment-art .emblem-dot {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: moment-dot 150ms ease-out backwards;
+      animation-delay: calc(var(--dot) * 140ms);
+    }
+
+    &[data-field="rank"] .moment-art .emblem-lines {
+      animation: moment-draw 600ms cubic-bezier(0.4, 0, 0.2, 1) 120ms backwards;
+    }
+
+    &[data-field="impossible"] .moment-art {
+      animation: none;
+    }
+
+    &[data-field="impossible"] .moment-art .medal-lace {
+      animation: moment-draw 1900ms cubic-bezier(0.45, 0, 0.3, 1) backwards;
+    }
+
+    &[data-field="impossible"] .moment-art .medal-number {
+      transform-box: view-box;
+      transform-origin: 50% 50%;
+      animation: moment-number 400ms ease-out 1500ms backwards;
+    }
+  }
+}
+
+@keyframes moment-land {
+  0% {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+
+  35% {
+    opacity: 1;
+  }
+
+  72% {
+    transform: scale(0.96);
+  }
+}
+
+@keyframes moment-settle {
+  from {
+    transform: scale(1.35);
+  }
+}
+
+@keyframes moment-dot {
+  from {
+    transform: scale(0);
+  }
+}
+
+/* A path here is as long as it has lines, so one dash covers one whole line. */
+@keyframes moment-draw {
+  from {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dasharray: 1 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes moment-ring {
+  from {
+    transform: scale(0.8);
+    opacity: 0.55;
+  }
+
+  to {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+
+@keyframes moment-glint {
+  40% {
+    opacity: 0.85;
+  }
+}
+
+@keyframes moment-number {
+  0% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+
+  70% {
+    transform: scale(0.94);
+    opacity: 1;
+  }
+}

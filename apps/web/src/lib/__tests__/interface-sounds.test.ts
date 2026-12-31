@@ -4,6 +4,7 @@ import { playSound } from "../sound-engine";
 
 jest.mock("../sound-engine", () => ({
   playSound: jest.fn(),
+  unlockAudio: jest.fn(),
 }));
 
 const mockedPlaySound = jest.mocked(playSound);

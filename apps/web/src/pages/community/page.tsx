@@ -32,7 +32,7 @@ function CommunityPageContent() {
         <PageHeader
           actions={
             puzzles.length > 0 ? (
-              <Button asChild className="h-11 sm:h-9">
+              <Button asChild variant="brand">
                 <Link href="/studio">Open Studio</Link>
               </Button>
             ) : null
@@ -51,7 +51,7 @@ function CommunityPageContent() {
             <p className="mx-auto mt-3 max-w-sm text-balance text-muted-foreground text-sm leading-6">
               Be the first — compose a rebus in Studio and publish it.
             </p>
-            <Button asChild className="mt-7" size="lg">
+            <Button asChild className="mt-7" size="lg" variant="brand">
               <Link href="/studio">Make a puzzle</Link>
             </Button>
           </div>

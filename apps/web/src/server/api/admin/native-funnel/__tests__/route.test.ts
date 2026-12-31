@@ -1,3 +1,6 @@
+const dailyReturnReport = jest.fn();
+const getTechniqueSummary = jest.fn();
+jest.mock("@/db/daily-insights", () => ({ dailyReturnReport, getTechniqueSummary }));
 const verifyAdminAccess = jest.fn();
 const getSummary = jest.fn();
 const getDailyPuzzleQuality = jest.fn();
@@ -71,7 +74,22 @@ describe("GET /api/admin/native-funnel", () => {
     },
   ];
 
+  const dailyReturns = [{ day: 7, eligible: 100, returned: 21, rate: 0.21 }];
+  const techniques = [
+    {
+      name: "stack",
+      kind: "technique",
+      players: 15,
+      boards: 2,
+      solved: 9,
+      revealed: 2,
+      inProgress: 4,
+    },
+  ];
+
   beforeEach(() => {
+    dailyReturnReport.mockResolvedValue(dailyReturns);
+    getTechniqueSummary.mockResolvedValue(techniques);
     jest.useFakeTimers().setSystemTime(now);
     jest.clearAllMocks();
     verifyAdminAccess.mockResolvedValue({ id: "admin-1" });
@@ -88,6 +106,8 @@ describe("GET /api/admin/native-funnel", () => {
 
     expect(response.status).toBe(401);
     expect(getSummary).not.toHaveBeenCalled();
+    expect(dailyReturnReport).not.toHaveBeenCalled();
+    expect(getTechniqueSummary).not.toHaveBeenCalled();
     expect(getDailyPuzzleQuality).not.toHaveBeenCalled();
   });
 
@@ -100,7 +120,9 @@ describe("GET /api/admin/native-funnel", () => {
     const start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
     expect(getSummary).toHaveBeenCalledWith(start, now);
     expect(getDailyPuzzleQuality).toHaveBeenCalledWith(start, now);
-    expect(body.summary).toEqual({ ...summary, dailyPuzzleQuality });
+    expect(dailyReturnReport).toHaveBeenCalledWith(now);
+    expect(getTechniqueSummary).toHaveBeenCalledWith(dailyPuzzleQuality, now);
+    expect(body.summary).toEqual({ ...summary, dailyPuzzleQuality, dailyReturns, techniques });
     expect(body.summary.qualityFeedback).toEqual({
       too_easy: 2,
       just_right: 7,

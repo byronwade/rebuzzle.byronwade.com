@@ -7,8 +7,15 @@
     "global_fetch_strictly_public"
   ],
   "main": "@tanstack/react-start/server-entry",
+  "routes": [
+    {
+      "pattern": "rebuzzle.byronwade.com",
+      "custom_domain": true
+    }
+  ],
   "vars": {
-    "REBUZZLE_CRON_ENABLED": "false"
+    "REBUZZLE_CRON_ENABLED": "true",
+    "APPLE_APP_ID_PREFIX": "T677262U5B"
   },
   "ai": {
     "binding": "AI"
@@ -25,10 +32,10 @@
   },
   "triggers": {
     "crons": [
+      "0 * * * *",
       "0 0 * * *",
       "0 2 * * *",
       "0 8 * * *",
-      "0 16 * * *",
       "0 20 * * *"
     ]
   }

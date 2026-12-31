@@ -1,7 +1,10 @@
+import type { EmailSubscription } from "@/db/models";
 import { getCollection } from "@/db/mongodb";
 import { getAuthenticatedUser } from "@/lib/auth-middleware";
 import { buildCacheControl } from "@/lib/http/cache-headers";
 import { HttpResponse } from "@/lib/http/response";
+import { savedEmailChoice } from "@/lib/notifications/email-preference";
+import { ownSubscriptions } from "@/lib/notifications/subscribers";
 
 export async function GET(req: Request) {
   try {
@@ -39,22 +42,20 @@ export async function GET(req: Request) {
       );
     }
 
-    const subscriptionsCollection = getCollection("emailSubscriptions");
-
-    const query: { userId?: string; email?: string } = {};
-    if (userId) {
-      query.userId = userId;
-    }
-    if (email) {
-      query.email = email.toLowerCase().trim();
-    }
-
-    const subscription = await subscriptionsCollection.findOne(query);
+    // A player can hold one subscription by account and another by address.
+    // Report the active one, since that is the one sending email.
+    const subscription = await getCollection<EmailSubscription>("emailSubscriptions").findOne(
+      ownSubscriptions(authUser),
+      { sort: { enabled: -1, updatedAt: -1 } }
+    );
 
     return HttpResponse.json(
       {
         success: true,
         enabled: Boolean(subscription?.enabled),
+        // Shown back only to the session that owns the subscription.
+        email: subscription?.enabled ? subscription.email : undefined,
+        preference: savedEmailChoice(subscription?.emailPreference),
         subscriptionId: subscription?.id,
       },
       { headers: { "Cache-Control": buildCacheControl({ private: true }) } }

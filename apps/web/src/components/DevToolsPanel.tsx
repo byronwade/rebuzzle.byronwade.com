@@ -18,12 +18,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  clearDevClientGameState,
-  DEV_MODE_STORAGE_KEY,
-  isDevModeEnabled,
-  setDevModeEnabled,
-} from "@/lib/dev-mode";
+import { clearDevClientGameState, setDevModeEnabled } from "@/lib/dev-mode";
 import { fail } from "@/lib/fail";
 import { useRouter } from "@/lib/navigation";
 import { cn } from "@/lib/utils";
@@ -32,28 +27,12 @@ type DevAction = "clear-attempts" | "lock-win" | "lock-lose" | "regenerate";
 
 export function DevToolsPanel() {
   const router = useRouter();
-  const [enabled, setEnabled] = useState(false);
   const [open, setOpen] = useState(true);
   const [allowed, setAllowed] = useState<boolean | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [status, setStatus] = useState<string>("");
   const [lockInfo, setLockInfo] = useState<string>("");
   const [gatewayInfo, setGatewayInfo] = useState<string>("");
-
-  useEffect(() => {
-    const sync = () => setEnabled(isDevModeEnabled());
-    sync();
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === DEV_MODE_STORAGE_KEY || e.key === null) sync();
-    };
-    const onCustom = () => sync();
-    window.addEventListener("storage", onStorage);
-    window.addEventListener("rebuzzle:dev-mode", onCustom);
-    return () => {
-      window.removeEventListener("storage", onStorage);
-      window.removeEventListener("rebuzzle:dev-mode", onCustom);
-    };
-  }, []);
 
   const refreshStatus = useCallback(async () => {
     try {
@@ -115,8 +94,8 @@ export function DevToolsPanel() {
   }, []);
 
   useEffect(() => {
-    if (enabled) void refreshStatus();
-  }, [enabled, refreshStatus]);
+    void refreshStatus();
+  }, [refreshStatus]);
 
   const runAction = async (action: DevAction, thenNavigate?: string) => {
     setBusy(action);
@@ -155,8 +134,6 @@ export function DevToolsPanel() {
     router.push(path);
   };
 
-  if (!enabled) return null;
-
   return (
     <div
       className={cn(
@@ -182,7 +159,6 @@ export function DevToolsPanel() {
           className="rounded p-1 text-muted-foreground hover:bg-muted"
           onClick={() => {
             setDevModeEnabled(false);
-            setEnabled(false);
           }}
           type="button"
         >

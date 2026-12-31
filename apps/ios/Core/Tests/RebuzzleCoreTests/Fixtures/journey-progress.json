@@ -1,0 +1,1474 @@
+{
+  "firstDay": {
+    "asOfPuzzleDate": "2026-10-25",
+    "currentWeekStart": "2026-10-19",
+    "currentWeekEnd": "2026-10-25",
+    "summary": {
+      "totalXP": 200,
+      "level": 2,
+      "xpIntoLevel": 100,
+      "finishes": 1,
+      "solves": 1,
+      "firstGuessSolves": 1,
+      "unassistedSolves": 1,
+      "completedThisWeek": 1,
+      "badges": [
+        "first-finish",
+        "first-guess-solve"
+      ]
+    },
+    "weeklyTrailReward": { "weekStart": "2026-10-19", "bonusXP": 50, "earned": false },
+    "recentEntries": [
+      { "puzzleDate": "2026-10-25", "puzzleId": "daily-2026-10-25", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-25T17:10:00.000Z", "timeZone": "America/Los_Angeles" }
+    ],
+    "backfill": { "status": "complete" },
+    "progression": {
+      "version": 1,
+      "evaluatedAt": "2026-10-26T03:30:00.000Z",
+      "xp": { "total": 200, "level": 2, "intoLevel": 100, "forLevel": 150 },
+      "rank": {
+        "index": 2,
+        "name": "Clue catcher",
+        "level": 2,
+        "emblem": {
+          "points": 2,
+          "steps": [
+            1
+          ]
+        },
+        "next": {
+          "index": 3,
+          "name": "Pattern finder",
+          "level": 4,
+          "emblem": {
+            "points": 3,
+            "steps": [
+              1
+            ]
+          }
+        }
+      },
+      "ranks": [
+        {
+          "index": 1,
+          "name": "Curious mind",
+          "level": 1,
+          "emblem": {
+            "points": 1,
+            "steps": []
+          }
+        },
+        {
+          "index": 2,
+          "name": "Clue catcher",
+          "level": 2,
+          "emblem": {
+            "points": 2,
+            "steps": [
+              1
+            ]
+          }
+        },
+        {
+          "index": 3,
+          "name": "Pattern finder",
+          "level": 4,
+          "emblem": {
+            "points": 3,
+            "steps": [
+              1
+            ]
+          }
+        },
+        {
+          "index": 4,
+          "name": "Connection maker",
+          "level": 7,
+          "emblem": {
+            "points": 4,
+            "steps": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "index": 5,
+          "name": "Aha expert",
+          "level": 11,
+          "emblem": {
+            "points": 5,
+            "steps": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "index": 6,
+          "name": "Code cracker",
+          "level": 18,
+          "emblem": {
+            "points": 6,
+            "steps": [
+              1,
+              3
+            ]
+          }
+        },
+        {
+          "index": 7,
+          "name": "Word alchemist",
+          "level": 27,
+          "emblem": {
+            "points": 7,
+            "steps": [
+              3
+            ]
+          }
+        },
+        {
+          "index": 8,
+          "name": "Lateral thinker",
+          "level": 40,
+          "emblem": {
+            "points": 8,
+            "steps": [
+              3
+            ]
+          }
+        },
+        {
+          "index": 9,
+          "name": "Riddle sage",
+          "level": 60,
+          "emblem": {
+            "points": 9,
+            "steps": [
+              4
+            ]
+          }
+        },
+        {
+          "index": 10,
+          "name": "Rebus master",
+          "level": 90,
+          "emblem": {
+            "points": 10,
+            "steps": [
+              3
+            ]
+          }
+        },
+        {
+          "index": 11,
+          "name": "Grand master",
+          "level": 130,
+          "emblem": {
+            "points": 11,
+            "steps": [
+              4
+            ]
+          }
+        },
+        {
+          "index": 12,
+          "name": "Mastermind",
+          "level": 180,
+          "emblem": {
+            "points": 12,
+            "steps": [
+              5
+            ]
+          }
+        },
+        {
+          "index": 13,
+          "name": "Living legend",
+          "level": 250,
+          "emblem": {
+            "points": 13,
+            "steps": [
+              5
+            ]
+          }
+        },
+        {
+          "index": 14,
+          "name": "The Rebuzzler",
+          "level": 365,
+          "emblem": {
+            "points": 14,
+            "steps": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          }
+        }
+      ],
+      "xpRules": [
+        { "id": "solved", "label": "Solve the daily puzzle", "xp": 100 },
+        { "id": "finished", "label": "Finish without solving it", "xp": 25 },
+        { "id": "first-guess", "label": "Solve it on your first guess", "xp": 25 },
+        { "id": "no-hints", "label": "Solve it without a hint", "xp": 25 },
+        { "id": "three-days", "label": "Finish your third puzzle of the week", "xp": 50 },
+        { "id": "welcome-back", "label": "Return after two or more days off", "xp": 25 }
+      ],
+      "today": {
+        "puzzleDate": "2026-10-25",
+        "solved": true,
+        "xp": 200,
+        "lines": [
+          { "id": "solved", "label": "Solved", "xp": 100 },
+          { "id": "first-guess", "label": "First guess", "xp": 25 },
+          { "id": "no-hints", "label": "No hints", "xp": 25 },
+          { "id": "first_steps", "label": "First Steps", "xp": 25 },
+          { "id": "first_perfect", "label": "Nailed It!", "xp": 25 }
+        ]
+      },
+      "fresh": {
+        "medals": [
+          { "id": "first_steps", "name": "First Steps", "tier": "bronze", "detail": "You solved your first daily puzzle.", "target": 1, "xp": 25, "earnedAt": "2026-10-25T17:10:00.000Z" },
+          { "id": "first_perfect", "name": "Nailed It!", "tier": "bronze", "detail": "You solved a puzzle on your first guess.", "target": 1, "xp": 25, "earnedAt": "2026-10-25T17:10:00.000Z" }
+        ],
+        "levels": { "from": 1, "to": 2 },
+        "rank": {
+          "index": 2,
+          "name": "Clue catcher",
+          "level": 2,
+          "emblem": {
+            "points": 2,
+            "steps": [
+              1
+            ]
+          }
+        },
+        "hero": { "kind": "rank" }
+      },
+      "welcome": null,
+      "next": [
+        { "id": "three_day_streak", "ladderId": "streak", "name": "Three in a Row", "tier": "bronze", "detail": "Reach a 3-day streak.", "value": 1, "target": 3 },
+        { "id": "perfect_streak_3", "ladderId": "first-guess-run", "name": "Triple Threat", "tier": "silver", "detail": "Solve 3 puzzles in a row on your first guess.", "value": 1, "target": 3 },
+        { "id": "getting_started", "ladderId": "solves", "name": "Getting Started", "tier": "bronze", "detail": "Solve 5 daily puzzles.", "value": 1, "target": 5 }
+      ],
+      "counts": { "earned": 2, "total": 53 },
+      "marks": 0,
+      "ladders": [
+        {
+          "id": "solves",
+          "group": "Solving",
+          "name": "Puzzles solved",
+          "rule": "Every daily puzzle you solve counts, however many guesses it takes.",
+          "value": 1,
+          "best": null,
+          "medals": [
+            { "id": "first_steps", "name": "First Steps", "tier": "bronze", "detail": "You solved your first daily puzzle.", "target": 1, "xp": 25, "earnedAt": "2026-10-25T17:10:00.000Z", "value": 1 },
+            { "id": "getting_started", "name": "Getting Started", "tier": "bronze", "detail": "Solve 5 daily puzzles.", "target": 5, "xp": 25, "earnedAt": null, "value": 1 },
+            { "id": "puzzle_apprentice", "name": "Puzzle Apprentice", "tier": "bronze", "detail": "Solve 10 daily puzzles.", "target": 10, "xp": 25, "earnedAt": null, "value": 1 },
+            { "id": "puzzle_solver", "name": "Puzzle Solver", "tier": "silver", "detail": "Solve 25 daily puzzles.", "target": 25, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "half_century", "name": "Half Century", "tier": "silver", "detail": "Solve 50 daily puzzles.", "target": 50, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "century_club", "name": "Century Club", "tier": "gold", "detail": "Solve 100 daily puzzles.", "target": 100, "xp": 100, "earnedAt": null, "value": 1 },
+            { "id": "puzzle_enthusiast", "name": "Puzzle Enthusiast", "tier": "gold", "detail": "Solve 200 daily puzzles.", "target": 200, "xp": 100, "earnedAt": null, "value": 1 },
+            { "id": "solves_365", "name": "A Year of Answers", "tier": "diamond", "detail": "Solve 365 daily puzzles.", "target": 365, "xp": 250, "earnedAt": null, "value": 1 },
+            { "id": "puzzle_master", "name": "Puzzle Master", "tier": "diamond", "detail": "Solve 500 daily puzzles.", "target": 500, "xp": 250, "earnedAt": null, "value": 1 }
+          ]
+        },
+        {
+          "id": "solve-run",
+          "group": "Solving",
+          "name": "Solved in a row",
+          "rule": "Each within three guesses. A miss, a later solve or an unfinished puzzle starts the run again. Days off don’t.",
+          "value": 1,
+          "best": 1,
+          "medals": [
+            { "id": "solve_run_5", "name": "On a Roll", "tier": "bronze", "detail": "Solve 5 puzzles in a row, each within three guesses.", "target": 5, "xp": 25, "earnedAt": null, "value": 1 },
+            { "id": "solve_run_10", "name": "Double Figures", "tier": "silver", "detail": "Solve 10 puzzles in a row, each within three guesses.", "target": 10, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "solve_run_25", "name": "Locked In", "tier": "gold", "detail": "Solve 25 puzzles in a row, each within three guesses.", "target": 25, "xp": 100, "earnedAt": null, "value": 1 }
+          ]
+        },
+        {
+          "id": "solve-rate",
+          "group": "Solving",
+          "name": "Solve rate",
+          "rule": "Only your most recent puzzles count, so a slow start never holds you back.",
+          "value": 1,
+          "best": null,
+          "medals": [
+            { "id": "win_rate_70", "name": "Consistent Winner", "tier": "silver", "detail": "Solve 35 of your last 50 puzzles within three guesses.", "target": 35, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "win_rate_80", "name": "Dominant Force", "tier": "gold", "detail": "Solve 80 of your last 100 puzzles within three guesses.", "target": 80, "xp": 100, "earnedAt": null, "value": 1 },
+            { "id": "solve_rate_95", "name": "Razor Sharp", "tier": "diamond", "detail": "Solve 95 of your last 100 puzzles within three guesses.", "target": 95, "xp": 250, "earnedAt": null, "value": 1 },
+            { "id": "win_rate_90", "name": "Near Perfect Record", "tier": "diamond", "detail": "Solve 180 of your last 200 puzzles within three guesses.", "target": 180, "xp": 250, "earnedAt": null, "value": 1 }
+          ]
+        },
+        {
+          "id": "first-guess",
+          "group": "First guess",
+          "name": "First-guess solves",
+          "rule": "Solve it before any wrong guess.",
+          "value": 1,
+          "best": null,
+          "medals": [
+            { "id": "first_perfect", "name": "Nailed It!", "tier": "bronze", "detail": "You solved a puzzle on your first guess.", "target": 1, "xp": 25, "earnedAt": "2026-10-25T17:10:00.000Z", "value": 1 },
+            { "id": "perfectionist_10", "name": "Perfectionist", "tier": "silver", "detail": "Solve 10 puzzles on your first guess.", "target": 10, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "perfectionist_50", "name": "Flawless", "tier": "gold", "detail": "Solve 50 puzzles on your first guess.", "target": 50, "xp": 100, "earnedAt": null, "value": 1 },
+            { "id": "perfectionist_100", "name": "Untouchable", "tier": "diamond", "detail": "Solve 100 puzzles on your first guess.", "target": 100, "xp": 250, "earnedAt": null, "value": 1 },
+            { "id": "first_guess_250", "name": "Mind Reader", "tier": "diamond", "detail": "Solve 250 puzzles on your first guess.", "target": 250, "xp": 250, "earnedAt": null, "value": 1 }
+          ]
+        },
+        {
+          "id": "first-guess-run",
+          "group": "First guess",
+          "name": "First guesses in a row",
+          "rule": "Any other result, or an unfinished puzzle, starts the run again. Days off don’t.",
+          "value": 1,
+          "best": 1,
+          "medals": [
+            { "id": "perfect_streak_3", "name": "Triple Threat", "tier": "silver", "detail": "Solve 3 puzzles in a row on your first guess.", "target": 3, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "first_guess_run_5", "name": "High Five", "tier": "gold", "detail": "Solve 5 puzzles in a row on your first guess.", "target": 5, "xp": 100, "earnedAt": null, "value": 1 },
+            { "id": "perfect_streak_7", "name": "Seven Straight", "tier": "gold", "detail": "Solve 7 puzzles in a row on your first guess.", "target": 7, "xp": 100, "earnedAt": null, "value": 1 },
+            { "id": "first_guess_run_10", "name": "Ten Out of Ten", "tier": "diamond", "detail": "Solve 10 puzzles in a row on your first guess.", "target": 10, "xp": 250, "earnedAt": null, "value": 1 },
+            { "id": "perfect_streak_14", "name": "Flawless Fortnight", "tier": "diamond", "detail": "Solve 14 puzzles in a row on your first guess.", "target": 14, "xp": 250, "earnedAt": null, "value": 1 }
+          ]
+        },
+        {
+          "id": "no-hints",
+          "group": "No hints",
+          "name": "Solved without hints",
+          "rule": "Solve it without opening a hint.",
+          "value": 1,
+          "best": null,
+          "medals": [
+            { "id": "pure_skill_5", "name": "Sharp Mind", "tier": "bronze", "detail": "Solve 5 puzzles without a hint.", "target": 5, "xp": 25, "earnedAt": null, "value": 1 },
+            { "id": "pure_skill_25", "name": "No Assistance Needed", "tier": "silver", "detail": "Solve 25 puzzles without a hint.", "target": 25, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "pure_skill_100", "name": "Hint-Free Zone", "tier": "gold", "detail": "Solve 100 puzzles without a hint.", "target": 100, "xp": 100, "earnedAt": null, "value": 1 },
+            { "id": "no_hints_250", "name": "All My Own Work", "tier": "diamond", "detail": "Solve 250 puzzles without a hint.", "target": 250, "xp": 250, "earnedAt": null, "value": 1 }
+          ]
+        },
+        {
+          "id": "no-hint-run",
+          "group": "No hints",
+          "name": "In a row without hints",
+          "rule": "A hint, a miss or an unfinished puzzle starts the run again. Days off don’t.",
+          "value": 1,
+          "best": 1,
+          "medals": [
+            { "id": "no_hints_streak_5", "name": "Hint-Free Streak", "tier": "bronze", "detail": "Solve 5 puzzles in a row without a hint.", "target": 5, "xp": 25, "earnedAt": null, "value": 1 },
+            { "id": "no_hints_streak_15", "name": "Self-Reliant", "tier": "silver", "detail": "Solve 15 puzzles in a row without a hint.", "target": 15, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "no_hints_streak_30", "name": "Solo Master", "tier": "gold", "detail": "Solve 30 puzzles in a row without a hint.", "target": 30, "xp": 100, "earnedAt": null, "value": 1 }
+          ]
+        },
+        {
+          "id": "streak",
+          "group": "Showing up",
+          "name": "Daily streak",
+          "rule": "Each day you solve adds one. A miss holds your streak, and one day off a week is covered. It keeps counting after the last medal.",
+          "value": 1,
+          "best": 1,
+          "medals": [
+            { "id": "three_day_streak", "name": "Three in a Row", "tier": "bronze", "detail": "Reach a 3-day streak.", "target": 3, "xp": 25, "earnedAt": null, "value": 1 },
+            { "id": "week_streak", "name": "One Full Week", "tier": "bronze", "detail": "Reach a 7-day streak.", "target": 7, "xp": 25, "earnedAt": null, "value": 1 },
+            { "id": "two_week_streak", "name": "Fortnight Fighter", "tier": "silver", "detail": "Reach a 14-day streak.", "target": 14, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "month_streak", "name": "Month Master", "tier": "gold", "detail": "Reach a 30-day streak.", "target": 30, "xp": 100, "earnedAt": null, "value": 1 }
+          ]
+        },
+        {
+          "id": "weeks",
+          "group": "Showing up",
+          "name": "Weeks with three puzzles",
+          "rule": "Finish any three puzzles between Monday and Sunday. Weeks off don’t undo it.",
+          "value": 0,
+          "best": null,
+          "medals": [
+            { "id": "weeks_4", "name": "Regular", "tier": "bronze", "detail": "Finish three or more puzzles in 4 different weeks.", "target": 4, "xp": 25, "earnedAt": null, "value": 0 },
+            { "id": "weeks_12", "name": "Season Ticket", "tier": "silver", "detail": "Finish three or more puzzles in 12 different weeks.", "target": 12, "xp": 50, "earnedAt": null, "value": 0 },
+            { "id": "weeks_26", "name": "Half a Year In", "tier": "gold", "detail": "Finish three or more puzzles in 26 different weeks.", "target": 26, "xp": 100, "earnedAt": null, "value": 0 },
+            { "id": "weeks_52", "name": "Part of the Furniture", "tier": "diamond", "detail": "Finish three or more puzzles in 52 different weeks.", "target": 52, "xp": 250, "earnedAt": null, "value": 0 }
+          ]
+        },
+        {
+          "id": "full-weeks",
+          "group": "Showing up",
+          "name": "Full weeks",
+          "rule": "Finish all seven puzzles from Monday to Sunday.",
+          "value": 0,
+          "best": null,
+          "medals": [
+            { "id": "full_weeks_1", "name": "Seven for Seven", "tier": "silver", "detail": "Finish every puzzle from Monday to Sunday.", "target": 1, "xp": 50, "earnedAt": null, "value": 0 },
+            { "id": "full_weeks_4", "name": "Clean Sweep", "tier": "gold", "detail": "Finish every puzzle in 4 different weeks.", "target": 4, "xp": 100, "earnedAt": null, "value": 0 },
+            { "id": "full_weeks_12", "name": "Clockwork", "tier": "gold", "detail": "Finish every puzzle in 12 different weeks.", "target": 12, "xp": 100, "earnedAt": null, "value": 0 },
+            { "id": "full_weeks_26", "name": "Creature of Habit", "tier": "diamond", "detail": "Finish every puzzle in 26 different weeks.", "target": 26, "xp": 250, "earnedAt": null, "value": 0 }
+          ]
+        },
+        {
+          "id": "third-guess",
+          "group": "Under pressure",
+          "name": "Third-guess saves",
+          "rule": "Solve it on your third and last scored guess.",
+          "value": 0,
+          "best": null,
+          "medals": [
+            { "id": "comeback_king", "name": "Close Call", "tier": "bronze", "detail": "Solve a puzzle on your third guess.", "target": 1, "xp": 25, "earnedAt": null, "value": 0 },
+            { "id": "clutch_player", "name": "Clutch Player", "tier": "bronze", "detail": "Solve 5 puzzles on your third guess.", "target": 5, "xp": 25, "earnedAt": null, "value": 0 },
+            { "id": "clutch_master", "name": "Clutch Master", "tier": "silver", "detail": "Solve 25 puzzles on your third guess.", "target": 25, "xp": 50, "earnedAt": null, "value": 0 }
+          ]
+        },
+        {
+          "id": "bounce-back",
+          "group": "Under pressure",
+          "name": "Bounce backs",
+          "rule": "Solve the next puzzle after a miss.",
+          "value": 0,
+          "best": null,
+          "medals": [
+            { "id": "bounce_back_1", "name": "Back on Track", "tier": "bronze", "detail": "Solve the next puzzle after a miss.", "target": 1, "xp": 25, "earnedAt": null, "value": 0 },
+            { "id": "bounce_back_5", "name": "Short Memory", "tier": "bronze", "detail": "Solve the next puzzle after a miss, 5 times.", "target": 5, "xp": 25, "earnedAt": null, "value": 0 },
+            { "id": "bounce_back_15", "name": "Can’t Keep Me Down", "tier": "silver", "detail": "Solve the next puzzle after a miss, 15 times.", "target": 15, "xp": 50, "earnedAt": null, "value": 0 }
+          ]
+        },
+        {
+          "id": "late-solve",
+          "group": "Under pressure",
+          "name": "Kept going",
+          "rule": "Solve it after your three scored guesses are gone.",
+          "value": 0,
+          "best": null,
+          "medals": [
+            { "id": "late_solve_1", "name": "Didn’t Let Go", "tier": "bronze", "detail": "Keep guessing after the third and solve it.", "target": 1, "xp": 25, "earnedAt": null, "value": 0 },
+            { "id": "late_solve_10", "name": "Saw It Through", "tier": "silver", "detail": "Keep guessing after the third and solve it, 10 times.", "target": 10, "xp": 50, "earnedAt": null, "value": 0 }
+          ]
+        }
+      ],
+      "hidden": {
+        "total": 11,
+        "medals": [],
+        "riddles": [
+          "Three, two…",
+          "Once is luck. Five times is a habit.",
+          "One of each, before the week is out.",
+          "It reads the same from either end.",
+          "Saturdays and Sundays add up.",
+          "Keep counting until you need a third digit.",
+          "An unlucky day, they say.",
+          "A fresh start, and a fresh calendar.",
+          "A date with a puzzle.",
+          "Carve out a minute when the pumpkins are lit.",
+          "Something else to unwrap."
+        ]
+      },
+      "impossible": [
+        { "id": "perfect_seven", "name": "The Perfect Seven", "tier": "impossible", "detail": "Solve every puzzle from Monday to Sunday on your first guess, without a hint.", "target": 7, "xp": 0, "earnedAt": null, "value": 0, "best": 0 },
+        { "id": "clean_thirty", "name": "The Clean Thirty", "tier": "impossible", "detail": "Solve on your first guess for 30 days. You have 3 spare days for anything else.", "target": 30, "xp": 0, "earnedAt": null, "value": 1, "best": 1 },
+        { "id": "flawless_month", "name": "Flawless Month", "tier": "impossible", "detail": "Solve every puzzle in a calendar month within three guesses, without a hint.", "target": 31, "xp": 0, "earnedAt": null, "value": 0, "best": 0 },
+        { "id": "unaided_hundred", "name": "The Unaided Hundred", "tier": "impossible", "detail": "Solve within three guesses, without a hint, for 100 days. You have 10 spare days for anything else.", "target": 100, "xp": 0, "earnedAt": null, "value": 1, "best": 1 },
+        { "id": "long_game", "name": "The Long Game", "tier": "impossible", "detail": "Solve a whole week, Monday to Sunday, within three guesses and without a hint. Do it in 26 different weeks.", "target": 26, "xp": 0, "earnedAt": null, "value": 0, "best": 0 },
+        { "id": "puzzle_legend", "name": "Puzzle Legend", "tier": "impossible", "detail": "Solve 1,000 daily puzzles.", "target": 1000, "xp": 0, "earnedAt": null, "value": 1, "best": 1 },
+        { "id": "full_set", "name": "The Full Set", "tier": "impossible", "detail": "Earn every medal on every ladder.", "target": 53, "xp": 0, "earnedAt": null, "value": 2, "best": 2 }
+      ],
+      "retired": []
+    }
+  },
+  "newRank": {
+    "asOfPuzzleDate": "2026-10-25",
+    "currentWeekStart": "2026-10-19",
+    "currentWeekEnd": "2026-10-25",
+    "summary": {
+      "totalXP": 4650,
+      "level": 18,
+      "xpIntoLevel": 50,
+      "finishes": 30,
+      "solves": 27,
+      "firstGuessSolves": 14,
+      "unassistedSolves": 19,
+      "completedThisWeek": 7,
+      "badges": [
+        "first-finish",
+        "first-guess-solve",
+        "three-unassisted-solves",
+        "seven-finishes"
+      ]
+    },
+    "weeklyTrailReward": { "weekStart": "2026-10-19", "bonusXP": 50, "earned": true },
+    "recentEntries": [
+      { "puzzleDate": "2026-10-25", "puzzleId": "daily-2026-10-25", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-25T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-24", "puzzleId": "daily-2026-10-24", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-24T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-23", "puzzleId": "daily-2026-10-23", "outcome": "solved", "attempts": 2, "hintCount": 1, "completedAt": "2026-10-23T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-22", "puzzleId": "daily-2026-10-22", "outcome": "failed", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-22T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-21", "puzzleId": "daily-2026-10-21", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-21T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-20", "puzzleId": "daily-2026-10-20", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-10-20T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-19", "puzzleId": "daily-2026-10-19", "outcome": "solved", "attempts": 3, "hintCount": 2, "completedAt": "2026-10-19T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-18", "puzzleId": "daily-2026-10-18", "outcome": "solved", "attempts": 1, "hintCount": 1, "completedAt": "2026-10-18T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-17", "puzzleId": "daily-2026-10-17", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-10-17T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-16", "puzzleId": "daily-2026-10-16", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-16T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-15", "puzzleId": "daily-2026-10-15", "outcome": "solved", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-15T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-14", "puzzleId": "daily-2026-10-14", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-14T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-13", "puzzleId": "daily-2026-10-13", "outcome": "failed", "attempts": 3, "hintCount": 2, "completedAt": "2026-10-13T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-12", "puzzleId": "daily-2026-10-12", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-10-12T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-11", "puzzleId": "daily-2026-10-11", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-11T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-10", "puzzleId": "daily-2026-10-10", "outcome": "solved", "attempts": 1, "hintCount": 1, "completedAt": "2026-10-10T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-09", "puzzleId": "daily-2026-10-09", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-10-09T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-08", "puzzleId": "daily-2026-10-08", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-08T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-07", "puzzleId": "daily-2026-10-07", "outcome": "solved", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-07T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-06", "puzzleId": "daily-2026-10-06", "outcome": "solved", "attempts": 4, "hintCount": 2, "completedAt": "2026-10-06T17:10:00.000Z", "timeZone": "America/Los_Angeles", "playMode": "extended" },
+      { "puzzleDate": "2026-10-05", "puzzleId": "daily-2026-10-05", "outcome": "solved", "attempts": 1, "hintCount": 1, "completedAt": "2026-10-05T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-04", "puzzleId": "daily-2026-10-04", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-04T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-03", "puzzleId": "daily-2026-10-03", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-10-03T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-02", "puzzleId": "daily-2026-10-02", "outcome": "failed", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-02T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-01", "puzzleId": "daily-2026-10-01", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-01T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-30", "puzzleId": "daily-2026-09-30", "outcome": "solved", "attempts": 2, "hintCount": 2, "completedAt": "2026-09-30T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-29", "puzzleId": "daily-2026-09-29", "outcome": "solved", "attempts": 3, "hintCount": 0, "completedAt": "2026-09-29T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-28", "puzzleId": "daily-2026-09-28", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-09-28T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-27", "puzzleId": "daily-2026-09-27", "outcome": "solved", "attempts": 2, "hintCount": 1, "completedAt": "2026-09-27T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-26", "puzzleId": "daily-2026-09-26", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-09-26T17:10:00.000Z", "timeZone": "America/Los_Angeles" }
+    ],
+    "backfill": { "status": "complete" },
+    "progression": {
+      "version": 1,
+      "evaluatedAt": "2026-10-26T03:30:00.000Z",
+      "xp": { "total": 4650, "level": 18, "intoLevel": 50, "forLevel": 300 },
+      "rank": {
+        "index": 6,
+        "name": "Code cracker",
+        "level": 18,
+        "emblem": {
+          "points": 6,
+          "steps": [
+            1,
+            3
+          ]
+        },
+        "next": {
+          "index": 7,
+          "name": "Word alchemist",
+          "level": 27,
+          "emblem": {
+            "points": 7,
+            "steps": [
+              3
+            ]
+          }
+        }
+      },
+      "ranks": [
+        {
+          "index": 1,
+          "name": "Curious mind",
+          "level": 1,
+          "emblem": {
+            "points": 1,
+            "steps": []
+          }
+        },
+        {
+          "index": 2,
+          "name": "Clue catcher",
+          "level": 2,
+          "emblem": {
+            "points": 2,
+            "steps": [
+              1
+            ]
+          }
+        },
+        {
+          "index": 3,
+          "name": "Pattern finder",
+          "level": 4,
+          "emblem": {
+            "points": 3,
+            "steps": [
+              1
+            ]
+          }
+        },
+        {
+          "index": 4,
+          "name": "Connection maker",
+          "level": 7,
+          "emblem": {
+            "points": 4,
+            "steps": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "index": 5,
+          "name": "Aha expert",
+          "level": 11,
+          "emblem": {
+            "points": 5,
+            "steps": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "index": 6,
+          "name": "Code cracker",
+          "level": 18,
+          "emblem": {
+            "points": 6,
+            "steps": [
+              1,
+              3
+            ]
+          }
+        },
+        {
+          "index": 7,
+          "name": "Word alchemist",
+          "level": 27,
+          "emblem": {
+            "points": 7,
+            "steps": [
+              3
+            ]
+          }
+        },
+        {
+          "index": 8,
+          "name": "Lateral thinker",
+          "level": 40,
+          "emblem": {
+            "points": 8,
+            "steps": [
+              3
+            ]
+          }
+        },
+        {
+          "index": 9,
+          "name": "Riddle sage",
+          "level": 60,
+          "emblem": {
+            "points": 9,
+            "steps": [
+              4
+            ]
+          }
+        },
+        {
+          "index": 10,
+          "name": "Rebus master",
+          "level": 90,
+          "emblem": {
+            "points": 10,
+            "steps": [
+              3
+            ]
+          }
+        },
+        {
+          "index": 11,
+          "name": "Grand master",
+          "level": 130,
+          "emblem": {
+            "points": 11,
+            "steps": [
+              4
+            ]
+          }
+        },
+        {
+          "index": 12,
+          "name": "Mastermind",
+          "level": 180,
+          "emblem": {
+            "points": 12,
+            "steps": [
+              5
+            ]
+          }
+        },
+        {
+          "index": 13,
+          "name": "Living legend",
+          "level": 250,
+          "emblem": {
+            "points": 13,
+            "steps": [
+              5
+            ]
+          }
+        },
+        {
+          "index": 14,
+          "name": "The Rebuzzler",
+          "level": 365,
+          "emblem": {
+            "points": 14,
+            "steps": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          }
+        }
+      ],
+      "xpRules": [
+        { "id": "solved", "label": "Solve the daily puzzle", "xp": 100 },
+        { "id": "finished", "label": "Finish without solving it", "xp": 25 },
+        { "id": "first-guess", "label": "Solve it on your first guess", "xp": 25 },
+        { "id": "no-hints", "label": "Solve it without a hint", "xp": 25 },
+        { "id": "three-days", "label": "Finish your third puzzle of the week", "xp": 50 },
+        { "id": "welcome-back", "label": "Return after two or more days off", "xp": 25 }
+      ],
+      "today": {
+        "puzzleDate": "2026-10-25",
+        "solved": true,
+        "xp": 250,
+        "lines": [
+          { "id": "solved", "label": "Solved", "xp": 100 },
+          { "id": "first-guess", "label": "First guess", "xp": 25 },
+          { "id": "no-hints", "label": "No hints", "xp": 25 },
+          { "id": "full_weeks_4", "label": "Clean Sweep", "xp": 100 }
+        ]
+      },
+      "fresh": {
+        "medals": [
+          { "id": "full_weeks_4", "name": "Clean Sweep", "tier": "gold", "detail": "You finished every puzzle in 4 different weeks.", "target": 4, "xp": 100, "earnedAt": "2026-10-25T17:10:00.000Z" }
+        ],
+        "levels": { "from": 17, "to": 18 },
+        "rank": {
+          "index": 6,
+          "name": "Code cracker",
+          "level": 18,
+          "emblem": {
+            "points": 6,
+            "steps": [
+              1,
+              3
+            ]
+          }
+        },
+        "hero": { "kind": "rank" }
+      },
+      "welcome": null,
+      "next": [
+        { "id": "month_streak", "ladderId": "streak", "name": "Month Master", "tier": "gold", "detail": "Reach a 30-day streak.", "value": 27, "target": 30 },
+        { "id": "pure_skill_25", "ladderId": "no-hints", "name": "No Assistance Needed", "tier": "silver", "detail": "Solve 25 puzzles without a hint.", "value": 19, "target": 25 },
+        { "id": "perfect_streak_3", "ladderId": "first-guess-run", "name": "Triple Threat", "tier": "silver", "detail": "Solve 3 puzzles in a row on your first guess.", "value": 2, "target": 3 }
+      ],
+      "counts": { "earned": 17, "total": 53 },
+      "marks": 0,
+      "ladders": [
+        {
+          "id": "solves",
+          "group": "Solving",
+          "name": "Puzzles solved",
+          "rule": "Every daily puzzle you solve counts, however many guesses it takes.",
+          "value": 27,
+          "best": null,
+          "medals": [
+            { "id": "first_steps", "name": "First Steps", "tier": "bronze", "detail": "You solved your first daily puzzle.", "target": 1, "xp": 25, "earnedAt": "2026-09-26T17:10:00.000Z", "value": 27 },
+            { "id": "getting_started", "name": "Getting Started", "tier": "bronze", "detail": "You solved 5 daily puzzles.", "target": 5, "xp": 25, "earnedAt": "2026-09-30T17:10:00.000Z", "value": 27 },
+            { "id": "puzzle_apprentice", "name": "Puzzle Apprentice", "tier": "bronze", "detail": "You solved 10 daily puzzles.", "target": 10, "xp": 25, "earnedAt": "2026-10-06T17:10:00.000Z", "value": 27 },
+            { "id": "puzzle_solver", "name": "Puzzle Solver", "tier": "silver", "detail": "You solved 25 daily puzzles.", "target": 25, "xp": 50, "earnedAt": "2026-10-23T17:10:00.000Z", "value": 27 },
+            { "id": "half_century", "name": "Half Century", "tier": "silver", "detail": "Solve 50 daily puzzles.", "target": 50, "xp": 50, "earnedAt": null, "value": 27 },
+            { "id": "century_club", "name": "Century Club", "tier": "gold", "detail": "Solve 100 daily puzzles.", "target": 100, "xp": 100, "earnedAt": null, "value": 27 },
+            { "id": "puzzle_enthusiast", "name": "Puzzle Enthusiast", "tier": "gold", "detail": "Solve 200 daily puzzles.", "target": 200, "xp": 100, "earnedAt": null, "value": 27 },
+            { "id": "solves_365", "name": "A Year of Answers", "tier": "diamond", "detail": "Solve 365 daily puzzles.", "target": 365, "xp": 250, "earnedAt": null, "value": 27 },
+            { "id": "puzzle_master", "name": "Puzzle Master", "tier": "diamond", "detail": "Solve 500 daily puzzles.", "target": 500, "xp": 250, "earnedAt": null, "value": 27 }
+          ]
+        },
+        {
+          "id": "solve-run",
+          "group": "Solving",
+          "name": "Solved in a row",
+          "rule": "Each within three guesses. A miss, a later solve or an unfinished puzzle starts the run again. Days off don’t.",
+          "value": 3,
+          "best": 8,
+          "medals": [
+            { "id": "solve_run_5", "name": "On a Roll", "tier": "bronze", "detail": "You solved 5 puzzles in a row, each within three guesses.", "target": 5, "xp": 25, "earnedAt": "2026-09-30T17:10:00.000Z", "value": 3 },
+            { "id": "solve_run_10", "name": "Double Figures", "tier": "silver", "detail": "Solve 10 puzzles in a row, each within three guesses.", "target": 10, "xp": 50, "earnedAt": null, "value": 3 },
+            { "id": "solve_run_25", "name": "Locked In", "tier": "gold", "detail": "Solve 25 puzzles in a row, each within three guesses.", "target": 25, "xp": 100, "earnedAt": null, "value": 3 }
+          ]
+        },
+        {
+          "id": "solve-rate",
+          "group": "Solving",
+          "name": "Solve rate",
+          "rule": "Only your most recent puzzles count, so a slow start never holds you back.",
+          "value": 26,
+          "best": null,
+          "medals": [
+            { "id": "win_rate_70", "name": "Consistent Winner", "tier": "silver", "detail": "Solve 35 of your last 50 puzzles within three guesses.", "target": 35, "xp": 50, "earnedAt": null, "value": 26 },
+            { "id": "win_rate_80", "name": "Dominant Force", "tier": "gold", "detail": "Solve 80 of your last 100 puzzles within three guesses.", "target": 80, "xp": 100, "earnedAt": null, "value": 26 },
+            { "id": "solve_rate_95", "name": "Razor Sharp", "tier": "diamond", "detail": "Solve 95 of your last 100 puzzles within three guesses.", "target": 95, "xp": 250, "earnedAt": null, "value": 26 },
+            { "id": "win_rate_90", "name": "Near Perfect Record", "tier": "diamond", "detail": "Solve 180 of your last 200 puzzles within three guesses.", "target": 180, "xp": 250, "earnedAt": null, "value": 26 }
+          ]
+        },
+        {
+          "id": "first-guess",
+          "group": "First guess",
+          "name": "First-guess solves",
+          "rule": "Solve it before any wrong guess.",
+          "value": 14,
+          "best": null,
+          "medals": [
+            { "id": "first_perfect", "name": "Nailed It!", "tier": "bronze", "detail": "You solved a puzzle on your first guess.", "target": 1, "xp": 25, "earnedAt": "2026-09-26T17:10:00.000Z", "value": 14 },
+            { "id": "perfectionist_10", "name": "Perfectionist", "tier": "silver", "detail": "You solved 10 puzzles on your first guess.", "target": 10, "xp": 50, "earnedAt": "2026-10-16T17:10:00.000Z", "value": 14 },
+            { "id": "perfectionist_50", "name": "Flawless", "tier": "gold", "detail": "Solve 50 puzzles on your first guess.", "target": 50, "xp": 100, "earnedAt": null, "value": 14 },
+            { "id": "perfectionist_100", "name": "Untouchable", "tier": "diamond", "detail": "Solve 100 puzzles on your first guess.", "target": 100, "xp": 250, "earnedAt": null, "value": 14 },
+            { "id": "first_guess_250", "name": "Mind Reader", "tier": "diamond", "detail": "Solve 250 puzzles on your first guess.", "target": 250, "xp": 250, "earnedAt": null, "value": 14 }
+          ]
+        },
+        {
+          "id": "first-guess-run",
+          "group": "First guess",
+          "name": "First guesses in a row",
+          "rule": "Any other result, or an unfinished puzzle, starts the run again. Days off don’t.",
+          "value": 2,
+          "best": 2,
+          "medals": [
+            { "id": "perfect_streak_3", "name": "Triple Threat", "tier": "silver", "detail": "Solve 3 puzzles in a row on your first guess.", "target": 3, "xp": 50, "earnedAt": null, "value": 2 },
+            { "id": "first_guess_run_5", "name": "High Five", "tier": "gold", "detail": "Solve 5 puzzles in a row on your first guess.", "target": 5, "xp": 100, "earnedAt": null, "value": 2 },
+            { "id": "perfect_streak_7", "name": "Seven Straight", "tier": "gold", "detail": "Solve 7 puzzles in a row on your first guess.", "target": 7, "xp": 100, "earnedAt": null, "value": 2 },
+            { "id": "first_guess_run_10", "name": "Ten Out of Ten", "tier": "diamond", "detail": "Solve 10 puzzles in a row on your first guess.", "target": 10, "xp": 250, "earnedAt": null, "value": 2 },
+            { "id": "perfect_streak_14", "name": "Flawless Fortnight", "tier": "diamond", "detail": "Solve 14 puzzles in a row on your first guess.", "target": 14, "xp": 250, "earnedAt": null, "value": 2 }
+          ]
+        },
+        {
+          "id": "no-hints",
+          "group": "No hints",
+          "name": "Solved without hints",
+          "rule": "Solve it without opening a hint.",
+          "value": 19,
+          "best": null,
+          "medals": [
+            { "id": "pure_skill_5", "name": "Sharp Mind", "tier": "bronze", "detail": "You solved 5 puzzles without a hint.", "target": 5, "xp": 25, "earnedAt": "2026-10-03T17:10:00.000Z", "value": 19 },
+            { "id": "pure_skill_25", "name": "No Assistance Needed", "tier": "silver", "detail": "Solve 25 puzzles without a hint.", "target": 25, "xp": 50, "earnedAt": null, "value": 19 },
+            { "id": "pure_skill_100", "name": "Hint-Free Zone", "tier": "gold", "detail": "Solve 100 puzzles without a hint.", "target": 100, "xp": 100, "earnedAt": null, "value": 19 },
+            { "id": "no_hints_250", "name": "All My Own Work", "tier": "diamond", "detail": "Solve 250 puzzles without a hint.", "target": 250, "xp": 250, "earnedAt": null, "value": 19 }
+          ]
+        },
+        {
+          "id": "no-hint-run",
+          "group": "No hints",
+          "name": "In a row without hints",
+          "rule": "A hint, a miss or an unfinished puzzle starts the run again. Days off don’t.",
+          "value": 2,
+          "best": 4,
+          "medals": [
+            { "id": "no_hints_streak_5", "name": "Hint-Free Streak", "tier": "bronze", "detail": "Solve 5 puzzles in a row without a hint.", "target": 5, "xp": 25, "earnedAt": null, "value": 2 },
+            { "id": "no_hints_streak_15", "name": "Self-Reliant", "tier": "silver", "detail": "Solve 15 puzzles in a row without a hint.", "target": 15, "xp": 50, "earnedAt": null, "value": 2 },
+            { "id": "no_hints_streak_30", "name": "Solo Master", "tier": "gold", "detail": "Solve 30 puzzles in a row without a hint.", "target": 30, "xp": 100, "earnedAt": null, "value": 2 }
+          ]
+        },
+        {
+          "id": "streak",
+          "group": "Showing up",
+          "name": "Daily streak",
+          "rule": "Each day you solve adds one. A miss holds your streak, and one day off a week is covered. It keeps counting after the last medal.",
+          "value": 27,
+          "best": 27,
+          "medals": [
+            { "id": "three_day_streak", "name": "Three in a Row", "tier": "bronze", "detail": "You reached a 3-day streak.", "target": 3, "xp": 25, "earnedAt": "2026-09-28T17:10:00.000Z", "value": 27 },
+            { "id": "week_streak", "name": "One Full Week", "tier": "bronze", "detail": "You reached a 7-day streak.", "target": 7, "xp": 25, "earnedAt": "2026-10-03T17:10:00.000Z", "value": 27 },
+            { "id": "two_week_streak", "name": "Fortnight Fighter", "tier": "silver", "detail": "You reached a 14-day streak.", "target": 14, "xp": 50, "earnedAt": "2026-10-10T17:10:00.000Z", "value": 27 },
+            { "id": "month_streak", "name": "Month Master", "tier": "gold", "detail": "Reach a 30-day streak.", "target": 30, "xp": 100, "earnedAt": null, "value": 27 }
+          ]
+        },
+        {
+          "id": "weeks",
+          "group": "Showing up",
+          "name": "Weeks with three puzzles",
+          "rule": "Finish any three puzzles between Monday and Sunday. Weeks off don’t undo it.",
+          "value": 4,
+          "best": null,
+          "medals": [
+            { "id": "weeks_4", "name": "Regular", "tier": "bronze", "detail": "You finished three or more puzzles in 4 different weeks.", "target": 4, "xp": 25, "earnedAt": "2026-10-21T17:10:00.000Z", "value": 4 },
+            { "id": "weeks_12", "name": "Season Ticket", "tier": "silver", "detail": "Finish three or more puzzles in 12 different weeks.", "target": 12, "xp": 50, "earnedAt": null, "value": 4 },
+            { "id": "weeks_26", "name": "Half a Year In", "tier": "gold", "detail": "Finish three or more puzzles in 26 different weeks.", "target": 26, "xp": 100, "earnedAt": null, "value": 4 },
+            { "id": "weeks_52", "name": "Part of the Furniture", "tier": "diamond", "detail": "Finish three or more puzzles in 52 different weeks.", "target": 52, "xp": 250, "earnedAt": null, "value": 4 }
+          ]
+        },
+        {
+          "id": "full-weeks",
+          "group": "Showing up",
+          "name": "Full weeks",
+          "rule": "Finish all seven puzzles from Monday to Sunday.",
+          "value": 4,
+          "best": null,
+          "medals": [
+            { "id": "full_weeks_1", "name": "Seven for Seven", "tier": "silver", "detail": "You finished every puzzle from Monday to Sunday.", "target": 1, "xp": 50, "earnedAt": "2026-10-04T17:10:00.000Z", "value": 4 },
+            { "id": "full_weeks_4", "name": "Clean Sweep", "tier": "gold", "detail": "You finished every puzzle in 4 different weeks.", "target": 4, "xp": 100, "earnedAt": "2026-10-25T17:10:00.000Z", "value": 4 },
+            { "id": "full_weeks_12", "name": "Clockwork", "tier": "gold", "detail": "Finish every puzzle in 12 different weeks.", "target": 12, "xp": 100, "earnedAt": null, "value": 4 },
+            { "id": "full_weeks_26", "name": "Creature of Habit", "tier": "diamond", "detail": "Finish every puzzle in 26 different weeks.", "target": 26, "xp": 250, "earnedAt": null, "value": 4 }
+          ]
+        },
+        {
+          "id": "third-guess",
+          "group": "Under pressure",
+          "name": "Third-guess saves",
+          "rule": "Solve it on your third and last scored guess.",
+          "value": 4,
+          "best": null,
+          "medals": [
+            { "id": "comeback_king", "name": "Close Call", "tier": "bronze", "detail": "You solved a puzzle on your third guess.", "target": 1, "xp": 25, "earnedAt": "2026-09-29T17:10:00.000Z", "value": 4 },
+            { "id": "clutch_player", "name": "Clutch Player", "tier": "bronze", "detail": "Solve 5 puzzles on your third guess.", "target": 5, "xp": 25, "earnedAt": null, "value": 4 },
+            { "id": "clutch_master", "name": "Clutch Master", "tier": "silver", "detail": "Solve 25 puzzles on your third guess.", "target": 25, "xp": 50, "earnedAt": null, "value": 4 }
+          ]
+        },
+        {
+          "id": "bounce-back",
+          "group": "Under pressure",
+          "name": "Bounce backs",
+          "rule": "Solve the next puzzle after a miss.",
+          "value": 3,
+          "best": null,
+          "medals": [
+            { "id": "bounce_back_1", "name": "Back on Track", "tier": "bronze", "detail": "You missed one, came back and solved the next.", "target": 1, "xp": 25, "earnedAt": "2026-10-03T17:10:00.000Z", "value": 3 },
+            { "id": "bounce_back_5", "name": "Short Memory", "tier": "bronze", "detail": "Solve the next puzzle after a miss, 5 times.", "target": 5, "xp": 25, "earnedAt": null, "value": 3 },
+            { "id": "bounce_back_15", "name": "Can’t Keep Me Down", "tier": "silver", "detail": "Solve the next puzzle after a miss, 15 times.", "target": 15, "xp": 50, "earnedAt": null, "value": 3 }
+          ]
+        },
+        {
+          "id": "late-solve",
+          "group": "Under pressure",
+          "name": "Kept going",
+          "rule": "Solve it after your three scored guesses are gone.",
+          "value": 1,
+          "best": null,
+          "medals": [
+            { "id": "late_solve_1", "name": "Didn’t Let Go", "tier": "bronze", "detail": "Three guesses weren’t enough, so you kept going and solved it.", "target": 1, "xp": 25, "earnedAt": "2026-10-06T17:10:00.000Z", "value": 1 },
+            { "id": "late_solve_10", "name": "Saw It Through", "tier": "silver", "detail": "Keep guessing after the third and solve it, 10 times.", "target": 10, "xp": 50, "earnedAt": null, "value": 1 }
+          ]
+        }
+      ],
+      "hidden": {
+        "total": 11,
+        "medals": [
+          { "id": "countdown", "name": "Countdown", "tier": "hidden", "detail": "You solved in three guesses, then two, then one.", "target": 1, "xp": 50, "earnedAt": "2026-10-01T17:10:00.000Z" },
+          { "id": "full_house", "name": "Full House", "tier": "hidden", "detail": "You solved on the first, second and third guess in one week.", "target": 1, "xp": 50, "earnedAt": "2026-09-30T17:10:00.000Z" }
+        ],
+        "riddles": [
+          "Once is luck. Five times is a habit.",
+          "It reads the same from either end.",
+          "Saturdays and Sundays add up.",
+          "Keep counting until you need a third digit.",
+          "An unlucky day, they say.",
+          "A fresh start, and a fresh calendar.",
+          "A date with a puzzle.",
+          "Carve out a minute when the pumpkins are lit.",
+          "Something else to unwrap."
+        ]
+      },
+      "impossible": [
+        { "id": "perfect_seven", "name": "The Perfect Seven", "tier": "impossible", "detail": "Solve every puzzle from Monday to Sunday on your first guess, without a hint.", "target": 7, "xp": 0, "earnedAt": null, "value": 0, "best": 1 },
+        { "id": "clean_thirty", "name": "The Clean Thirty", "tier": "impossible", "detail": "Solve on your first guess for 30 days. You have 1 spare day left.", "target": 30, "xp": 0, "earnedAt": null, "value": 5, "best": 8 },
+        { "id": "flawless_month", "name": "Flawless Month", "tier": "impossible", "detail": "Solve every puzzle in a calendar month within three guesses, without a hint.", "target": 31, "xp": 0, "earnedAt": null, "value": 0, "best": 1 },
+        { "id": "unaided_hundred", "name": "The Unaided Hundred", "tier": "impossible", "detail": "Solve within three guesses, without a hint, for 100 days. You have no spare days left.", "target": 100, "xp": 0, "earnedAt": null, "value": 28, "best": 28 },
+        { "id": "long_game", "name": "The Long Game", "tier": "impossible", "detail": "Solve a whole week, Monday to Sunday, within three guesses and without a hint. Do it in 26 different weeks.", "target": 26, "xp": 0, "earnedAt": null, "value": 0, "best": 0 },
+        { "id": "puzzle_legend", "name": "Puzzle Legend", "tier": "impossible", "detail": "Solve 1,000 daily puzzles.", "target": 1000, "xp": 0, "earnedAt": null, "value": 27, "best": 27 },
+        { "id": "full_set", "name": "The Full Set", "tier": "impossible", "detail": "Earn every medal on every ladder.", "target": 53, "xp": 0, "earnedAt": null, "value": 17, "best": 17 }
+      ],
+      "retired": []
+    }
+  },
+  "firstLook": {
+    "asOfPuzzleDate": "2026-10-25",
+    "currentWeekStart": "2026-10-19",
+    "currentWeekEnd": "2026-10-25",
+    "summary": {
+      "totalXP": 18400,
+      "level": 64,
+      "xpIntoLevel": 0,
+      "finishes": 120,
+      "solves": 108,
+      "firstGuessSolves": 54,
+      "unassistedSolves": 73,
+      "completedThisWeek": 6,
+      "badges": [
+        "first-finish",
+        "first-guess-solve",
+        "three-unassisted-solves",
+        "seven-finishes"
+      ]
+    },
+    "weeklyTrailReward": { "weekStart": "2026-10-19", "bonusXP": 50, "earned": true },
+    "recentEntries": [
+      { "puzzleDate": "2026-10-24", "puzzleId": "daily-2026-10-24", "outcome": "solved", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-24T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-23", "puzzleId": "daily-2026-10-23", "outcome": "solved", "attempts": 1, "hintCount": 1, "completedAt": "2026-10-23T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-22", "puzzleId": "daily-2026-10-22", "outcome": "failed", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-22T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-21", "puzzleId": "daily-2026-10-21", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-10-21T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-20", "puzzleId": "daily-2026-10-20", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-20T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-19", "puzzleId": "daily-2026-10-19", "outcome": "solved", "attempts": 1, "hintCount": 2, "completedAt": "2026-10-19T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-18", "puzzleId": "daily-2026-10-18", "outcome": "solved", "attempts": 2, "hintCount": 1, "completedAt": "2026-10-18T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-17", "puzzleId": "daily-2026-10-17", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-17T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-16", "puzzleId": "daily-2026-10-16", "outcome": "solved", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-16T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-15", "puzzleId": "daily-2026-10-15", "outcome": "solved", "attempts": 4, "hintCount": 0, "completedAt": "2026-10-15T17:10:00.000Z", "timeZone": "America/Los_Angeles", "playMode": "extended" },
+      { "puzzleDate": "2026-10-14", "puzzleId": "daily-2026-10-14", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-14T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-13", "puzzleId": "daily-2026-10-13", "outcome": "solved", "attempts": 1, "hintCount": 2, "completedAt": "2026-10-13T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-12", "puzzleId": "daily-2026-10-12", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-10-12T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-11", "puzzleId": "daily-2026-10-11", "outcome": "failed", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-11T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-10", "puzzleId": "daily-2026-10-10", "outcome": "solved", "attempts": 1, "hintCount": 1, "completedAt": "2026-10-10T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-09", "puzzleId": "daily-2026-10-09", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-10-09T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-08", "puzzleId": "daily-2026-10-08", "outcome": "solved", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-08T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-07", "puzzleId": "daily-2026-10-07", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-07T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-06", "puzzleId": "daily-2026-10-06", "outcome": "solved", "attempts": 2, "hintCount": 2, "completedAt": "2026-10-06T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-05", "puzzleId": "daily-2026-10-05", "outcome": "solved", "attempts": 1, "hintCount": 1, "completedAt": "2026-10-05T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-04", "puzzleId": "daily-2026-10-04", "outcome": "solved", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-04T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-03", "puzzleId": "daily-2026-10-03", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-10-03T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-02", "puzzleId": "daily-2026-10-02", "outcome": "failed", "attempts": 3, "hintCount": 0, "completedAt": "2026-10-02T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-10-01", "puzzleId": "daily-2026-10-01", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-10-01T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-30", "puzzleId": "daily-2026-09-30", "outcome": "solved", "attempts": 1, "hintCount": 2, "completedAt": "2026-09-30T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-29", "puzzleId": "daily-2026-09-29", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-09-29T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-28", "puzzleId": "daily-2026-09-28", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-09-28T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-27", "puzzleId": "daily-2026-09-27", "outcome": "solved", "attempts": 1, "hintCount": 1, "completedAt": "2026-09-27T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-26", "puzzleId": "daily-2026-09-26", "outcome": "solved", "attempts": 3, "hintCount": 0, "completedAt": "2026-09-26T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-25", "puzzleId": "daily-2026-09-25", "outcome": "solved", "attempts": 4, "hintCount": 0, "completedAt": "2026-09-25T17:10:00.000Z", "timeZone": "America/Los_Angeles", "playMode": "extended" },
+      { "puzzleDate": "2026-09-24", "puzzleId": "daily-2026-09-24", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-09-24T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-23", "puzzleId": "daily-2026-09-23", "outcome": "solved", "attempts": 1, "hintCount": 2, "completedAt": "2026-09-23T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-22", "puzzleId": "daily-2026-09-22", "outcome": "solved", "attempts": 2, "hintCount": 1, "completedAt": "2026-09-22T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-21", "puzzleId": "daily-2026-09-21", "outcome": "failed", "attempts": 3, "hintCount": 0, "completedAt": "2026-09-21T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-20", "puzzleId": "daily-2026-09-20", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-09-20T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-19", "puzzleId": "daily-2026-09-19", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-09-19T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-18", "puzzleId": "daily-2026-09-18", "outcome": "solved", "attempts": 3, "hintCount": 0, "completedAt": "2026-09-18T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-17", "puzzleId": "daily-2026-09-17", "outcome": "solved", "attempts": 1, "hintCount": 2, "completedAt": "2026-09-17T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-16", "puzzleId": "daily-2026-09-16", "outcome": "solved", "attempts": 2, "hintCount": 0, "completedAt": "2026-09-16T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-15", "puzzleId": "daily-2026-09-15", "outcome": "solved", "attempts": 1, "hintCount": 0, "completedAt": "2026-09-15T17:10:00.000Z", "timeZone": "America/Los_Angeles" },
+      { "puzzleDate": "2026-09-14", "puzzleId": "daily-2026-09-14", "outcome": "solved", "attempts": 3, "hintCount": 1, "completedAt": "2026-09-14T17:10:00.000Z", "timeZone": "America/Los_Angeles" }
+    ],
+    "backfill": { "status": "complete" },
+    "progression": {
+      "version": 1,
+      "evaluatedAt": "2026-10-26T03:30:00.000Z",
+      "xp": { "total": 18400, "level": 64, "intoLevel": 0, "forLevel": 300 },
+      "rank": {
+        "index": 9,
+        "name": "Riddle sage",
+        "level": 60,
+        "emblem": {
+          "points": 9,
+          "steps": [
+            4
+          ]
+        },
+        "next": {
+          "index": 10,
+          "name": "Rebus master",
+          "level": 90,
+          "emblem": {
+            "points": 10,
+            "steps": [
+              3
+            ]
+          }
+        }
+      },
+      "ranks": [
+        {
+          "index": 1,
+          "name": "Curious mind",
+          "level": 1,
+          "emblem": {
+            "points": 1,
+            "steps": []
+          }
+        },
+        {
+          "index": 2,
+          "name": "Clue catcher",
+          "level": 2,
+          "emblem": {
+            "points": 2,
+            "steps": [
+              1
+            ]
+          }
+        },
+        {
+          "index": 3,
+          "name": "Pattern finder",
+          "level": 4,
+          "emblem": {
+            "points": 3,
+            "steps": [
+              1
+            ]
+          }
+        },
+        {
+          "index": 4,
+          "name": "Connection maker",
+          "level": 7,
+          "emblem": {
+            "points": 4,
+            "steps": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "index": 5,
+          "name": "Aha expert",
+          "level": 11,
+          "emblem": {
+            "points": 5,
+            "steps": [
+              1,
+              2
+            ]
+          }
+        },
+        {
+          "index": 6,
+          "name": "Code cracker",
+          "level": 18,
+          "emblem": {
+            "points": 6,
+            "steps": [
+              1,
+              3
+            ]
+          }
+        },
+        {
+          "index": 7,
+          "name": "Word alchemist",
+          "level": 27,
+          "emblem": {
+            "points": 7,
+            "steps": [
+              3
+            ]
+          }
+        },
+        {
+          "index": 8,
+          "name": "Lateral thinker",
+          "level": 40,
+          "emblem": {
+            "points": 8,
+            "steps": [
+              3
+            ]
+          }
+        },
+        {
+          "index": 9,
+          "name": "Riddle sage",
+          "level": 60,
+          "emblem": {
+            "points": 9,
+            "steps": [
+              4
+            ]
+          }
+        },
+        {
+          "index": 10,
+          "name": "Rebus master",
+          "level": 90,
+          "emblem": {
+            "points": 10,
+            "steps": [
+              3
+            ]
+          }
+        },
+        {
+          "index": 11,
+          "name": "Grand master",
+          "level": 130,
+          "emblem": {
+            "points": 11,
+            "steps": [
+              4
+            ]
+          }
+        },
+        {
+          "index": 12,
+          "name": "Mastermind",
+          "level": 180,
+          "emblem": {
+            "points": 12,
+            "steps": [
+              5
+            ]
+          }
+        },
+        {
+          "index": 13,
+          "name": "Living legend",
+          "level": 250,
+          "emblem": {
+            "points": 13,
+            "steps": [
+              5
+            ]
+          }
+        },
+        {
+          "index": 14,
+          "name": "The Rebuzzler",
+          "level": 365,
+          "emblem": {
+            "points": 14,
+            "steps": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ]
+          }
+        }
+      ],
+      "xpRules": [
+        { "id": "solved", "label": "Solve the daily puzzle", "xp": 100 },
+        { "id": "finished", "label": "Finish without solving it", "xp": 25 },
+        { "id": "first-guess", "label": "Solve it on your first guess", "xp": 25 },
+        { "id": "no-hints", "label": "Solve it without a hint", "xp": 25 },
+        { "id": "three-days", "label": "Finish your third puzzle of the week", "xp": 50 },
+        { "id": "welcome-back", "label": "Return after two or more days off", "xp": 25 }
+      ],
+      "today": null,
+      "fresh": {
+        "medals": [],
+        "levels": null,
+        "rank": null,
+        "hero": null
+      },
+      "welcome": { "medals": 32 },
+      "next": [
+        { "id": "solve_rate_95", "ladderId": "solve-rate", "name": "Razor Sharp", "tier": "diamond", "detail": "Solve 95 of your last 100 puzzles within three guesses.", "value": 85, "target": 95 },
+        { "id": "perfect_streak_3", "ladderId": "first-guess-run", "name": "Triple Threat", "tier": "silver", "detail": "Solve 3 puzzles in a row on your first guess.", "value": 0, "target": 3 },
+        { "id": "no_hints_streak_5", "ladderId": "no-hint-run", "name": "Hint-Free Streak", "tier": "bronze", "detail": "Solve 5 puzzles in a row without a hint.", "value": 1, "target": 5 }
+      ],
+      "counts": { "earned": 28, "total": 53 },
+      "marks": 0,
+      "ladders": [
+        {
+          "id": "solves",
+          "group": "Solving",
+          "name": "Puzzles solved",
+          "rule": "Every daily puzzle you solve counts, however many guesses it takes.",
+          "value": 108,
+          "best": null,
+          "medals": [
+            { "id": "first_steps", "name": "First Steps", "tier": "bronze", "detail": "You solved your first daily puzzle.", "target": 1, "xp": 25, "earnedAt": "2026-06-27T17:10:00.000Z", "value": 108 },
+            { "id": "getting_started", "name": "Getting Started", "tier": "bronze", "detail": "You solved 5 daily puzzles.", "target": 5, "xp": 25, "earnedAt": "2026-07-01T17:10:00.000Z", "value": 108 },
+            { "id": "puzzle_apprentice", "name": "Puzzle Apprentice", "tier": "bronze", "detail": "You solved 10 daily puzzles.", "target": 10, "xp": 25, "earnedAt": "2026-07-07T17:10:00.000Z", "value": 108 },
+            { "id": "puzzle_solver", "name": "Puzzle Solver", "tier": "silver", "detail": "You solved 25 daily puzzles.", "target": 25, "xp": 50, "earnedAt": "2026-07-24T17:10:00.000Z", "value": 108 },
+            { "id": "half_century", "name": "Half Century", "tier": "silver", "detail": "You solved 50 daily puzzles.", "target": 50, "xp": 50, "earnedAt": "2026-08-20T17:10:00.000Z", "value": 108 },
+            { "id": "century_club", "name": "Century Club", "tier": "gold", "detail": "You solved 100 daily puzzles.", "target": 100, "xp": 100, "earnedAt": "2026-10-15T17:10:00.000Z", "value": 108 },
+            { "id": "puzzle_enthusiast", "name": "Puzzle Enthusiast", "tier": "gold", "detail": "Solve 200 daily puzzles.", "target": 200, "xp": 100, "earnedAt": null, "value": 108 },
+            { "id": "solves_365", "name": "A Year of Answers", "tier": "diamond", "detail": "Solve 365 daily puzzles.", "target": 365, "xp": 250, "earnedAt": null, "value": 108 },
+            { "id": "puzzle_master", "name": "Puzzle Master", "tier": "diamond", "detail": "Solve 500 daily puzzles.", "target": 500, "xp": 250, "earnedAt": null, "value": 108 }
+          ]
+        },
+        {
+          "id": "solve-run",
+          "group": "Solving",
+          "name": "Solved in a row",
+          "rule": "Each within three guesses. A miss, a later solve or an unfinished puzzle starts the run again. Days off don’t.",
+          "value": 2,
+          "best": 8,
+          "medals": [
+            { "id": "solve_run_5", "name": "On a Roll", "tier": "bronze", "detail": "You solved 5 puzzles in a row, each within three guesses.", "target": 5, "xp": 25, "earnedAt": "2026-07-01T17:10:00.000Z", "value": 2 },
+            { "id": "solve_run_10", "name": "Double Figures", "tier": "silver", "detail": "Solve 10 puzzles in a row, each within three guesses.", "target": 10, "xp": 50, "earnedAt": null, "value": 2 },
+            { "id": "solve_run_25", "name": "Locked In", "tier": "gold", "detail": "Solve 25 puzzles in a row, each within three guesses.", "target": 25, "xp": 100, "earnedAt": null, "value": 2 }
+          ]
+        },
+        {
+          "id": "solve-rate",
+          "group": "Solving",
+          "name": "Solve rate",
+          "rule": "Only your most recent puzzles count, so a slow start never holds you back.",
+          "value": 85,
+          "best": null,
+          "medals": [
+            { "id": "win_rate_70", "name": "Consistent Winner", "tier": "silver", "detail": "You solved 35 of 50 puzzles within three guesses.", "target": 35, "xp": 50, "earnedAt": "2026-08-06T17:10:00.000Z", "value": 42 },
+            { "id": "win_rate_80", "name": "Dominant Force", "tier": "gold", "detail": "You solved 80 of 100 puzzles within three guesses.", "target": 80, "xp": 100, "earnedAt": "2026-09-28T17:10:00.000Z", "value": 85 },
+            { "id": "solve_rate_95", "name": "Razor Sharp", "tier": "diamond", "detail": "Solve 95 of your last 100 puzzles within three guesses.", "target": 95, "xp": 250, "earnedAt": null, "value": 85 },
+            { "id": "win_rate_90", "name": "Near Perfect Record", "tier": "diamond", "detail": "Solve 180 of your last 200 puzzles within three guesses.", "target": 180, "xp": 250, "earnedAt": null, "value": 102 }
+          ]
+        },
+        {
+          "id": "first-guess",
+          "group": "First guess",
+          "name": "First-guess solves",
+          "rule": "Solve it before any wrong guess.",
+          "value": 54,
+          "best": null,
+          "medals": [
+            { "id": "first_perfect", "name": "Nailed It!", "tier": "bronze", "detail": "You solved a puzzle on your first guess.", "target": 1, "xp": 25, "earnedAt": "2026-06-27T17:10:00.000Z", "value": 54 },
+            { "id": "perfectionist_10", "name": "Perfectionist", "tier": "silver", "detail": "You solved 10 puzzles on your first guess.", "target": 10, "xp": 50, "earnedAt": "2026-07-17T17:10:00.000Z", "value": 54 },
+            { "id": "perfectionist_50", "name": "Flawless", "tier": "gold", "detail": "You solved 50 puzzles on your first guess.", "target": 50, "xp": 100, "earnedAt": "2026-10-14T17:10:00.000Z", "value": 54 },
+            { "id": "perfectionist_100", "name": "Untouchable", "tier": "diamond", "detail": "Solve 100 puzzles on your first guess.", "target": 100, "xp": 250, "earnedAt": null, "value": 54 },
+            { "id": "first_guess_250", "name": "Mind Reader", "tier": "diamond", "detail": "Solve 250 puzzles on your first guess.", "target": 250, "xp": 250, "earnedAt": null, "value": 54 }
+          ]
+        },
+        {
+          "id": "first-guess-run",
+          "group": "First guess",
+          "name": "First guesses in a row",
+          "rule": "Any other result, or an unfinished puzzle, starts the run again. Days off don’t.",
+          "value": 0,
+          "best": 2,
+          "medals": [
+            { "id": "perfect_streak_3", "name": "Triple Threat", "tier": "silver", "detail": "Solve 3 puzzles in a row on your first guess.", "target": 3, "xp": 50, "earnedAt": null, "value": 0 },
+            { "id": "first_guess_run_5", "name": "High Five", "tier": "gold", "detail": "Solve 5 puzzles in a row on your first guess.", "target": 5, "xp": 100, "earnedAt": null, "value": 0 },
+            { "id": "perfect_streak_7", "name": "Seven Straight", "tier": "gold", "detail": "Solve 7 puzzles in a row on your first guess.", "target": 7, "xp": 100, "earnedAt": null, "value": 0 },
+            { "id": "first_guess_run_10", "name": "Ten Out of Ten", "tier": "diamond", "detail": "Solve 10 puzzles in a row on your first guess.", "target": 10, "xp": 250, "earnedAt": null, "value": 0 },
+            { "id": "perfect_streak_14", "name": "Flawless Fortnight", "tier": "diamond", "detail": "Solve 14 puzzles in a row on your first guess.", "target": 14, "xp": 250, "earnedAt": null, "value": 0 }
+          ]
+        },
+        {
+          "id": "no-hints",
+          "group": "No hints",
+          "name": "Solved without hints",
+          "rule": "Solve it without opening a hint.",
+          "value": 73,
+          "best": null,
+          "medals": [
+            { "id": "pure_skill_5", "name": "Sharp Mind", "tier": "bronze", "detail": "You solved 5 puzzles without a hint.", "target": 5, "xp": 25, "earnedAt": "2026-07-04T17:10:00.000Z", "value": 73 },
+            { "id": "pure_skill_25", "name": "No Assistance Needed", "tier": "silver", "detail": "You solved 25 puzzles without a hint.", "target": 25, "xp": 50, "earnedAt": "2026-08-05T17:10:00.000Z", "value": 73 },
+            { "id": "pure_skill_100", "name": "Hint-Free Zone", "tier": "gold", "detail": "Solve 100 puzzles without a hint.", "target": 100, "xp": 100, "earnedAt": null, "value": 73 },
+            { "id": "no_hints_250", "name": "All My Own Work", "tier": "diamond", "detail": "Solve 250 puzzles without a hint.", "target": 250, "xp": 250, "earnedAt": null, "value": 73 }
+          ]
+        },
+        {
+          "id": "no-hint-run",
+          "group": "No hints",
+          "name": "In a row without hints",
+          "rule": "A hint, a miss or an unfinished puzzle starts the run again. Days off don’t.",
+          "value": 1,
+          "best": 4,
+          "medals": [
+            { "id": "no_hints_streak_5", "name": "Hint-Free Streak", "tier": "bronze", "detail": "Solve 5 puzzles in a row without a hint.", "target": 5, "xp": 25, "earnedAt": null, "value": 1 },
+            { "id": "no_hints_streak_15", "name": "Self-Reliant", "tier": "silver", "detail": "Solve 15 puzzles in a row without a hint.", "target": 15, "xp": 50, "earnedAt": null, "value": 1 },
+            { "id": "no_hints_streak_30", "name": "Solo Master", "tier": "gold", "detail": "Solve 30 puzzles in a row without a hint.", "target": 30, "xp": 100, "earnedAt": null, "value": 1 }
+          ]
+        },
+        {
+          "id": "streak",
+          "group": "Showing up",
+          "name": "Daily streak",
+          "rule": "Each day you solve adds one. A miss holds your streak, and one day off a week is covered. It keeps counting after the last medal.",
+          "value": 108,
+          "best": 108,
+          "medals": [
+            { "id": "three_day_streak", "name": "Three in a Row", "tier": "bronze", "detail": "You reached a 3-day streak.", "target": 3, "xp": 25, "earnedAt": "2026-06-29T17:10:00.000Z", "value": 108 },
+            { "id": "week_streak", "name": "One Full Week", "tier": "bronze", "detail": "You reached a 7-day streak.", "target": 7, "xp": 25, "earnedAt": "2026-07-04T17:10:00.000Z", "value": 108 },
+            { "id": "two_week_streak", "name": "Fortnight Fighter", "tier": "silver", "detail": "You reached a 14-day streak.", "target": 14, "xp": 50, "earnedAt": "2026-07-11T17:10:00.000Z", "value": 108 },
+            { "id": "month_streak", "name": "Month Master", "tier": "gold", "detail": "You reached a 30-day streak.", "target": 30, "xp": 100, "earnedAt": "2026-07-29T17:10:00.000Z", "value": 108 }
+          ]
+        },
+        {
+          "id": "weeks",
+          "group": "Showing up",
+          "name": "Weeks with three puzzles",
+          "rule": "Finish any three puzzles between Monday and Sunday. Weeks off don’t undo it.",
+          "value": 17,
+          "best": null,
+          "medals": [
+            { "id": "weeks_4", "name": "Regular", "tier": "bronze", "detail": "You finished three or more puzzles in 4 different weeks.", "target": 4, "xp": 25, "earnedAt": "2026-07-22T17:10:00.000Z", "value": 17 },
+            { "id": "weeks_12", "name": "Season Ticket", "tier": "silver", "detail": "You finished three or more puzzles in 12 different weeks.", "target": 12, "xp": 50, "earnedAt": "2026-09-16T17:10:00.000Z", "value": 17 },
+            { "id": "weeks_26", "name": "Half a Year In", "tier": "gold", "detail": "Finish three or more puzzles in 26 different weeks.", "target": 26, "xp": 100, "earnedAt": null, "value": 17 },
+            { "id": "weeks_52", "name": "Part of the Furniture", "tier": "diamond", "detail": "Finish three or more puzzles in 52 different weeks.", "target": 52, "xp": 250, "earnedAt": null, "value": 17 }
+          ]
+        },
+        {
+          "id": "full-weeks",
+          "group": "Showing up",
+          "name": "Full weeks",
+          "rule": "Finish all seven puzzles from Monday to Sunday.",
+          "value": 16,
+          "best": null,
+          "medals": [
+            { "id": "full_weeks_1", "name": "Seven for Seven", "tier": "silver", "detail": "You finished every puzzle from Monday to Sunday.", "target": 1, "xp": 50, "earnedAt": "2026-07-05T17:10:00.000Z", "value": 16 },
+            { "id": "full_weeks_4", "name": "Clean Sweep", "tier": "gold", "detail": "You finished every puzzle in 4 different weeks.", "target": 4, "xp": 100, "earnedAt": "2026-07-26T17:10:00.000Z", "value": 16 },
+            { "id": "full_weeks_12", "name": "Clockwork", "tier": "gold", "detail": "You finished every puzzle in 12 different weeks.", "target": 12, "xp": 100, "earnedAt": "2026-09-20T17:10:00.000Z", "value": 16 },
+            { "id": "full_weeks_26", "name": "Creature of Habit", "tier": "diamond", "detail": "Finish every puzzle in 26 different weeks.", "target": 26, "xp": 250, "earnedAt": null, "value": 16 }
+          ]
+        },
+        {
+          "id": "third-guess",
+          "group": "Under pressure",
+          "name": "Third-guess saves",
+          "rule": "Solve it on your third and last scored guess.",
+          "value": 18,
+          "best": null,
+          "medals": [
+            { "id": "comeback_king", "name": "Close Call", "tier": "bronze", "detail": "You solved a puzzle on your third guess.", "target": 1, "xp": 25, "earnedAt": "2026-06-30T17:10:00.000Z", "value": 18 },
+            { "id": "clutch_player", "name": "Clutch Player", "tier": "bronze", "detail": "You solved 5 puzzles on your third guess.", "target": 5, "xp": 25, "earnedAt": "2026-07-28T17:10:00.000Z", "value": 18 },
+            { "id": "clutch_master", "name": "Clutch Master", "tier": "silver", "detail": "Solve 25 puzzles on your third guess.", "target": 25, "xp": 50, "earnedAt": null, "value": 18 }
+          ]
+        },
+        {
+          "id": "bounce-back",
+          "group": "Under pressure",
+          "name": "Bounce backs",
+          "rule": "Solve the next puzzle after a miss.",
+          "value": 12,
+          "best": null,
+          "medals": [
+            { "id": "bounce_back_1", "name": "Back on Track", "tier": "bronze", "detail": "You missed one, came back and solved the next.", "target": 1, "xp": 25, "earnedAt": "2026-07-04T17:10:00.000Z", "value": 12 },
+            { "id": "bounce_back_5", "name": "Short Memory", "tier": "bronze", "detail": "You solved the next puzzle after a miss, 5 times.", "target": 5, "xp": 25, "earnedAt": "2026-08-13T17:10:00.000Z", "value": 12 },
+            { "id": "bounce_back_15", "name": "Can’t Keep Me Down", "tier": "silver", "detail": "Solve the next puzzle after a miss, 15 times.", "target": 15, "xp": 50, "earnedAt": null, "value": 12 }
+          ]
+        },
+        {
+          "id": "late-solve",
+          "group": "Under pressure",
+          "name": "Kept going",
+          "rule": "Solve it after your three scored guesses are gone.",
+          "value": 6,
+          "best": null,
+          "medals": [
+            { "id": "late_solve_1", "name": "Didn’t Let Go", "tier": "bronze", "detail": "Three guesses weren’t enough, so you kept going and solved it.", "target": 1, "xp": 25, "earnedAt": "2026-07-07T17:10:00.000Z", "value": 6 },
+            { "id": "late_solve_10", "name": "Saw It Through", "tier": "silver", "detail": "Keep guessing after the third and solve it, 10 times.", "target": 10, "xp": 50, "earnedAt": null, "value": 6 }
+          ]
+        }
+      ],
+      "hidden": {
+        "total": 11,
+        "medals": [
+          { "id": "countdown", "name": "Countdown", "tier": "hidden", "detail": "You solved in three guesses, then two, then one.", "target": 1, "xp": 50, "earnedAt": "2026-07-02T17:10:00.000Z" },
+          { "id": "full_house", "name": "Full House", "tier": "hidden", "detail": "You solved on the first, second and third guess in one week.", "target": 1, "xp": 50, "earnedAt": "2026-07-01T17:10:00.000Z" },
+          { "id": "weekend_warrior", "name": "Weekend Warrior", "tier": "hidden", "detail": "You solved 20 weekend puzzles.", "target": 1, "xp": 50, "earnedAt": "2026-09-05T17:10:00.000Z" },
+          { "id": "hundred_days", "name": "Hundred Days", "tier": "hidden", "detail": "You reached a 100-day streak.", "target": 1, "xp": 50, "earnedAt": "2026-10-15T17:10:00.000Z" }
+        ],
+        "riddles": [
+          "Once is luck. Five times is a habit.",
+          "It reads the same from either end.",
+          "An unlucky day, they say.",
+          "A fresh start, and a fresh calendar.",
+          "A date with a puzzle.",
+          "Carve out a minute when the pumpkins are lit.",
+          "Something else to unwrap."
+        ]
+      },
+      "impossible": [
+        { "id": "perfect_seven", "name": "The Perfect Seven", "tier": "impossible", "detail": "Solve every puzzle from Monday to Sunday on your first guess, without a hint.", "target": 7, "xp": 0, "earnedAt": null, "value": 0, "best": 1 },
+        { "id": "clean_thirty", "name": "The Clean Thirty", "tier": "impossible", "detail": "Solve on your first guess for 30 days. You have no spare days left.", "target": 30, "xp": 0, "earnedAt": null, "value": 5, "best": 8 },
+        { "id": "flawless_month", "name": "Flawless Month", "tier": "impossible", "detail": "Solve every puzzle in a calendar month within three guesses, without a hint.", "target": 31, "xp": 0, "earnedAt": null, "value": 0, "best": 1 },
+        { "id": "unaided_hundred", "name": "The Unaided Hundred", "tier": "impossible", "detail": "Solve within three guesses, without a hint, for 100 days. You have no spare days left.", "target": 100, "xp": 0, "earnedAt": null, "value": 22, "best": 30 },
+        { "id": "long_game", "name": "The Long Game", "tier": "impossible", "detail": "Solve a whole week, Monday to Sunday, within three guesses and without a hint. Do it in 26 different weeks.", "target": 26, "xp": 0, "earnedAt": null, "value": 0, "best": 0 },
+        { "id": "puzzle_legend", "name": "Puzzle Legend", "tier": "impossible", "detail": "Solve 1,000 daily puzzles.", "target": 1000, "xp": 0, "earnedAt": null, "value": 108, "best": 108 },
+        { "id": "full_set", "name": "The Full Set", "tier": "impossible", "detail": "Earn every medal on every ladder.", "target": 53, "xp": 0, "earnedAt": null, "value": 28, "best": 28 }
+      ],
+      "retired": [
+        { "id": "share_first", "name": "Social Butterfly", "earnedAt": "2026-08-01T17:10:00.000Z" }
+      ]
+    }
+  }
+}

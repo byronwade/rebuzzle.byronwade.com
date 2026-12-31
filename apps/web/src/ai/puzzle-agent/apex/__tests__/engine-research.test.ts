@@ -1,3 +1,12 @@
+jest.mock("../seed-failure-memory", () => ({
+  ...jest.requireActual("../seed-failure-memory"),
+  loadRecentFailedSeedPairs: jest.fn(async () => new Set()),
+  recordSeedQualityFailure: jest.fn(async () => {}),
+}));
+jest.mock("../../../training/candidate-store", () => ({
+  recordTournamentCandidates: jest.fn(async () => {}),
+}));
+
 const runPuzzleAgentGeneration = jest.fn();
 const buildGenerationBrief = jest.fn();
 const critiqueCandidate = jest.fn();

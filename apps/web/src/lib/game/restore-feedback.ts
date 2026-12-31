@@ -16,9 +16,10 @@ export function restoreFeedback(row: PuzzleAttempt, maxAttempts: number) {
         row.isFinal || row.isCorrect || row.abandoned
           ? 0
           : Math.max(0, maxAttempts - (row.attemptNumber ?? 1)),
+      canContinue: row.playMode === "extended" && !row.isFinal && !row.abandoned,
       guess: row.attemptedAnswer,
     };
-    // Both variants are deterministic. Never echo arbitrary legacy text.
+    // Recreate both permitted variants. Never echo untrusted text from old attempts.
     for (const consecutiveCold of [0, 1]) {
       const candidate = buildGuessReaction({ ...input, consecutiveCold });
       if (row.reaction?.tier === candidate.tier && row.reaction?.line === candidate.line) {

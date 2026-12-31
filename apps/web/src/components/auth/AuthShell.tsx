@@ -25,12 +25,13 @@ export function AuthShell({
 }) {
   return (
     <Layout>
-      <div className="mx-auto flex w-full max-w-[400px] flex-col px-4 py-14 md:py-20">
-        <div className="mb-8 flex flex-col items-center text-center">
+      {/* Keep the login key above the fixed tabs on short phones, even before focus. */}
+      <div className="mx-auto flex w-full max-w-[400px] flex-col px-4 py-14 md:py-20 [@media(max-height:625px)]:py-6">
+        <div className="mb-8 flex flex-col items-center text-center [@media(max-height:625px)]:mb-5">
           <Link aria-label="Rebuzzle home" className="rounded-lg focus-ring" href="/">
             <RebuzzleLogo showWordmark={false} size="lg" />
           </Link>
-          <h1 className="mt-6 text-balance font-semibold text-2xl text-foreground tracking-[-0.04em]">
+          <h1 className="mt-6 text-balance font-semibold text-2xl text-foreground tracking-[-0.04em] [@media(max-height:625px)]:mt-3">
             {title}
           </h1>
           {description ? (

@@ -11,7 +11,9 @@ export interface VisualViewportFrame {
   width: number;
   /** Layout-viewport overlap under the keyboard (≈0 when resizes-content works) */
   keyboardInset: number;
-  /** True once the OSK meaningfully overlaps the layout viewport */
+  /** Height lost to a keyboard, including browsers that resize the layout itself. */
+  keyboardRise: number;
+  /** True once the keyboard meaningfully reduces the available height. */
   isKeyboardOpen: boolean;
   /**
    * True only after the keyboard is mostly open. Use this for structural UI
@@ -22,14 +24,15 @@ export interface VisualViewportFrame {
 
 const OPEN_ENTER = 96;
 const OPEN_EXIT = 40;
-const COMPACT_ENTER = 180;
-const COMPACT_EXIT = 72;
+const COMPACT_ENTER = 140;
+const COMPACT_EXIT = 60;
 
 const EMPTY_FRAME: VisualViewportFrame = {
   top: 0,
   height: 0,
   width: 0,
   keyboardInset: 0,
+  keyboardRise: 0,
   isKeyboardOpen: false,
   isLayoutCompact: false,
 };
@@ -39,11 +42,26 @@ let openLatched = false;
 let compactLatched = false;
 let rafId = 0;
 let listening = false;
+let restHeight = 0;
+let restWidth = 0;
+let settling = 0;
+let touch = false;
 const listeners = new Set<() => void>();
 const geometryListeners = new Set<(frame: VisualViewportFrame) => void>();
 
-function roundPx(n: number): number {
-  return Math.round(n);
+/** Match fields that can actually bring up a software keyboard. */
+export function activeEditor(): HTMLElement | null {
+  const el = document.activeElement;
+  if (!(el instanceof HTMLElement) || el.inputMode === "none") return null;
+  if (el.isContentEditable) return el;
+  if (el instanceof HTMLTextAreaElement) return el.readOnly ? null : el;
+  if (
+    el instanceof HTMLInputElement &&
+    !el.readOnly &&
+    /^(text|email|tel|url|password|search|number)$/.test(el.type)
+  )
+    return el;
+  return null;
 }
 
 function measureRaw(): Omit<VisualViewportFrame, "isKeyboardOpen" | "isLayoutCompact"> {
@@ -55,27 +73,37 @@ function measureRaw(): Omit<VisualViewportFrame, "isKeyboardOpen" | "isLayoutCom
   const layoutHeight = document.documentElement.clientHeight || window.innerHeight;
   const layoutWidth = document.documentElement.clientWidth || window.innerWidth;
 
-  if (!vv) {
-    return {
-      top: 0,
-      height: roundPx(layoutHeight),
-      width: roundPx(layoutWidth),
-      keyboardInset: 0,
-    };
+  // Let pinch zoom pan the page normally. It is not a keyboard resize.
+  const zoomed = vv && Math.abs(vv.scale - 1) > 0.01;
+  const top = vv && !zoomed ? Math.round(vv.offsetTop) : 0;
+  const height = vv && !zoomed && vv.height > 0 ? Math.round(vv.height) : layoutHeight;
+  const width = vv && !zoomed ? Math.round(vv.width) : layoutWidth;
+  const keyboardInset = Math.max(0, layoutHeight - height - top);
+
+  // With interactive-widget=resizes-content both heights shrink together.
+  // Retain the last unfocused height across field handoffs, but never carry a
+  // portrait baseline into landscape or interpret desktop resizing as typing.
+  const editing = activeEditor() !== null || (openLatched && settling !== 0);
+  if (!editing || !restHeight) {
+    restWidth = layoutWidth;
+    restHeight = layoutHeight;
+  } else if (Math.abs(layoutWidth - restWidth) > 32) {
+    // Rotating a phone mid-guess can deliver only the already-shrunken landscape
+    // layout. In a quarter turn the previous width is the new resting height.
+    // Allow for the address bar, but discard the baseline on split-view resize.
+    const rotated = touch && openLatched && Math.abs(layoutWidth - restHeight) <= OPEN_ENTER;
+    restHeight = rotated ? Math.max(layoutHeight, restWidth) : layoutHeight;
+    restWidth = layoutWidth;
   }
-
-  const top = roundPx(vv.offsetTop);
-  const height = roundPx(vv.height);
-  const width = roundPx(vv.width);
-  const keyboardInset = Math.max(0, roundPx(layoutHeight - vv.height - vv.offsetTop));
-
-  return { top, height, width, keyboardInset };
+  const visibleLoss = Math.max(layoutHeight, touch ? restHeight : 0) - height;
+  const keyboardRise = editing && !zoomed ? Math.max(0, visibleLoss) : 0;
+  return { top, height, width, keyboardInset, keyboardRise };
 }
 
 function withLatches(
   raw: Omit<VisualViewportFrame, "isKeyboardOpen" | "isLayoutCompact">
 ): VisualViewportFrame {
-  const signal = Math.max(raw.keyboardInset, raw.top);
+  const signal = raw.keyboardRise;
 
   if (openLatched) {
     openLatched = signal > OPEN_EXIT;
@@ -86,8 +114,7 @@ function withLatches(
   if (compactLatched) {
     compactLatched = signal > COMPACT_EXIT;
   } else {
-    // Prefer true keyboard overlap for compact UI; offsetTop-only pans shouldn't collapse chrome.
-    compactLatched = raw.keyboardInset > COMPACT_ENTER || signal > COMPACT_ENTER + 40;
+    compactLatched = signal > COMPACT_ENTER;
   }
 
   return {
@@ -125,32 +152,27 @@ function scheduleFlush() {
   rafId = window.requestAnimationFrame(flush);
 }
 
-function onFocusIn(e: FocusEvent) {
-  const t = e.target;
-  if (
-    t instanceof HTMLInputElement ||
-    t instanceof HTMLTextAreaElement ||
-    (t instanceof HTMLElement && t.isContentEditable)
-  ) {
+function onFocusChange() {
+  if (!activeEditor() && !openLatched && !settling) return;
+  scheduleFlush();
+  window.clearTimeout(settling);
+  // Preserve the baseline while the system keyboard changes responder or closes.
+  settling = window.setTimeout(() => {
+    settling = 0;
     scheduleFlush();
-    // One late sample after the OSK animation — not a poll storm.
-    window.setTimeout(scheduleFlush, 320);
-  }
-}
-
-function onFocusOut() {
-  window.setTimeout(scheduleFlush, 280);
+  }, 360);
 }
 
 function startListening() {
   if (listening || typeof window === "undefined") return;
   listening = true;
+  touch = navigator.maxTouchPoints > 0 || window.matchMedia("(pointer: coarse)").matches;
   const vv = window.visualViewport;
   vv?.addEventListener("resize", scheduleFlush);
   vv?.addEventListener("scroll", scheduleFlush);
   window.addEventListener("resize", scheduleFlush);
-  document.addEventListener("focusin", onFocusIn);
-  document.addEventListener("focusout", onFocusOut);
+  document.addEventListener("focusin", onFocusChange);
+  document.addEventListener("focusout", onFocusChange);
   flush();
 }
 
@@ -162,8 +184,12 @@ function stopListening() {
   vv?.removeEventListener("resize", scheduleFlush);
   vv?.removeEventListener("scroll", scheduleFlush);
   window.removeEventListener("resize", scheduleFlush);
-  document.removeEventListener("focusin", onFocusIn);
-  document.removeEventListener("focusout", onFocusOut);
+  document.removeEventListener("focusin", onFocusChange);
+  document.removeEventListener("focusout", onFocusChange);
+  window.clearTimeout(settling);
+  settling = restHeight = restWidth = 0;
+  openLatched = compactLatched = false;
+  cachedFrame = EMPTY_FRAME;
   if (rafId !== 0) {
     window.cancelAnimationFrame(rafId);
     rafId = 0;
@@ -186,8 +212,8 @@ function subscribe(onStoreChange: () => void): () => void {
 export function subscribeVisualViewportGeometry(
   onFrame: (frame: VisualViewportFrame) => void
 ): () => void {
-  geometryListeners.add(onFrame);
   startListening();
+  geometryListeners.add(onFrame);
   onFrame(cachedFrame);
   return () => {
     geometryListeners.delete(onFrame);
@@ -195,16 +221,11 @@ export function subscribeVisualViewportGeometry(
   };
 }
 
-export function getVisualViewportFrame(): VisualViewportFrame {
-  return cachedFrame;
-}
-
 /**
  * Sync layout to the Visual Viewport.
  *
- * On iOS Safari the layout viewport does NOT shrink for the keyboard — the
- * visual viewport pans/resizes instead. Consumers should pin a fixed shell with
- * `top` + `height` from this hook (not `bottom` / translateY alone).
+ * Both panning visual viewports and resizing layout viewports use the same
+ * visible band. Page forms subscribe to geometry without acquiring this lock.
  *
  * Geometry is rAF-coalesced and rounded; structural `isLayoutCompact` uses a
  * higher hysteresis threshold so chrome/puzzle don't thrash mid-animation.
@@ -230,19 +251,4 @@ export function useVisualViewportFrame(): VisualViewportFrame {
   }, [frame.isKeyboardOpen]);
 
   return frame;
-}
-
-/** @deprecated Prefer useVisualViewportFrame — kept for older call sites. */
-function useVisualViewport() {
-  const frame = useVisualViewportFrame();
-  return {
-    keyboardHeight: frame.keyboardInset,
-    isKeyboardVisible: frame.isLayoutCompact,
-    visualViewportHeight: frame.height,
-    visualViewportWidth: frame.width,
-  };
-}
-
-function useIsKeyboardVisible(): boolean {
-  return useVisualViewportFrame().isLayoutCompact;
 }

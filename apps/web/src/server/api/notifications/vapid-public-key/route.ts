@@ -1,37 +1,14 @@
-import { buildCacheControl } from "@/lib/http/cache-headers";
 import { HttpResponse } from "@/lib/http/response";
+import { pushCredentials } from "@/lib/notifications/browser-push";
 
 export async function GET() {
-  const vapidPublicKey = process.env.VAPID_PUBLIC_KEY;
-
-  if (!vapidPublicKey) {
-    return HttpResponse.json(
-      { error: "VAPID public key not configured" },
-      { status: 500, headers: { "Cache-Control": buildCacheControl({ private: true }) } }
-    );
-  }
-
-  return HttpResponse.json(
-    { vapidPublicKey },
-    {
-      headers: {
-        "Cache-Control": buildCacheControl({
-          public: true,
-          maxAge: 86400,
-          sMaxAge: 86400,
-          staleWhileRevalidate: 604800,
-        }),
-      },
-    }
-  );
+  const config = pushCredentials();
+  const headers = { "Cache-Control": "no-store" };
+  return config
+    ? HttpResponse.json({ vapidPublicKey: config.publicKey }, { headers })
+    : HttpResponse.json({ error: "Browser reminders are unavailable." }, { status: 503, headers });
 }
 
-export async function OPTIONS() {
-  return new HttpResponse(null, {
-    status: 204,
-    headers: {
-      "Access-Control-Allow-Methods": "GET, OPTIONS",
-      "Access-Control-Allow-Headers": "Content-Type",
-    },
-  });
+export function OPTIONS() {
+  return new HttpResponse(null, { status: 204, headers: { Allow: "GET, OPTIONS" } });
 }

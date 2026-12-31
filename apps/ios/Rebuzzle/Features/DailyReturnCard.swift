@@ -7,7 +7,7 @@ struct DailyReturnCard: View {
 
     var body: some View {
         Group {
-            if dynamicTypeSize.isAccessibilitySize {
+            if dynamicTypeSize >= .xxLarge {
                 VStack(alignment: .leading, spacing: 12) {
                     countdownSummary
                     reminderLink
@@ -39,7 +39,10 @@ struct DailyReturnCard: View {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
                     let seconds = DailyReturnTiming.remaining(until: end, now: context.date)
                     if seconds > 0 {
-                        HStack(alignment: .firstTextBaseline, spacing: 5) {
+                        let units = dynamicTypeSize >= .accessibility3
+                            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 5))
+                        units {
                             countdownUnit(seconds / 3600, suffix: "h", identifier: "countdownHours")
                             countdownUnit(seconds / 60 % 60, suffix: "m", identifier: "countdownMinutes")
                             countdownUnit(seconds % 60, suffix: "s", identifier: "countdownSeconds")
@@ -62,6 +65,7 @@ struct DailyReturnCard: View {
                                     Task { await model.load() }
                                 }
                                 .font(Theme.font(13, weight: .medium))
+                                .frame(minHeight: 44)
                                 .accessibilityIdentifier("checkForTodayPuzzle")
                             }
                         }
@@ -72,12 +76,17 @@ struct DailyReturnCard: View {
                     .font(Theme.font(15, weight: .medium, relativeTo: .headline))
                     .foregroundStyle(Theme.ink)
             }
+            if let next = model.reminders.nextReminder {
+                Text("Reminder · \(next.formatted(date: .abbreviated, time: .shortened))")
+                    .font(Theme.font(12)).monospacedDigit().foregroundStyle(Theme.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var reminderLink: some View {
-        NavigationLink { ReminderView() } label: {
+        NavigationLink(value: RebuzzleRoute.reminder) {
             Label {
                 Text(model.reminders.nextReminder == nil ? "Remind me" : "Edit time")
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)

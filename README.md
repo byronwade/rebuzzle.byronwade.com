@@ -4,7 +4,7 @@ A daily visual word puzzle, a shared puzzle engine, and a library of player-made
 
 **Web stack:** React 19 · TanStack Start · Vite 8 · Tailwind CSS 4 · Cloudflare Workers · MongoDB.
 
-The production domain is `rebuzzle.byronwade.com`. This branch prepares the Worker application. Publishing code does not cut over the live Vercel site or change DNS.
+Cloudflare serves [rebuzzle.byronwade.com](https://rebuzzle.byronwade.com) through the `rebuzzle-byronwade-com` Worker. A push to `main` starts a production build and deployment.
 
 ## Repository map
 
@@ -72,7 +72,7 @@ Keep local secrets in ignored `.dev.vars` files and production credentials in Wo
 | `pnpm --filter @rebuzzle/web preview` | Preview the built Worker locally |
 | `pnpm --filter @rebuzzle/web test:e2e` | Run browser tests locally or against `PLAYWRIGHT_BASE_URL` |
 
-Root `dev`, `build`, `lint`, `test` and `typecheck` use Turbo across workspaces that expose those scripts. Prefer a scoped command when changing one application.
+Root `dev`, `lint`, `test` and `typecheck` use Turbo across workspaces that expose those scripts. Root `build` builds the web app only, because Cloudflare runs it for every push. Prefer a scoped command when changing one application.
 
 ## Release contract
 
@@ -80,9 +80,9 @@ Root `dev`, `build`, `lint`, `test` and `typecheck` use Turbo across workspaces 
 2. Pass web and shared-package type checks, lint and unit tests.
 3. Build the Worker and smoke-test public pages, auth, JSON endpoints and assets locally.
 4. Verify database connectivity, secrets, scheduled jobs and providers in the intended staging environment.
-5. Let the lead approve publication and a separate DNS cutover. Keep the existing production site available until verification is complete.
+5. Obtain release approval before merging. Record the current Worker version for rollback and verify the deployed game on the custom domain.
 
-There is no automatic deploy step in `build`. The [web release guide](apps/web/README.md#cloudflare-workers-release) describes artifacts, secrets, schedules and rollback boundaries.
+Local `build` only generates the artifacts. The [web release guide](apps/web/README.md#cloudflare-workers-release) covers Cloudflare deployment, secrets, schedules and rollback.
 
 ## Contributing
 

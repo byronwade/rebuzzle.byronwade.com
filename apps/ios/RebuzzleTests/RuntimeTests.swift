@@ -10,7 +10,7 @@ private func journeyPayload(xp: Int) -> String {
     """
 }
 
-private func requestBodyData(_ request: URLRequest) -> Data? {
+func requestBodyData(_ request: URLRequest) -> Data? {
     if let body = request.httpBody { return body }
     guard let stream = request.httpBodyStream else { return nil }
     stream.open()
@@ -712,7 +712,54 @@ extension RuntimeTests {
         XCTAssertEqual(model.streakPresentation(for: game).current, 7)
     }
 
+    @MainActor func testNativeSignupUsesDeviceAndRestoresWithIssuedBearer() async throws {
+        defer { StubProtocol.responder = nil }
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let secure = CredentialStore(service: "test." + UUID().uuidString, inMemory: true)
+        let config = URLSessionConfiguration.ephemeral
+        config.protocolClasses = [StubProtocol.self]
+        config.httpCookieStorage = nil
+        config.httpShouldSetCookies = false
+        let refreshed = XCTestExpectation(description: "Signup loads the new member's journey")
+        StubProtocol.responder = { request in
+            if request.url?.path == "/api/auth/signup" {
+                XCTAssertEqual(request.httpMethod, "POST")
+                XCTAssertEqual(request.value(forHTTPHeaderField: "X-Device-Id"), "signup-device")
+                return (200, #"{"success":true,"token":"issued-member-token","user":{"id":"new","username":"NewPlayer","email":"new@example.com","isGuest":false}}"#)
+            }
+            XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer issued-member-token")
+            switch request.url?.path {
+            case "/api/user/progress":
+                refreshed.fulfill()
+                return (200, journeyPayload(xp: 0))
+            case "/api/user/plus": return (200, #"{"success":true,"hasPlus":false}"#)
+            case "/api/puzzle/today":
+                return (200, #"{"success":true,"puzzle":{"id":"a","puzzle":"x","puzzleType":"rebus","difficulty":5,"hints":[]},"puzzleDate":"2026-10-26","nextPuzzleTime":"2099-01-02T00:00:00Z"}"#)
+            case "/api/puzzle/session":
+                return (200, #"{"success":true,"puzzleId":"a","puzzleDate":"2026-10-26","attempts":[],"hintsUsed":0,"attemptsLeft":3,"maxAttempts":3,"gameOver":false}"#)
+            default: return (200, #"{"success":true,"stats":{}}"#)
+            }
+        }
+        let model = AppModel(
+            api: APIClient(deviceID: "signup-device", session: URLSession(configuration: config)),
+            storage: LocalStore(root: root), credentials: secure
+        )
+        let created = await model.signUp(username: "NewPlayer", email: "new@example.com", password: "test-password")
+        XCTAssertTrue(created, model.accountError ?? "Signup failed")
+        XCTAssertEqual(try secure.read("token"), "issued-member-token")
+        XCTAssertEqual(try secure.read("identity-kind"), "member")
+        XCTAssertEqual(model.player?.id, "new")
+        XCTAssertEqual(model.game?.puzzleId, "a")
+        XCTAssertTrue(model.sessionReady)
+        let result = await XCTWaiter.fulfillment(of: [refreshed], timeout: 10)
+        XCTAssertEqual(result, .completed)
+    }
+
     @MainActor func testGuestUpgradeKeepsIdentityAndRotatesBearerAfterSuccess() async throws {
+        // Upgrade schedules a background request. Finish it before the next
+        // account test takes ownership of the shared URL protocol.
+        let refreshed = XCTestExpectation(description: "Upgrade loads the converted member's journey")
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: root) }
         let secure = CredentialStore(service: "test." + UUID().uuidString)
@@ -729,6 +776,11 @@ extension RuntimeTests {
                 XCTAssertEqual(request.value(forHTTPHeaderField: "Authorization"), "Bearer guest-token")
                 XCTAssertEqual(request.httpMethod, "POST")
                 return (200, #"{"success":true,"token":"member-token","user":{"id":"guest-a","username":"Byron","email":"byron@example.com"}}"#)
+            case "/api/user/progress":
+                if request.value(forHTTPHeaderField: "Authorization") == "Bearer member-token" {
+                    refreshed.fulfill()
+                }
+                return (200, journeyPayload(xp: 0))
             default: return (200, #"{"success":true,"stats":{}}"#)
             }
         }
@@ -744,6 +796,8 @@ extension RuntimeTests {
         XCTAssertFalse(model.player?.guest ?? true)
         XCTAssertEqual(try secure.read("token"), "member-token")
         XCTAssertEqual(try secure.read("identity-kind"), "member")
+        let result = await XCTWaiter.fulfillment(of: [refreshed], timeout: 10)
+        XCTAssertEqual(result, .completed)
     }
 
     @MainActor func testGuestUpgradeFailureLeavesGuestCredentialsUntouched() async throws {

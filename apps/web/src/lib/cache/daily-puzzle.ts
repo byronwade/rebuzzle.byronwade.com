@@ -86,7 +86,7 @@ export function formatPuzzleFromDb(puzzle: Puzzle, dateString: string): CachedDa
  * Cross-request cached DB read for today's puzzle.
  * Generation stays outside this cache so failures aren't cached.
  */
-async function getCachedDailyPuzzleFromDbUncached(
+export async function readPublishedDailyPuzzle(
   dateString: string
 ): Promise<CachedDailyPuzzle | null> {
   logger.info("Cache lookup for daily puzzle", { dateString });
@@ -111,6 +111,6 @@ export async function getCachedDailyPuzzleFromDb(dateString: string) {
     `daily:${dateString}`,
     30,
     ["daily-puzzle", `daily-puzzle-${dateString}`],
-    () => getCachedDailyPuzzleFromDbUncached(dateString)
+    () => readPublishedDailyPuzzle(dateString)
   );
 }

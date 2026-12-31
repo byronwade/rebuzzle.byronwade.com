@@ -4,8 +4,8 @@ import { type CSSProperties, useCallback, useEffect, useState } from "react";
 import {
   type CanonicalBoard,
   canonicalBoardForProfile,
-  validateCanonicalBoard,
-} from "@/ai/puzzle-agent/visual/canonical-contract";
+  readCanonicalPng,
+} from "@/ai/puzzle-agent/visual/canonical-image";
 import { estimateTextFontScale, layoutPuzzleBoard } from "@/ai/puzzle-agent/visual/layout-plan";
 import {
   getLargePlayerLayout,
@@ -53,9 +53,7 @@ function CanonicalBoardImage({
   useEffect(() => {
     let active = true;
     Promise.all(
-      profileIds.map((profileId) =>
-        validateCanonicalBoard(canonicalBoardForProfile(board, profileId))
-      )
+      profileIds.map((profileId) => readCanonicalPng(canonicalBoardForProfile(board, profileId)))
     ).then(
       () => active && setVerified({ board, profileSignature }),
       () => active && setFailed({ board, profileSignature })
@@ -408,6 +406,7 @@ export function PuzzleVisualBoard({
     resolvedSize === "large" && containerWidth !== undefined
       ? getLargePlayerLayout(containerWidth)
       : undefined;
+  const unmeasured = resolvedSize === "large" && !largeLayout;
   const renderSize = largeLayout?.size ?? resolvedSize;
   const dims = PUZZLE_BOARD_SIZE_SPECS[renderSize];
   const profileIds = largeLayout
@@ -424,9 +423,11 @@ export function PuzzleVisualBoard({
     profileIds.every(
       (profileId) => profileId === "desktop-768" || Boolean(board.profileVariants?.[profileId])
     );
+  // Few large boards are exactly as wide as their picture, so they all start from
+  // the layers. Otherwise the page's first HTML has a loading message for a puzzle.
   const canonicalUsable =
     visual.canonicalBoard !== undefined &&
-    (!largeLayout || largeLayout.useCanonicalProfile) &&
+    (resolvedSize !== "large" || Boolean(largeLayout?.useCanonicalProfile)) &&
     hasCanonicalProfiles(visual.canonicalBoard);
 
   if (canonicalUsable && visual.canonicalBoard) {
@@ -457,7 +458,7 @@ export function PuzzleVisualBoard({
         style={{
           width: "100%",
           minWidth: 0,
-          color: surface.ink,
+          // Plain clues inherit the color of their actual card or daily stage.
           fontSize: dims.fontSize,
           fontWeight: puzzleBoardTextWeight("normal"),
           letterSpacing: `${puzzleBoardLetterSpacingEm("normal")}em`,
@@ -469,13 +470,18 @@ export function PuzzleVisualBoard({
     );
   }
 
+  // In a preview or a player-made puzzle, the surrounding card can use either
+  // theme. Keep authored art with its canvas and let simple text follow the card.
+  const needsCanvas =
+    surface.usesMeaningColors ||
+    layers.some((layer) => layer.kind === "pictogram" || layer.kind === "image");
   const boardStyle = {
-    "--rb-ink": surface.ink,
+    "--rb-ink": needsCanvas ? surface.ink : "currentColor",
     "--rb-canvas": surface.canvas,
     "--rb-mist": INK_PICTOGRAM_PALETTE.mist,
     "--rb-accent": INK_PICTOGRAM_PALETTE.accent,
     "--rb-strike": INK_PICTOGRAM_PALETTE.strike,
-    color: surface.ink,
+    color: needsCanvas ? surface.ink : "inherit",
   } as CSSProperties;
   const layoutLock =
     visual.layout === "free"
@@ -486,16 +492,18 @@ export function PuzzleVisualBoard({
 
   return (
     <div
-      className={cn("puzzle-visual-board w-full max-w-full", className)}
+      className={cn(
+        "puzzle-visual-board w-full max-w-full",
+        needsCanvas && "puzzle-artwork",
+        className
+      )}
       data-layout-lock={layoutLock}
       ref={containerRef}
-      data-responsive-profile={resolvedSize === "large" && !largeLayout ? "large" : undefined}
+      data-responsive-profile={unmeasured ? "large" : undefined}
       data-surface={surface.mode}
       style={{
         ...boardStyle,
-        ...(resolvedSize === "large" && !largeLayout
-          ? { containerType: "inline-size", containerName: "rb-puzzle-board" }
-          : {}),
+        ...(unmeasured ? { containerType: "inline-size", containerName: "rb-puzzle-board" } : {}),
       }}
       role="img"
       aria-label={fallback || visual.unicodeFallback}
@@ -505,6 +513,9 @@ export function PuzzleVisualBoard({
         const plan = layoutPuzzleBoard(visual, profileId, dynamicLayoutOptions);
         const padding = dynamicLayoutOptions?.padding ?? profile.padding;
         const availableWidth = plan.width - padding * 2;
+        // Tile rows and gaps determine a stack's height. Reserve that space
+        // before ResizeObserver supplies the first width measurement.
+        const previewStack = unmeasured && visual.layout === "stack" && profileId === "mobile-375";
         const profileClass =
           profileIds.length === 1
             ? "puzzle-board-profile-single"
@@ -516,10 +527,20 @@ export function PuzzleVisualBoard({
 
         return (
           <div
-            className={profileClass}
+            className={cn(profileClass, previewStack && "puzzle-stack-preview")}
             data-board-profile={profileId}
             key={profileId}
-            style={{ width: "100%", maxWidth: plan.width, marginInline: "auto" }}
+            style={{
+              width: "100%",
+              // A measured width already includes the stage's scale. Before that, allow
+              // for it here, or the clue changes size once the script starts.
+              maxWidth: unmeasured ? `calc(${plan.width}px / var(--stage-scale, 1))` : plan.width,
+              marginInline: "auto",
+              ...(previewStack && {
+                "--rb-stack-medium": `${layoutPuzzleBoard(visual, "mobile-375-medium").height}px`,
+                "--rb-stack-large": `${plan.height}px`,
+              }),
+            }}
           >
             <div
               className="relative w-full max-w-full"

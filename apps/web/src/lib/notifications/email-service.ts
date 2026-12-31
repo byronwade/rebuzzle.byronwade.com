@@ -8,7 +8,11 @@
 import type { ReactElement } from "react";
 import React from "react";
 import { Resend } from "resend";
+import { getAppUrl } from "@/lib/env";
 import { renderEmailTemplateSync } from "../emails/render";
+import type { EmailChoice } from "./email-preference";
+import type { ReminderPace } from "./pace";
+import { createUnsubscribeToken } from "./unsubscribe-token";
 
 // Initialize Resend client lazily
 let resend: Resend | null = null;
@@ -25,6 +29,7 @@ export type EmailOptions = {
   subject: string;
   html: string;
   text?: string;
+  headers?: Record<string, string>;
 };
 
 export type EmailResult = {
@@ -69,10 +74,12 @@ export async function sendEmail(options: EmailOptions): Promise<EmailResult> {
       subject: options.subject,
       html: options.html,
       text: options.text || options.html.replace(/<[^>]*>/g, ""),
+      headers: options.headers,
     });
 
     if (error) {
-      console.error("[Email] Resend API error:", error);
+      // The provider's message can quote the address, so log the kind and not the text.
+      console.error("[Email] Resend API error:", error.name);
       return {
         success: false,
         error: error.message,
@@ -84,8 +91,7 @@ export async function sendEmail(options: EmailOptions): Promise<EmailResult> {
       messageId: data?.id,
     };
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.error("[Email] Send failed:", error);
+    console.error("[Email] Send failed:", error instanceof Error ? error.name : "unknown");
     return {
       success: false,
       error: error instanceof Error ? error.message : "Unknown error",
@@ -99,7 +105,8 @@ export async function sendEmail(options: EmailOptions): Promise<EmailResult> {
 export async function sendEmailFromTemplate(
   component: ReactElement,
   to: string,
-  subject: string
+  subject: string,
+  headers?: Record<string, string>
 ): Promise<EmailResult> {
   try {
     const { html, text } = await renderEmailTemplateSync(component);
@@ -113,6 +120,7 @@ export async function sendEmailFromTemplate(
       subject,
       html: htmlString,
       text: textString,
+      headers,
     });
   } catch (error) {
     console.error("[Email] Template rendering failed:", error);
@@ -123,6 +131,27 @@ export async function sendEmailFromTemplate(
   }
 }
 
+/** Mail that a reader can turn off, from its footer or with their mail app's own button. */
+async function sendSubscriptionEmail(
+  email: string,
+  subject: string,
+  template: (unsubscribeUrl: string) => ReactElement
+): Promise<EmailResult> {
+  const page = new URL("/unsubscribe", getAppUrl());
+  const button = new URL("/api/notifications/email/unsubscribe", getAppUrl());
+  try {
+    const token = await createUnsubscribeToken(email);
+    for (const url of [page, button]) url.searchParams.set("token", token);
+  } catch {
+    return { success: false, error: "Could not create the unsubscribe link" };
+  }
+  return sendEmailFromTemplate(template(page.href), email, subject, {
+    // RFC 8058: the app sends a POST to this address when its button is pressed.
+    "List-Unsubscribe": `<${button.href}>`,
+    "List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+  });
+}
+
 /**
  * Send signup welcome email
  */
@@ -131,10 +160,8 @@ export async function sendSignupWelcomeEmail(
   username: string
 ): Promise<EmailResult> {
   const { SignupWelcomeEmail } = await import("../../../emails/signup-welcome");
-  return sendEmailFromTemplate(
-    React.createElement(SignupWelcomeEmail, { username, email }),
-    email,
-    `Welcome to Rebuzzle, ${username}! 🎉`
+  return sendSubscriptionEmail(email, `Welcome to Rebuzzle, ${username}! 🎉`, (unsubscribeUrl) =>
+    React.createElement(SignupWelcomeEmail, { username, unsubscribeUrl })
   );
 }
 
@@ -155,7 +182,7 @@ export async function sendPasswordResetEmail(
       expiryHours,
     }),
     email,
-    "Reset Your Rebuzzle Password"
+    "Reset your Rebuzzle password"
   );
 }
 
@@ -165,28 +192,16 @@ export async function sendPasswordResetEmail(
 export async function sendDailyPuzzleEmail(
   email: string,
   puzzleUrl: string,
-  options?: {
+  options: {
     username?: string;
-    puzzleType?: string;
     difficulty?: string;
-    unsubscribeUrl?: string;
+    xp?: number;
+    pace?: ReminderPace;
   }
 ): Promise<EmailResult> {
   const { DailyPuzzleEmail } = await import("../../../emails/daily-puzzle");
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://byronwade.com";
-  const unsubscribeUrl =
-    options?.unsubscribeUrl || `${baseUrl}/unsubscribe?email=${encodeURIComponent(email)}`;
-
-  return sendEmailFromTemplate(
-    React.createElement(DailyPuzzleEmail, {
-      username: options?.username,
-      puzzleUrl,
-      puzzleType: options?.puzzleType,
-      difficulty: options?.difficulty,
-      unsubscribeUrl,
-    }),
-    email,
-    "Today's Rebuzzle is Ready!"
+  return sendSubscriptionEmail(email, "Today’s Rebuzzle is ready", (unsubscribeUrl) =>
+    React.createElement(DailyPuzzleEmail, { ...options, puzzleUrl, unsubscribeUrl })
   );
 }
 
@@ -202,26 +217,11 @@ export async function sendBlogPostEmail(
     postUrl: string;
     authorName?: string;
     featuredImageUrl?: string;
-    unsubscribeUrl?: string;
   }
 ): Promise<EmailResult> {
   const { BlogPostEmail } = await import("../../../emails/blog-post");
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://byronwade.com";
-  const unsubscribeUrl =
-    options.unsubscribeUrl || `${baseUrl}/unsubscribe?email=${encodeURIComponent(email)}`;
-
-  return sendEmailFromTemplate(
-    React.createElement(BlogPostEmail, {
-      username: options.username,
-      postTitle: options.postTitle,
-      postExcerpt: options.postExcerpt,
-      postUrl: options.postUrl,
-      authorName: options.authorName,
-      featuredImageUrl: options.featuredImageUrl,
-      unsubscribeUrl,
-    }),
-    email,
-    `📝 ${options.postTitle}`
+  return sendSubscriptionEmail(email, `📝 ${options.postTitle}`, (unsubscribeUrl) =>
+    React.createElement(BlogPostEmail, { ...options, unsubscribeUrl })
   );
 }
 
@@ -230,20 +230,11 @@ export async function sendBlogPostEmail(
  */
 export async function sendNotificationWelcomeEmail(
   email: string,
-  unsubscribeUrl?: string
+  choice?: EmailChoice
 ): Promise<EmailResult> {
   const { NotificationWelcomeEmail } = await import("../../../emails/notification-welcome");
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://byronwade.com";
-  const finalUnsubscribeUrl =
-    unsubscribeUrl || `${baseUrl}/unsubscribe?email=${encodeURIComponent(email)}`;
-
-  return sendEmailFromTemplate(
-    React.createElement(NotificationWelcomeEmail, {
-      email,
-      unsubscribeUrl: finalUnsubscribeUrl,
-    }),
-    email,
-    "Welcome to Rebuzzle Notifications! 🎉"
+  return sendSubscriptionEmail(email, "Your Rebuzzle email is on", (unsubscribeUrl) =>
+    React.createElement(NotificationWelcomeEmail, { choice, unsubscribeUrl })
   );
 }
 
@@ -264,74 +255,21 @@ export async function sendPasswordChangeEmail(
       ipAddress,
     }),
     email,
-    "Your Rebuzzle Password Has Been Changed"
+    "Your Rebuzzle password was changed"
   );
 }
 
-/**
- * Send achievement unlocked notification email
- */
-export async function sendAchievementUnlockedEmail(
-  email: string,
-  options: {
-    username: string;
-    achievementName: string;
-    achievementDescription: string;
-    achievementRarity: "common" | "uncommon" | "rare" | "epic" | "legendary";
-    achievementPoints: number;
-    achievementIcon: string;
-    totalUnlocked: number;
-    totalAchievements: number;
-  }
-): Promise<EmailResult> {
-  const { AchievementUnlockedEmail } = await import("../../../emails/achievement-unlocked");
-  return sendEmailFromTemplate(
-    React.createElement(AchievementUnlockedEmail, {
-      username: options.username,
-      email,
-      achievementName: options.achievementName,
-      achievementDescription: options.achievementDescription,
-      achievementRarity: options.achievementRarity,
-      achievementPoints: options.achievementPoints,
-      achievementIcon: options.achievementIcon,
-      totalUnlocked: options.totalUnlocked,
-      totalAchievements: options.totalAchievements,
-    }),
-    email,
-    `Achievement Unlocked: ${options.achievementName}!`
-  );
-}
-
-/**
- * Send streak at risk notification email
- *
- * Psychology: Loss aversion - people feel losses 2x more than gains.
- * Subtle approach: Encouraging without guilt-tripping or pressure.
- * Only sent once per day, in the evening (around 8pm local time).
- */
+/** Evening email for players who chose the streak reminder and haven't played yet. */
 export async function sendStreakAtRiskEmail(
   email: string,
   options: {
     username?: string;
     currentStreak: number;
-    puzzleUrl?: string;
-    unsubscribeUrl?: string;
+    puzzleUrl: string;
   }
 ): Promise<EmailResult> {
   const { StreakAtRiskEmail } = await import("../../../emails/streak-at-risk");
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://byronwade.com";
-  const puzzleUrl = options.puzzleUrl || baseUrl;
-  const unsubscribeUrl =
-    options.unsubscribeUrl || `${baseUrl}/unsubscribe?email=${encodeURIComponent(email)}`;
-
-  return sendEmailFromTemplate(
-    React.createElement(StreakAtRiskEmail, {
-      username: options.username,
-      currentStreak: options.currentStreak,
-      puzzleUrl,
-      unsubscribeUrl,
-    }),
-    email,
-    `Your ${options.currentStreak}-day streak needs you!`
+  return sendSubscriptionEmail(email, "Today’s Rebuzzle is still open", (unsubscribeUrl) =>
+    React.createElement(StreakAtRiskEmail, { ...options, unsubscribeUrl })
   );
 }

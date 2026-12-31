@@ -98,16 +98,15 @@ export function utcDateKey(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
-/** Record today's UTC play date for the profile calendar (capped). */
+/** Record a day played, on the player's own calendar, for the profile calendar (capped). */
 export function recordRecentPlayDate(
   current: string[] | null | undefined,
-  date: Date = new Date(),
+  dayKey: string,
   affectsStreak = true
 ): string[] {
   if (!affectsStreak) return Array.isArray(current) ? [...current] : [];
-  const key = utcDateKey(date);
-  const prior = Array.isArray(current) ? current.filter((entry) => entry !== key) : [];
-  return [key, ...prior].slice(0, RECENT_PLAY_DATES_CAP);
+  const prior = Array.isArray(current) ? current.filter((entry) => entry !== dayKey) : [];
+  return [dayKey, ...prior].slice(0, RECENT_PLAY_DATES_CAP);
 }
 
 /** Whole calendar days from `fromKey` to `toKey` (YYYY-MM-DD). */
@@ -208,35 +207,43 @@ export function applyStreakProtection(input: StreakProtectionInput): StreakProte
   };
 }
 
+type LastDailyPlay = {
+  lastPlayDate?: Date | string | null;
+  streakTimeZone?: string | null;
+};
+
+/**
+ * The gap since the last daily play, or null without one. Days follow the zone
+ * recorded at that play, the same calendar the write path uses.
+ */
+function gapSinceLastPlay({ lastPlayDate, streakTimeZone }: LastDailyPlay, now: Date) {
+  const last = new Date(lastPlayDate ?? Number.NaN);
+  if (Number.isNaN(last.getTime())) return null;
+  const timeZone = streakTimeZone && isValidIanaTimeZone(streakTimeZone) ? streakTimeZone : "UTC";
+  return getStreakGap(getLocalPuzzleDate(last, timeZone), getLocalPuzzleDate(now, timeZone));
+}
+
+/** Whether the player has already played the daily puzzle on their current day. */
+export function hasPlayedToday(stats: LastDailyPlay, now: Date = new Date()): boolean {
+  return gapSinceLastPlay(stats, now)?.isNewDay === false;
+}
+
 /**
  * The streak a player has right now, for read paths (profile, leaderboards).
  * Stored streaks only change when the player plays, so a lapsed player would
- * otherwise keep showing their old streak. Days follow the zone recorded at
- * the player's last daily play, the same calendar the write path uses.
+ * otherwise keep showing their old streak.
  */
 export function resolveCurrentStreak(
-  stats: {
+  stats: LastDailyPlay & {
     streak?: number;
-    lastPlayDate?: Date | string | null;
     streakFreezes?: number;
     streakShields?: number;
     streakFreezeWeekStart?: Date | string | null;
-    streakTimeZone?: string | null;
   },
   now: Date = new Date()
 ): number {
   const streak = Math.max(0, stats.streak ?? 0);
-  if (streak === 0 || !stats.lastPlayDate) return streak;
-  const last = new Date(stats.lastPlayDate);
-  if (Number.isNaN(last.getTime())) return streak;
-  const timeZone =
-    stats.streakTimeZone && isValidIanaTimeZone(stats.streakTimeZone)
-      ? stats.streakTimeZone
-      : "UTC";
-  const { missedDays } = getStreakGap(
-    getLocalPuzzleDate(last, timeZone),
-    getLocalPuzzleDate(now, timeZone)
-  );
+  const missedDays = streak === 0 ? 0 : (gapSinceLastPlay(stats, now)?.missedDays ?? 0);
   if (missedDays === 0) return streak;
   // Mirror applyStreakProtection: the weekly grant lands before misses are covered.
   const weekStart = stats.streakFreezeWeekStart ? new Date(stats.streakFreezeWeekStart) : undefined;

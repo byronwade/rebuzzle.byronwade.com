@@ -1,46 +1,31 @@
 /**
- * Email tokens aligned to the marketing/play site (globals.css + Header).
- * Narrative type = Inter (Geist fallback). Technical layer = IBM Plex Mono.
+ * The game's look (globals.css) in the plain styles mail apps understand. Raised edges are thick
+ * bottom borders, because many of them drop shadows.
  */
 
 export const colors = {
   /** `--background` */
-  canvas: "#fafafa",
+  canvas: "#f7f4ee",
   /** `--card` */
   paper: "#ffffff",
-  /** `--foreground` / `--primary` */
   ink: "#171717",
-  /** Soft body ink */
-  inkSoft: "#2a2a2a",
-  /** `--muted-foreground` */
-  muted: "#666666",
-  /** `--subtle-foreground` */
-  subtle: "#888888",
-  /** `--border` */
-  line: "#ebebeb",
-  /** `--border-strong` */
-  lineStrong: "#a1a1a1",
-  /** `--inset` / `--muted` / `--secondary` */
-  inset: "#f5f5f5",
-  /** `--link` */
-  link: "#0070f3",
-  /** `--link-deep` */
-  linkDeep: "#0761d1",
-  /** `--primary-foreground` / on-ink */
-  onInk: "#fafafa",
-  /** Soft warning wash (from `--warning` #f5a623) */
-  warnBg: "#fff6e8",
-  warnInk: "#8a5a12",
-  /** Soft danger wash (from `--destructive` #ee0000) */
+  /** `--play-outline` */
+  outline: "#252a3c",
+  /** `--play-blue`, and the edge under it */
+  blue: "#264fc5",
+  blueEdge: "#142976",
+  /** `--play-tint` */
+  tint: "#ecf0ff",
+  muted: "#5f5f5f",
+  line: "#e6e1d6",
   dangerBg: "#fff1f1",
   dangerInk: "#b30000",
-  white: "#ffffff",
 } as const;
 
-/** Site stacks: Geist → Inter. Email loads Inter + IBM Plex Mono via <Head>. */
 export const fonts = {
+  display: '"Arial Rounded MT Bold", Inter, ui-sans-serif, system-ui, -apple-system, sans-serif',
   sans: 'Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif',
-  mono: '"IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace',
+  mono: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace',
 } as const;
 
 export function appBaseUrl(): string {
@@ -58,60 +43,40 @@ export const styles = {
   },
   outer: {
     backgroundColor: colors.canvas,
-    padding: "40px 16px",
+    padding: "32px 16px",
   },
   container: {
     backgroundColor: colors.paper,
     margin: "0 auto",
     maxWidth: "560px",
-    borderRadius: "8px",
-    border: `1px solid ${colors.line}`,
+    borderRadius: "20px",
+    border: `2px solid ${colors.outline}`,
+    borderBottomWidth: "6px",
     overflow: "hidden" as const,
   },
   content: {
-    padding: "32px 28px 28px",
+    padding: "28px 28px 24px",
   },
-  /** Site `.eyebrow`: mono 11px, uppercase, tracking 0.14em, subtle */
-  eyebrow: {
-    margin: "0 0 14px",
-    fontFamily: fonts.mono,
-    fontSize: "11px",
-    fontWeight: "500" as const,
-    letterSpacing: "0.14em",
-    textTransform: "uppercase" as const,
-    color: colors.subtle,
-  },
-  /** Site h1: weight 600, tracking ~-0.04em — no serif */
   h1: {
-    margin: "0 0 16px",
-    fontFamily: fonts.sans,
+    margin: "0 0 14px",
+    fontFamily: fonts.display,
     fontSize: "32px",
-    fontWeight: "600" as const,
+    fontWeight: "800" as const,
     lineHeight: "1.12",
-    letterSpacing: "-0.04em",
-    color: colors.ink,
-  },
-  h2: {
-    margin: "0 0 10px",
-    fontFamily: fonts.sans,
-    fontSize: "22px",
-    fontWeight: "600" as const,
-    lineHeight: "1.2",
     letterSpacing: "-0.035em",
     color: colors.ink,
   },
-  h3: {
+  h2: {
     margin: "0 0 8px",
-    fontFamily: fonts.sans,
-    fontSize: "15px",
+    fontSize: "16px",
     fontWeight: "600" as const,
-    letterSpacing: "-0.02em",
+    lineHeight: "1.4",
     color: colors.ink,
   },
   p: {
     margin: "0 0 16px",
-    fontSize: "15px",
-    lineHeight: "1.65",
+    fontSize: "16px",
+    lineHeight: "1.6",
     color: colors.muted,
   },
   pSmall: {
@@ -121,57 +86,36 @@ export const styles = {
     color: colors.muted,
   },
   ctaWrap: {
-    textAlign: "center" as const,
-    margin: "28px 0 8px",
+    margin: "24px 0 12px",
   },
-  /** Marketing `.cta-pill`: ink fill, pill radius, medium weight, 15px */
+  /** The site's `.play-cta` */
   cta: {
-    backgroundColor: colors.ink,
-    color: colors.onInk,
-    padding: "12px 20px",
-    borderRadius: "999px",
+    backgroundColor: colors.blue,
+    color: colors.paper,
+    padding: "14px 26px 12px",
+    borderRadius: "14px",
+    borderBottom: `4px solid ${colors.blueEdge}`,
     textDecoration: "none",
-    fontWeight: "500" as const,
-    fontSize: "15px",
-    letterSpacing: "-0.01em",
+    fontWeight: "600" as const,
+    fontSize: "16px",
     display: "inline-block",
-    lineHeight: "1.2",
+    lineHeight: "1.25",
   },
   panel: {
-    backgroundColor: colors.inset,
-    border: `1px solid ${colors.line}`,
-    borderRadius: "8px",
-    padding: "20px 20px",
-    margin: "24px 0",
-  },
-  panelWarn: {
-    backgroundColor: colors.warnBg,
-    border: `1px solid ${colors.warnInk}22`,
-    borderRadius: "8px",
-    padding: "20px 20px",
-    margin: "24px 0",
+    backgroundColor: colors.canvas,
+    borderRadius: "14px",
+    padding: "16px 20px",
+    margin: "20px 0",
   },
   panelDanger: {
     backgroundColor: colors.dangerBg,
-    border: `1px solid ${colors.dangerInk}22`,
-    borderRadius: "8px",
-    padding: "20px 20px",
-    margin: "24px 0",
+    borderRadius: "14px",
+    padding: "16px 20px",
+    margin: "20px 0",
   },
   link: {
-    color: colors.link,
+    color: colors.blue,
     textDecoration: "underline",
     textUnderlineOffset: "2px",
-  },
-  mono: {
-    fontFamily: fonts.mono,
-    fontSize: "12px",
-    color: colors.muted,
-  },
-  signature: {
-    margin: "28px 0 0",
-    fontSize: "14px",
-    lineHeight: "1.6",
-    color: colors.subtle,
   },
 } as const;

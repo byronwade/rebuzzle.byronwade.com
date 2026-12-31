@@ -34,6 +34,9 @@ export function toPublicVisual(value: unknown) {
     styleId: visual.styleId,
     mode: visual.mode,
     layout: visual.layout,
+    ...(visual.layout === "free" && Number.isInteger(visual.freeCanvasHeight)
+      ? { freeCanvasHeight: visual.freeCanvasHeight }
+      : {}),
     unicodeFallback: visual.unicodeFallback,
     layers,
   };

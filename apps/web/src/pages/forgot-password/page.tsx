@@ -7,6 +7,7 @@ import { AppLink as Link } from "@/components/AppLink";
 import { AuthField, AuthNotice, AuthShell, authFooterLink } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useAccountForm } from "@/lib/hooks/use-account-form";
 import { useRouter } from "@/lib/navigation";
 import { withLoadingFlag } from "@/lib/with-loading-flag";
 
@@ -14,7 +15,12 @@ export default function ForgotPasswordPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
-  const [email, setEmail] = useState("");
+  const {
+    values: { email },
+    setValues,
+    formRef,
+    ready,
+  } = useAccountForm({ email: "" });
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
   const successRef = useRef<HTMLDivElement>(null);
@@ -125,7 +131,7 @@ export default function ForgotPasswordPage() {
               className="w-full"
               onClick={() => {
                 setSuccess(false);
-                setEmail("");
+                setValues({ email: "" });
               }}
               variant="outline"
             >
@@ -134,7 +140,14 @@ export default function ForgotPasswordPage() {
           </div>
         </div>
       ) : (
-        <form aria-label="Reset password" className="space-y-4" noValidate onSubmit={handleSubmit}>
+        <form
+          method="post"
+          ref={formRef}
+          aria-label="Reset password"
+          className="space-y-4"
+          noValidate
+          onSubmit={handleSubmit}
+        >
           <AuthField
             autoComplete="email"
             autoFocus
@@ -150,7 +163,7 @@ export default function ForgotPasswordPage() {
               setError(emailError || null);
             }}
             onChange={(e) => {
-              setEmail(e.target.value);
+              setValues({ email: e.target.value });
               setError(null);
             }}
             placeholder="you@example.com"
@@ -162,7 +175,7 @@ export default function ForgotPasswordPage() {
           <Button
             aria-busy={isLoading}
             className="w-full"
-            disabled={isLoading}
+            disabled={!ready || isLoading}
             size="lg"
             type="submit"
           >

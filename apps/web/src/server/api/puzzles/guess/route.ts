@@ -14,6 +14,7 @@ import {
   getLocalPuzzleDate,
   getUtcPuzzleDate,
 } from "@/lib/game/daily-lock";
+import { guessKey } from "@/lib/game/guess-key";
 import { buildGuessReaction } from "@/lib/game/reactions";
 import { composePointsMultiplier, rollEngagementMultipliers } from "@/lib/game/retention-stats";
 import { calculateGamePoints } from "@/lib/gameSettings";
@@ -202,6 +203,21 @@ export async function POST(request: Request) {
       );
     }
 
+    // Repeated entries and a retry after a lost response must not consume a slot.
+    // The atomic slot write below still resolves simultaneous requests.
+    const key = guessKey(guess);
+    if (isDaily && context.previousGuesses?.some((prior) => guessKey(prior) === key)) {
+      return HttpResponse.json(
+        {
+          success: false,
+          duplicateGuess: true,
+          error: "Already tried. Your turns are unchanged.",
+          attemptsLeft: Math.max(0, maxAttempts - context.guessCount),
+        },
+        { status: 409, headers: { "Cache-Control": "private, no-store" } }
+      );
+    }
+
     const attemptNumber = context.guessCount + 1;
     const claimedHints = clampHints(body.hintsUsed, puzzle.hints?.length ?? 5);
     const hintsUsed = Math.max(claimedHints, context.maxHintsUsed);
@@ -256,6 +272,7 @@ export async function POST(request: Request) {
       correct: isCorrect,
       similarity,
       attemptsLeft,
+      canContinue: isExtendedDaily && !isFinal,
       guess,
       consecutiveCold,
     });
@@ -349,12 +366,6 @@ export async function POST(request: Request) {
     let maxStreak = 0;
     let currentStreak = 0;
 
-    // Award wins before responding so the client can whisper the unlock in-thread.
-    let unlockedAchievement: { name: string } | undefined;
-    let unlockedForEmail: Awaited<
-      ReturnType<typeof import("@/lib/achievements/service")["checkAndAwardAchievements"]>
-    >["newlyUnlocked"] = [];
-
     if (isFinal && isCorrect) {
       const performancePointsLocked = isExtendedDaily && !isScoredAttempt;
       isLucky = !performancePointsLocked && !isArchive && engagement.isLucky;
@@ -393,29 +404,10 @@ export async function POST(request: Request) {
         streakFreezesLeft = update.streakFreezes;
         guessDistribution = update.guessDistribution;
         recentPlayDates = update.recentPlayDates;
-
-        const score = pointsEarned;
-        const { checkAndAwardAchievements } = await import("@/lib/achievements/service");
-        const { newlyUnlocked } = await checkAndAwardAchievements(user.userId, {
-          puzzleId: puzzle.id,
-          attempts: attemptNumber,
-          maxAttempts,
-          timeTaken: timeSpentSeconds,
-          hintsUsed,
-          difficulty: getAchievementDifficultyCategory(difficultyLevel),
-          isCorrect: true,
-          score,
-        });
-        unlockedForEmail = newlyUnlocked;
-        if (newlyUnlocked[0]?.name) {
-          unlockedAchievement = { name: newlyUnlocked[0].name };
-        }
-
-        // Achievements stay in-thread / email — no inbox spam on every unlock.
       } catch (error) {
         console.error("[guess] sync win update failed:", error);
         pointsEarned = Math.floor(
-          calculateGamePoints(attemptNumber, timeSpentSeconds, 1, difficultyLevel) *
+          calculateGamePoints(attemptNumber, timeSpentSeconds, 1, difficultyLevel, hintsUsed) *
             pointsMultiplier
         );
       }
@@ -450,7 +442,6 @@ export async function POST(request: Request) {
     if (isFinal) {
       const uid = user.userId;
       const pid = puzzle.id;
-      const emailUnlocks = unlockedForEmail;
       after(async () => {
         try {
           if (isDaily) {
@@ -477,32 +468,6 @@ export async function POST(request: Request) {
             hintsUsed,
             isArchive,
           });
-
-          if (isCorrect && emailUnlocks.length > 0) {
-            const dbUser = await db.userOps.findById(uid);
-            if (dbUser && !dbUser.isGuest && dbUser.email) {
-              const { getUserAchievementProgress } = await import("@/lib/achievements/service");
-              const { sendAchievementUnlockedEmail } = await import(
-                "@/lib/notifications/email-service"
-              );
-              const progress = await getUserAchievementProgress(uid);
-              // Parallel: independent transactional emails
-              await Promise.all(
-                emailUnlocks.slice(0, 3).map((achievement) =>
-                  sendAchievementUnlockedEmail(dbUser.email, {
-                    username: dbUser.username,
-                    achievementName: achievement.name,
-                    achievementDescription: achievement.description,
-                    achievementRarity: achievement.rarity,
-                    achievementPoints: achievement.points,
-                    achievementIcon: achievement.icon,
-                    totalUnlocked: progress.unlocked,
-                    totalAchievements: progress.total,
-                  })
-                )
-              );
-            }
-          }
         } catch (error) {
           console.error("[guess] post-response update failed:", error);
         }
@@ -543,7 +508,6 @@ export async function POST(request: Request) {
             streakFrozen,
             guessDistribution,
             recentPlayDates,
-            ...(unlockedAchievement ? { unlockedAchievement } : {}),
           }
         : {}),
     });

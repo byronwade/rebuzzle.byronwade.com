@@ -68,24 +68,30 @@ Hint count is persisted when a guess is sent; hints opened without a subsequent 
   asOfPuzzleDate: string, // YYYY-MM-DD in the saved account timezone
   currentWeekStart: string, // Monday, YYYY-MM-DD
   currentWeekEnd: string, // Sunday, YYYY-MM-DD
-  summary: null | {
+  summary: { // for builds from before the medals update; its shape never changes
     totalXP: number, level: number, xpIntoLevel: number,
     finishes: number, solves: number, firstGuessSolves: number,
     unassistedSolves: number, completedThisWeek: number,
     badges: Array<"first-finish" | "first-guess-solve" | "three-unassisted-solves" | "seven-finishes">
   },
+  weeklyTrailReward: { weekStart: string, bonusXP: 50, earned: boolean },
   recentEntries: Array<{
     puzzleDate: string, puzzleId: string, outcome: "solved" | "failed",
     attempts: number, hintCount: number | null,
     completedAt: string, timeZone: string | null
   }>,
-  backfill: { status: "not_started" | "in_progress" | "complete" | "failed" }
+  backfill: { status: "complete" },
+  progression: ProgressionSnapshot
 }
 ```
 
-Until the account's historical backfill is complete, `summary` is `null` and `recentEntries` is empty; clients may show that identity's last-synced snapshot. A complete response includes every entry for the current week and up to 35 older completions. XP is derived server-side: 25 for a finish, 75 more for a solve, 25 for a first-guess solve, and 25 for a solve without hints; each level is 300 XP. Hint counts are best-effort client-reported values and may be null for older attempts. The endpoint uses `private, no-store` caching.
+The response is always complete: a finished puzzle that is missing from the Journey is read from its attempt and stored after the reply. Older servers could answer with a null `summary` and another `backfill` status, so clients should keep handling both. `recentEntries` holds every entry for the current week and up to 35 older ones. Hint counts are best-effort client-reported values and may be null for older attempts. The endpoint uses `private, no-store` caching.
 
-If a final attempt cannot be projected, the server stores a reconciliation marker and keeps Journey totals unavailable until the account is repaired. The progress read retries recent attempts; a daily cron job replays older marked history and resumes from saved cursors after interruption.
+`progression` holds the level, rank, medals, closest goals and what is new since the player last looked. `apps/web/src/lib/progression/types.ts` is the contract, and `apps/ios/Core/Tests/RebuzzleCoreTests/Fixtures/journey-progress.json` holds sample replies written by the server's own test. Names and sentences come from the server: draw them as sent, so a new medal needs no app update.
+
+XP is worked out on the server from the stored puzzles: 100 for a solve, or 25 for a finish without one; 25 for a first-guess solve; 25 for a solve without hints; 50 for the third puzzle finished in a week; 25 for coming back after two or more days off; and each medal's own XP. The first four levels cost 100, 150, 200 and 250 XP and every later one costs 300. [Levels, ranks and medals](product/levels-and-medals.md) explains the rules.
+
+`PATCH /api/user/progress` with `{seenThrough: <evaluatedAt from the last response>}` records that the player has seen what `progression.fresh` or `progression.welcome` announced, so nothing is announced twice. Send it when the full screen opens or, when `fresh.hero` is null, once the news is on screen. The marker never moves back or past the present. Success is `{success:true}`; 400 means the value isn't a date and 401 means there is no session.
 
 ## Account deletion
 

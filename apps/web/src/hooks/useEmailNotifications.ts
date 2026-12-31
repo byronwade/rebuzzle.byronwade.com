@@ -1,202 +1,173 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { useToast } from "@/hooks/use-toast";
 import { fail } from "@/lib/fail";
+import {
+  type EmailChoice,
+  emailChoices,
+  emailSendTime,
+  savedEmailChoice,
+} from "@/lib/notifications/email-preference";
 import { withLoadingFlag } from "@/lib/with-loading-flag";
 
-const NOTIFICATION_EMAIL_KEY = "notification_email";
+interface SavedEmail {
+  enabled: boolean;
+  requested?: boolean;
+  email: string;
+  preference: EmailChoice;
+}
 
-function getStoredNotificationEmail(): string | null {
-  if (typeof window === "undefined") return null;
-  return localStorage.getItem(NOTIFICATION_EMAIL_KEY);
+const OFF: SavedEmail = { enabled: false, email: "", preference: "daily" };
+
+export function isEmailAddress(value: string): boolean {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+}
+
+async function readSubscription(userId: string): Promise<SavedEmail> {
+  const response = await fetch(
+    `/api/notifications/email/status?${new URLSearchParams({ userId })}`,
+    { credentials: "include", cache: "no-store" }
+  );
+  if (response.status === 401) return OFF;
+  if (!response.ok) fail("Couldn’t confirm your reminder settings. Reload to check them.");
+  const data = (await response.json()) as Partial<SavedEmail>;
+  return {
+    enabled: data.enabled === true,
+    email: data.email ?? "",
+    preference: savedEmailChoice(data.preference),
+  };
 }
 
 export function useEmailNotifications() {
-  const { isAuthenticated, userId, user, isLoading: authLoading } = useAuth();
+  const { isAuthenticated, isGuest, userId, user, isLoading: authLoading } = useAuth();
   const { toast } = useToast();
+  const [saved, setSaved] = useState(OFF);
   const [isLoading, setIsLoading] = useState(false);
-  const [enabled, setEnabled] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const changes = useRef(0);
+  const owner = isAuthenticated && !authLoading ? userId : null;
+  const accountEmail = owner && !isGuest ? (user?.email ?? "") : "";
 
-  const checkStatus = useCallback(async () => {
-    // Wait for auth to settle — calling the status API before the session cookie
-    // exists floods production logs with 401s (header + game-over remounts).
-    if (authLoading) {
-      return;
-    }
-
-    // Logged-out users can't read subscription status (the endpoint needs a
-    // session), so show reminders as off and skip a guaranteed 401. Authenticated
-    // guests still ask the server, since subscribe() stores theirs by userId.
-    if (!(isAuthenticated && userId)) {
-      setEnabled(false);
-      return;
-    }
-
-    try {
-      const response = await fetch(
-        `/api/notifications/email/status?${new URLSearchParams({ userId })}`,
-        { credentials: "include", cache: "no-store" }
-      );
-
-      if (response.ok) {
-        const data = (await response.json()) as { enabled?: boolean };
-        setEnabled(Boolean(data.enabled));
-        return;
-      }
-
-      // 401 during a brief session race — treat as off without retry storms
-      if (response.status === 401) {
-        setEnabled(false);
-      }
-    } catch (err) {
-      console.error("[Notifications] Status check failed:", err);
-    }
-  }, [authLoading, isAuthenticated, userId]);
-
-  // Check status on mount and when auth state changes
   useEffect(() => {
-    checkStatus().catch(() => {
-      // Error already logged in checkStatus
-    });
-  }, [checkStatus]);
+    const asked = ++changes.current;
+    setSaved(OFF);
+    setError(null);
+    setIsLoading(false);
+    if (owner) {
+      void readSubscription(owner)
+        .then((status) => {
+          if (changes.current === asked) setSaved(status);
+        })
+        .catch(() => {
+          if (changes.current === asked) setError("Couldn’t check reminders. Reload to try again.");
+        });
+    }
+    return () => {
+      changes.current++;
+    };
+  }, [owner]);
+
+  // Neither an older status read nor another player's pending action can update this form.
+  const run = useCallback(async (change: (current: () => boolean) => Promise<void>) => {
+    const ticket = ++changes.current;
+    const current = () => changes.current === ticket;
+    setError(null);
+    return withLoadingFlag(
+      (busy) => {
+        if (current()) setIsLoading(busy);
+      },
+      async () => {
+        try {
+          await change(current);
+          return current();
+        } catch (err) {
+          const offline = err instanceof TypeError || !(err instanceof Error);
+          if (current()) setError(offline ? "No connection. Check it and try again." : err.message);
+          return false;
+        }
+      }
+    );
+  }, []);
 
   const subscribe = useCallback(
-    async (email?: string) => {
-      setError(null);
-
-      return await withLoadingFlag(setIsLoading, async () => {
-        try {
-          // For authenticated users, use their account email if no email provided
-          // For unauthenticated users, email is required
-          let userEmail = email;
-
-          if (!userEmail && isAuthenticated && user?.email) {
-            userEmail = user.email;
-          }
-
-          if (!(userEmail || userId)) {
-            fail("Email address is required");
-          }
-
-          const response = await fetch("/api/notifications/email/subscribe", {
-            method: "POST",
-            credentials: "include",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email: userEmail,
-              userId,
-            }),
-          });
-
-          if (!response.ok) {
-            fail("Failed to enable email notifications");
-          } else {
-            const data = await response.json();
-
-            setEnabled(true);
-
-            // Store email in localStorage for guests so we can unsubscribe later
-            if (!isAuthenticated && userEmail) {
-              localStorage.setItem(NOTIFICATION_EMAIL_KEY, userEmail.toLowerCase().trim());
-            }
-
-            toast({
-              title: "Email reminders on",
-              description: "Daily puzzle email around 4 PM UTC.",
-              duration: 4000,
-            });
-
-            return data.subscriptionId as string | undefined;
-          }
-        } catch (err) {
-          const errorMessage =
-            err instanceof Error ? err.message : "Failed to enable notifications";
-          setError(errorMessage);
-          toast({
-            title: "Error",
-            description: errorMessage,
-            variant: "destructive",
-          });
-          fail(err instanceof Error ? err.message : "Failed to enable notifications");
+    (email: string, preference: EmailChoice = saved.preference) =>
+      run(async (current) => {
+        const response = await fetch("/api/notifications/email/subscribe", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, preference }),
+        });
+        if (!response.ok) {
+          const data = (await response.json().catch(() => null)) as { error?: string } | null;
+          fail(data?.error ?? "Your email could not be saved. Try again.");
         }
-      });
-    },
-    [isAuthenticated, userId, user, toast]
+        if (!current()) return;
+        // The public endpoint accepts requests without disclosing existing addresses.
+        // Only the session's own status can confirm a change.
+        const status = owner ? await readSubscription(owner) : OFF;
+        if (!current()) return;
+        if (!status.enabled || status.email.trim().toLowerCase() !== email.trim().toLowerCase()) {
+          setSaved({ ...OFF, requested: true, preference: saved.preference });
+          return;
+        }
+        setSaved(status);
+        if (status.preference !== preference) {
+          fail("Your choice didn’t change. Try again.");
+        }
+        if (!saved.enabled) {
+          toast({
+            title: "Email reminders on",
+            description: `${emailChoices[preference].title}, around ${emailSendTime(preference)}.`,
+            duration: 4000,
+          });
+        }
+      }),
+    [owner, run, saved.enabled, saved.preference, toast]
   );
 
-  const unsubscribe = useCallback(async () => {
-    await withLoadingFlag(setIsLoading, async () => {
-      try {
-        setError(null);
+  const choosePreference = useCallback(
+    async (preference: EmailChoice) => {
+      if (saved.requested || isLoading) return;
+      if (!saved.enabled) setSaved({ ...saved, preference });
+      else if (owner) await subscribe(saved.email || accountEmail, preference);
+    },
+    [accountEmail, isLoading, owner, saved, subscribe]
+  );
 
-        // For guests, get email from localStorage
-        // For authenticated users, use userId
-        const storedEmail = !isAuthenticated ? getStoredNotificationEmail() : null;
-
+  const unsubscribe = useCallback(
+    () =>
+      run(async (current) => {
+        if (!owner || !saved.enabled) fail("Log in to manage your reminders.");
         const response = await fetch("/api/notifications/email/unsubscribe", {
           method: "POST",
           credentials: "include",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            userId,
-            email: storedEmail || (isAuthenticated && user?.email ? user.email : undefined),
-          }),
+          body: JSON.stringify({ userId: owner }),
         });
-
-        if (!response.ok) {
-          fail("Failed to disable email notifications");
-        }
-
-        setEnabled(false);
-
-        // Clear stored email for guests
-        if (!isAuthenticated) {
-          localStorage.removeItem(NOTIFICATION_EMAIL_KEY);
-        }
-
+        if (!response.ok) fail("Email could not be turned off. Try again.");
+        if (!current()) return;
+        setSaved({ ...saved, enabled: false });
         toast({
           title: "Email reminders off",
-          description: "No more daily puzzle emails.",
+          description: "You won’t get any more reminder emails.",
           duration: 3000,
         });
-      } catch (err) {
-        const errorMessage = err instanceof Error ? err.message : "Failed to disable notifications";
-        setError(errorMessage);
-        toast({
-          title: "Error",
-          description: errorMessage,
-          variant: "destructive",
-        });
-      }
-    });
-  }, [isAuthenticated, userId, user, toast]);
-
-  const toggle = useCallback(
-    async (email?: string) => {
-      if (enabled) {
-        await unsubscribe();
-      } else {
-        // For authenticated users, we can use their account email
-        // For unauthenticated users, email must be provided
-        if (!(isAuthenticated || userId || email)) {
-          fail("Email address is required to enable notifications");
-        }
-        await subscribe(email);
-      }
-    },
-    [enabled, subscribe, unsubscribe, isAuthenticated, userId]
+      }),
+    [owner, run, saved, toast]
   );
 
+  const resetRequest = () => setSaved(OFF);
   return {
-    enabled,
+    ...saved,
+    accountEmail,
     isLoading,
     error,
     subscribe,
+    choosePreference,
     unsubscribe,
-    toggle,
-    checkStatus,
+    resetRequest,
   };
 }

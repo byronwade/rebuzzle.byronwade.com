@@ -16,6 +16,9 @@ function setup() {
     async find() {
       return saved;
     },
+    async findApproved() {
+      return saved ? [saved] : [];
+    },
     async save(record, expectedVersion) {
       if ((saved?.statusVersion ?? 0) !== expectedVersion) return false;
       saved = record;
@@ -70,7 +73,45 @@ describe("audited original artwork promotion", () => {
     expect(record.auditHistory[0]).toMatchObject({ actorId: "editor", action: "approved" });
     expect(saved()?.assetSha256).toMatch(/^[a-f0-9]{64}$/);
     await expect(service.findEligible(assetId)).resolves.toMatchObject({ assetId });
+    await expect(service.listEligibleAssetIds()).resolves.toEqual(new Set([assetId]));
   });
+  it("uses one fresh evidence report per picker request and checks each approval separately", async () => {
+    const { report } = setup();
+    const current = report();
+    const loadReport = jest.fn().mockResolvedValue(current);
+    const rows: OriginalArtworkPromotion[] = [];
+    const repository: OriginalArtworkPromotionRepository = {
+      find: async (id) => rows.find((row) => row._id === id) ?? null,
+      findApproved: jest.fn(async () => rows),
+      save: async (record) => {
+        rows.push(record);
+        return true;
+      },
+    };
+    const service = createOriginalArtworkPromotionService(repository, loadReport);
+    const keyId = "rebuzzle-ink:key:v1";
+    for (const id of [assetId, keyId]) {
+      await service.promote({
+        assetId: id,
+        actorId: "editor",
+        expectedCatalogVersion: current.catalogVersion,
+        expectedStatusVersion: 0,
+      });
+    }
+    loadReport.mockClear();
+    await expect(service.listEligibleAssetIds()).resolves.toEqual(new Set([assetId, keyId]));
+    expect(repository.findApproved).toHaveBeenCalledTimes(1);
+    expect(loadReport).toHaveBeenCalledTimes(1);
+
+    // A tampered second asset must not be rescued by a valid first asset.
+    rows[1]!.assetSha256 = rows[0]!.assetSha256;
+    await expect(service.listEligibleAssetIds()).resolves.toEqual(new Set([assetId]));
+    await expect(service.findEligible(keyId)).resolves.toBeNull();
+    loadReport.mockResolvedValue({ ...current, qualificationEvidenceIds: [] });
+    await expect(service.listEligibleAssetIds()).resolves.toEqual(new Set());
+    expect(loadReport).toHaveBeenCalledTimes(4);
+  });
+
   it("rejects incomplete evidence, stale review previews and racing edits", async () => {
     const state = setup();
     const input = {
@@ -101,9 +142,11 @@ describe("audited original artwork promotion", () => {
     const hash = saved.assetSha256;
     saved.assetSha256 = "wrong";
     await expect(state.service.findEligible(assetId)).resolves.toBeNull();
+    await expect(state.service.listEligibleAssetIds()).resolves.toEqual(new Set());
     saved.assetSha256 = hash;
     saved.promotionPolicy = "stale";
     await expect(state.service.findEligible(assetId)).resolves.toBeNull();
+    await expect(state.service.listEligibleAssetIds()).resolves.toEqual(new Set());
   });
 
   it("allows only one competing approval transition", async () => {
@@ -135,6 +178,7 @@ describe("audited original artwork promotion", () => {
     control.rawGuess = "unknown";
     // One control miss leaves four perfect reviewers and one below the screen threshold.
     await expect(state.service.findEligible(assetId)).resolves.toBeNull();
+    await expect(state.service.listEligibleAssetIds()).resolves.toEqual(new Set());
     control.rawGuess = "bicycle";
     await state.service.quarantine({
       assetId,
@@ -143,6 +187,7 @@ describe("audited original artwork promotion", () => {
       expectedStatusVersion: 1,
     });
     await expect(state.service.findEligible(assetId)).resolves.toBeNull();
+    await expect(state.service.listEligibleAssetIds()).resolves.toEqual(new Set());
     expect(state.saved()?.auditHistory).toHaveLength(2);
   });
 });

@@ -56,7 +56,7 @@ it("registers the daily reconciliation job in the Worker schedule and dispatcher
   const config = JSON.parse(readFileSync(path.resolve(process.cwd(), "wrangler.jsonc"), "utf8"));
   expect(config.triggers.crons).toContain("0 2 * * *");
   expect(CRON_ROUTES["0 2 * * *"]).toContain("/api/cron/reconcile-journey-progress");
-  expect(config.vars.REBUZZLE_CRON_ENABLED).toBe("false");
+  expect(config.vars.REBUZZLE_CRON_ENABLED).toBe("true");
 });
 
 it("removes the obsolete Vercel build manifests", () => {

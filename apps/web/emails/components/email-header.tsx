@@ -1,53 +1,40 @@
-import { Heading, Link, Section, Text } from "@react-email/components";
-import { appBaseUrl, colors, fonts, styles } from "./theme";
+import { Img, Link, Section } from "@react-email/components";
+import { appBaseUrl, colors, fonts } from "./theme";
 
-interface EmailHeaderProps {
-  appName?: string;
-  kicker?: string;
-}
-
-/**
- * Matches site Header wordmark: Inter/Geist, 600, ~17px, tracking -0.04em on light chrome.
- */
-export function EmailHeader({ appName = "Rebuzzle", kicker }: EmailHeaderProps) {
+/** Eve and the name, as in the site's header. */
+export function EmailHeader() {
   const baseUrl = appBaseUrl();
 
   return (
     <Section style={headerStyle}>
-      <Link href={baseUrl} style={logoLinkStyle}>
-        <Heading as="h1" style={wordmarkStyle}>
-          {appName}
-        </Heading>
+      <Link href={baseUrl} style={linkStyle}>
+        <Img alt="" height="36" src={`${baseUrl}/icon-192x192.png`} style={eveStyle} width="36" />
+        <span style={nameStyle}>Rebuzzle</span>
       </Link>
-      {kicker ? <Text style={kickerStyle}>{kicker}</Text> : null}
     </Section>
   );
 }
 
 const headerStyle = {
-  backgroundColor: colors.paper,
-  borderBottom: `1px solid ${colors.line}`,
-  padding: "20px 28px 18px",
-  textAlign: "left" as const,
+  padding: "24px 28px 0",
 };
 
-const logoLinkStyle = {
+const linkStyle = {
   textDecoration: "none",
-  color: "inherit",
-  display: "inline-block",
-};
-
-const wordmarkStyle = {
-  margin: "0",
-  fontFamily: fonts.sans,
-  fontSize: "17px",
-  fontWeight: "600" as const,
-  letterSpacing: "-0.04em",
   color: colors.ink,
-  lineHeight: "1.2",
 };
 
-const kickerStyle = {
-  ...styles.eyebrow,
-  margin: "10px 0 0",
+const eveStyle = {
+  display: "inline-block",
+  verticalAlign: "middle" as const,
+};
+
+const nameStyle = {
+  paddingLeft: "10px",
+  verticalAlign: "middle" as const,
+  fontFamily: fonts.display,
+  fontSize: "20px",
+  fontWeight: "800" as const,
+  letterSpacing: "-0.03em",
+  color: colors.ink,
 };

@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reminderToken } from "./unsubscribe-link";
 
 const CRON_SECRET = process.env.CRON_SECRET || "playwright-cron-secret";
 
@@ -15,24 +16,32 @@ test.describe("Notification cron contracts", () => {
     expect(res.status()).toBe(401);
   });
 
-  test("cron accepts Bearer CRON_SECRET (may 500 without puzzle/blog data)", async ({
+  test("cron accepts Bearer CRON_SECRET (503 without a database or puzzle)", async ({
     request,
   }) => {
-    const puzzle = await request.get("/api/cron/send-notifications", {
-      headers: { Authorization: `Bearer ${CRON_SECRET}` },
-    });
-    expect([200, 500]).toContain(puzzle.status());
-
-    const blog = await request.get("/api/cron/send-blog-emails", {
-      headers: { Authorization: `Bearer ${CRON_SECRET}` },
-    });
-    expect([200, 500]).toContain(blog.status());
+    for (const job of ["send-notifications", "send-blog-emails", "streak-reminder"]) {
+      const response = await request.get(`/api/cron/${job}`, {
+        headers: { Authorization: `Bearer ${CRON_SECRET}` },
+      });
+      expect([200, 503]).toContain(response.status());
+    }
   });
 
-  test("unsubscribe JSON endpoint is public (not 401)", async ({ request }) => {
-    const res = await request.get(
-      "/api/notifications/email/unsubscribe?email=e2e-player%40example.com&format=json"
-    );
-    expect(res.status()).not.toBe(401);
+  test("a mail app's unsubscribe button works signed out, and opening the link only asks", async ({
+    request,
+  }) => {
+    const endpoint = "/api/notifications/email/unsubscribe";
+    const token = await reminderToken();
+    const link = `${endpoint}?token=${token}`;
+    const form = { "List-Unsubscribe": "One-Click" };
+    const pressed = await request.post(link, { form, maxRedirects: 0 });
+    expect(pressed.status()).toBe(200);
+    expect(await pressed.json()).toEqual({ success: true });
+    for (const query of ["userId=e2e", "email=e2e-player%40example.com", "token=invalid"]) {
+      expect((await request.post(`${endpoint}?${query}`, { form })).status()).toBe(400);
+    }
+    const opened = await request.get(link, { maxRedirects: 0 });
+    expect(opened.status()).toBe(307);
+    expect(opened.headers().location).toContain(`/unsubscribe?token=${token}`);
   });
 });

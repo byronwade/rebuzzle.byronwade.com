@@ -7,7 +7,6 @@ import {
   recordRecentPlayDate,
   resolveCurrentStreak,
   rollEngagementMultipliers,
-  utcDateKey,
 } from "../retention-stats";
 
 describe("retention-stats", () => {
@@ -269,12 +268,11 @@ describe("retention-stats", () => {
       expect(bumpGuessDistribution([1, 2, 3], 3, true, 3)).toEqual([1, 2, 4]);
     });
 
-    it("records unique recent UTC play dates newest-first", () => {
-      const day = new Date("2026-08-03T15:00:00.000Z");
-      const dates = recordRecentPlayDate(["2026-08-02", "2026-08-01"], day);
-      expect(dates[0]).toBe(utcDateKey(day));
-      expect(dates).toContain("2026-08-02");
-      expect(recordRecentPlayDate(["2026-08-02"], day, false)).toEqual(["2026-08-02"]);
+    it("records each day played once, newest first, and no archive plays", () => {
+      const days = ["2026-08-02", "2026-08-01"];
+      expect(recordRecentPlayDate(days, "2026-08-03")).toEqual(["2026-08-03", ...days]);
+      expect(recordRecentPlayDate(days, "2026-08-02")).toEqual(days);
+      expect(recordRecentPlayDate(days, "2026-08-03", false)).toEqual(days);
     });
   });
 

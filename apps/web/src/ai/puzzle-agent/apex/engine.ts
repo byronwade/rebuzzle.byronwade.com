@@ -277,6 +277,7 @@ export async function runApexGeneration(
           : antiCopySuggestions.slice(0, 3).map((p) => p.answer),
         answerSeed: answerSeedEntry?.answer,
         answerSeedCuePlan: answerSeedEntry?.visualCues,
+        seedDesignNote: answerSeedEntry?.notes,
         answerResearch: researchedSeed?.brief,
         bannedAnswerKeys: brief.diversity.bannedAnswerKeys,
         candidateIndex: slot,

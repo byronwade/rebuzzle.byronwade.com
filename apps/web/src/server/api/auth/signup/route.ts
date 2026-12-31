@@ -109,7 +109,7 @@ export async function POST(request: Request) {
         if (convertedUser) {
           userId = convertedUser.id;
           convertedFromGuest = true;
-          console.log(`[Auth] Converted guest ${guestUser.id} to user ${email}`);
+          console.log(`[Auth] Converted guest ${guestUser.id} to an account`);
         } else {
           // Conversion failed, create new user
           userId = `user_${Date.now()}_${Math.random().toString(36).substring(7)}`;
@@ -210,16 +210,11 @@ export async function POST(request: Request) {
       });
 
       if (existing) {
-        // Update existing subscription to link to user
+        // Link it to the new account. An address that unsubscribed stays off
+        // until its owner turns email back on in Settings.
         await subscriptionsCollection.updateOne(
           { email: normalizedEmail },
-          {
-            $set: {
-              userId,
-              enabled: true,
-              updatedAt: new Date(),
-            },
-          }
+          { $set: { userId, updatedAt: new Date() } }
         );
       } else {
         // Create new subscription
@@ -255,9 +250,12 @@ export async function POST(request: Request) {
       isGuest: false,
     });
 
-    // Create response with cookies
+    // Native clients send a device ID and disable cookie storage. It only
+    // selects the response format. The new account above owns this session.
+    const nativeClient = request.headers.get("X-Device-Id")?.trim();
     const response = HttpResponse.json({
       success: true,
+      ...(nativeClient ? { token: jwt } : {}),
       user: {
         id: userId,
         username,
@@ -269,6 +267,7 @@ export async function POST(request: Request) {
         : "Account created successfully!",
       convertedFromGuest,
     });
+    response.headers.set("Cache-Control", "private, no-store");
 
     // Set canonical auth cookie (also clears legacy auth_token)
     setAuthCookie(response, jwt);

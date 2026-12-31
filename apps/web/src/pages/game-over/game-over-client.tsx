@@ -17,10 +17,12 @@ import { AppLink as Link } from "@/components/AppLink";
 import { useAuth } from "@/components/AuthProvider";
 import { Confetti } from "@/components/Confetti";
 import { CountdownTimer } from "@/components/CountdownTimer";
+import { DailySolvePulseCard } from "@/components/daily-parity-controls-client";
 import { EnhancedShareButton } from "@/components/EnhancedShareButton";
 import Layout from "@/components/Layout";
 import { StatusPage } from "@/components/StatusPage";
 import { Button } from "@/components/ui/button";
+import { getLocalPuzzleDate } from "@/lib/game/daily-lock";
 import { consumeJustSolvedSessionFlag } from "@/lib/game/game-over-href";
 import { calculateGamePoints, gameSettings } from "@/lib/gameSettings";
 import { haptics } from "@/lib/haptics";
@@ -250,13 +252,12 @@ export default function GameOverClient({ gameData, searchParams: params }: GameO
         const raw =
           localStorage.getItem("lastGameSolution:v1") ?? localStorage.getItem("lastGameSolution");
         if (!raw) return null;
-        const todayKey = new Date().toISOString().slice(0, 10);
         const parsed = JSON.parse(raw) as {
           answer?: string;
           explanation?: string;
           puzzleDate?: string;
         };
-        if (parsed.answer && (!parsed.puzzleDate || parsed.puzzleDate === todayKey)) {
+        if (parsed.answer && (!parsed.puzzleDate || parsed.puzzleDate === getLocalPuzzleDate())) {
           return stableSnapshot("solution", {
             answer: parsed.answer,
             explanation: parsed.explanation || "",
@@ -440,8 +441,10 @@ export default function GameOverClient({ gameData, searchParams: params }: GameO
     void submitQualityVote("dislike", next);
   }
 
+  // A stored zero is a real score: a solve after the third guess earns no points.
   const finalScore = success
-    ? completionData?.score || calculateGamePoints(attempts, timeTaken ?? 0, streak, difficulty)
+    ? (completionData?.score ??
+      calculateGamePoints(attempts, timeTaken ?? 0, streak, difficulty, completionData?.usedHints))
     : 0;
 
   // Animate score counter; skip confetti/haptics if we just celebrated in-thread
@@ -627,25 +630,27 @@ export default function GameOverClient({ gameData, searchParams: params }: GameO
 
         <div className="space-y-2">
           <EnhancedShareButton
-            answer={solution.answer}
             attempts={attempts}
             className="w-full"
-            difficulty={gameData.difficulty}
             maxAttempts={gameSettings.maxAttempts}
-            puzzleType={gameData.puzzleType || gameData.metadata?.puzzleType}
             size="lg"
             streak={streak}
             success={success}
           />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            <Button asChild className="h-11 sm:h-9" variant="outline">
+              <Link href="/archive">Practice archive</Link>
+            </Button>
             <Button asChild className="h-11 sm:h-9" variant="outline">
               <Link href="/leaderboard">Leaderboard</Link>
             </Button>
-            <Button asChild className="h-11 sm:h-9" variant="outline">
-              <Link href="/blog">Puzzle tips</Link>
+            <Button asChild className="col-span-2 h-11 sm:col-span-1 sm:h-9" variant="outline">
+              <Link href="/journey">Your journey</Link>
             </Button>
           </div>
         </div>
+
+        <DailySolvePulseCard attempts={attempts} puzzleId={gameData.puzzleId} solved={success} />
 
         {/* Both feedback questions in one quiet panel — they feed the self-learning loop */}
         <section className="space-y-5 rounded-xl border border-border bg-card px-5 py-5">

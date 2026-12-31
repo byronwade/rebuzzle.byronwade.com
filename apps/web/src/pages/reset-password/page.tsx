@@ -8,6 +8,7 @@ import { AuthField, AuthNotice, AuthShell, authFooterLink } from "@/components/a
 import { AuthFormSkeleton } from "@/components/page-skeletons";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
+import { useAccountForm } from "@/lib/hooks/use-account-form";
 import { useRouter, useSearchParams } from "@/lib/navigation";
 import { withLoadingFlag } from "@/lib/with-loading-flag";
 
@@ -17,7 +18,12 @@ export default function ResetPasswordPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const token = searchParams.get("token");
-  const [formData, setFormData] = useState({
+  const {
+    values: formData,
+    setValues: setFormData,
+    formRef,
+    ready,
+  } = useAccountForm({
     password: "",
     confirmPassword: "",
   });
@@ -192,6 +198,8 @@ export default function ResetPasswordPage() {
         <AuthNotice tone="success">Your password has been reset.</AuthNotice>
       ) : (
         <form
+          method="post"
+          ref={formRef}
           aria-label="Choose a new password"
           className="space-y-4"
           noValidate
@@ -239,7 +247,7 @@ export default function ResetPasswordPage() {
           <Button
             aria-busy={isLoading}
             className="w-full"
-            disabled={isLoading}
+            disabled={!ready || isLoading}
             size="lg"
             type="submit"
           >

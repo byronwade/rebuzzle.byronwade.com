@@ -3,9 +3,10 @@
 import { Clock, Flame } from "lucide-react";
 import { AppLink as Link } from "@/components/AppLink";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { calculateLevel, gameSettings, getLevelProgress } from "@/lib/gameSettings";
 import { usePathname } from "@/lib/navigation";
 import { usePlayerHud } from "@/lib/player-hud";
+import { fraction, levelLine } from "@/lib/progression/copy";
+import { levelProgress } from "@/lib/progression/levels";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
 import { Timer } from "./Timer";
@@ -17,8 +18,6 @@ type PlayerHudProps = {
   /** Rail variant: full width, countdown always shown. */
   expanded?: boolean;
 };
-
-const numberFormat = new Intl.NumberFormat("en-US");
 
 /**
  * The header's heads-up display: streak flame and level with an XP bar for a
@@ -57,10 +56,9 @@ export function PlayerHud({ nextPlayTime, showCountdown, expanded = false }: Pla
     ) : null;
   }
 
-  const level = calculateLevel(stats.points);
-  const progress = getLevelProgress(stats.points);
-  const atMax = level >= gameSettings.maxLevel;
-  const intoLevel = stats.points - (level - 1) * gameSettings.pointsPerLevel;
+  // Without a count of XP yet, show the level the server has and no bar.
+  const progress = stats.xp === null ? null : levelProgress(stats.xp);
+  const level = progress?.level ?? stats.level;
   const hasStreak = stats.streak > 0;
 
   const plate = (
@@ -68,12 +66,12 @@ export function PlayerHud({ nextPlayTime, showCountdown, expanded = false }: Pla
       <Tooltip>
         <TooltipTrigger asChild>
           <Link
-            aria-label={`${stats.streak} day streak, level ${level}, ${numberFormat.format(stats.points)} points. Open profile.`}
+            aria-label={`${stats.streak} day streak, level ${level}. Open your medals.`}
             className={cn(
               "flex items-stretch rounded-[7px] focus-ring transition-colors hover:bg-muted",
               expanded && "flex-1"
             )}
-            href="/profile"
+            href="/achievements"
           >
             <span className="hud-segment" data-active={hasStreak || undefined}>
               <Flame
@@ -90,20 +88,22 @@ export function PlayerHud({ nextPlayTime, showCountdown, expanded = false }: Pla
             <span className={cn("hud-segment", expanded && "flex-1")}>
               <span className="hud-level">LV</span>
               <span className="text-foreground tabular-nums">{level}</span>
-              <span aria-hidden className={cn("hud-xp hidden sm:block", expanded && "flex-1")}>
-                <span
-                  className="hud-xp-fill"
-                  style={{ transform: `scaleX(${atMax ? 1 : progress / 100})` }}
-                />
-              </span>
+              {progress ? (
+                <span aria-hidden className={cn("hud-xp hidden sm:block", expanded && "flex-1")}>
+                  <span
+                    className="hud-xp-fill"
+                    style={{
+                      transform: `scaleX(${fraction(progress.intoLevel, progress.forLevel)})`,
+                    }}
+                  />
+                </span>
+              ) : null}
             </span>
           </Link>
         </TooltipTrigger>
         <TooltipContent className="font-mono text-xs">
           {hasStreak ? `${stats.streak}-day streak · ` : "No streak yet · "}
-          {atMax
-            ? `Level ${level} (max)`
-            : `${numberFormat.format(intoLevel)} / ${numberFormat.format(gameSettings.pointsPerLevel)} XP to level ${level + 1}`}
+          {progress ? levelLine(progress) : `Level ${level}`}
         </TooltipContent>
       </Tooltip>
       {expanded ? null : countdown}

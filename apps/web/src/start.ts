@@ -1,5 +1,6 @@
 import { waitUntil } from "cloudflare:workers";
 import { createMiddleware, createStart } from "@tanstack/react-start";
+import { publicError } from "@/server/public-error";
 import { type RequestScope, requestScope } from "@/server/request-scope";
 import { applyResponsePolicy } from "@/server/security";
 
@@ -19,4 +20,14 @@ const requestPolicy = createMiddleware().server(async ({ request, next }) => {
     }
   });
 });
-export const startInstance = createStart(() => ({ requestMiddleware: [requestPolicy] }));
+const privateErrors = createMiddleware({ type: "function" }).server(async ({ next }) => {
+  try {
+    return await next();
+  } catch (error) {
+    throw publicError(error);
+  }
+});
+export const startInstance = createStart(() => ({
+  requestMiddleware: [requestPolicy],
+  functionMiddleware: [privateErrors],
+}));

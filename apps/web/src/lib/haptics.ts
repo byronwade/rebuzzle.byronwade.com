@@ -1,3 +1,5 @@
+import { readAppSettings } from "./app-settings";
+
 /**
  * Haptic feedback utilities for mobile touch interactions
  * Uses the Vibration API when available
@@ -16,7 +18,7 @@ function isVibrationSupported(): boolean {
  * Trigger a vibration pattern safely
  */
 function vibrate(pattern: VibrationPattern): boolean {
-  if (!isVibrationSupported()) return false;
+  if (!isVibrationSupported() || (pattern !== 0 && !readAppSettings().haptics)) return false;
   try {
     return navigator.vibrate(pattern);
   } catch {
@@ -35,16 +37,16 @@ export const haptics = {
   success: () => vibrate([30, 50, 30]),
 
   /** Single longer buzz - cold / wrong guess */
-  error: () => vibrate(100),
+  error: () => vibrate(28),
 
   /** Soft double tick - warm (partly on track) */
   warm: () => vibrate([20, 40, 20]),
 
   /** Warning pulse - close miss / last attempt */
-  warning: () => vibrate([50, 30, 50]),
+  warning: () => vibrate([15, 35, 15]),
 
   /** Celebration pattern - puzzle complete */
-  celebration: () => vibrate([100, 50, 100, 50, 200]),
+  celebration: () => vibrate([24, 48, 36]),
 
   /** Soft tick - hint revealed / send armed */
   hint: () => vibrate(15),

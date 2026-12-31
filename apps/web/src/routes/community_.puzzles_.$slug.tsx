@@ -1,9 +1,8 @@
 import { createFileRoute, isNotFound } from "@tanstack/react-router";
-import { lazy } from "react";
 import { communityPuzzleLoader } from "@/lib/page-loaders";
 import { metadataHead } from "@/lib/seo/types";
+import Page from "@/pages/community/puzzles/[slug]/page";
 
-const Page = lazy(() => import("@/pages/community/puzzles/[slug]/page"));
 export const Route = createFileRoute("/community_/puzzles_/$slug")({
   validateSearch: (search: Record<string, unknown>) => search as Record<string, string>,
   loaderDeps: ({ search }) => search,

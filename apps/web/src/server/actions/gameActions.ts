@@ -1,14 +1,11 @@
-import { db } from "@/db";
-import { isAdmin } from "@/lib/admin-auth";
-import { isSessionRevoked } from "@/lib/auth/session-revocation";
 import { AUTH_COOKIE_NAME, LEGACY_AUTH_COOKIE_NAME } from "@/lib/cookies";
 import { getLocalPuzzleDate } from "@/lib/game/daily-lock";
-import { resolveStableJourneyTimeZone } from "@/lib/journey-timezone";
+import { toPublicVisual } from "@/lib/game/public-visual";
 import { verifyToken } from "@/lib/jwt";
 import { resolveRequestTimeZone } from "@/lib/timezone";
+import { cachedActiveBoard } from "@/server/active-board-cache";
 import { cookies } from "@/server/request";
 import type { GameData, PuzzleMetadata, PuzzleType, PuzzleVisual } from "../../lib/gameSettings";
-import { getTodaysPuzzle } from "./puzzleGenerationActions";
 
 /** Shape returned by getTodaysPuzzle (cached DB hit or generated/fallback). */
 type TodaysPuzzle = {
@@ -49,6 +46,7 @@ async function getCurrentUserId(): Promise<string | null> {
 
     const payload = await verifyToken(authToken);
     if (!payload?.userId) return null;
+    const { isSessionRevoked } = await import("@/lib/auth/session-revocation");
     if (await isSessionRevoked(payload.userId, payload.iat)) return null;
     return payload.userId;
   } catch (error) {
@@ -60,65 +58,79 @@ async function getCurrentUserId(): Promise<string | null> {
 export type AttemptStatus = {
   hasAttempt: boolean;
   wasSuccessful: boolean;
-  /** True when we couldn't determine status — caller should fail closed */
-  statusUnknown?: boolean;
 };
 
 /**
  * Check if user has already finalized today's puzzle (success or failure).
- * Fail closed on errors so a DB blip can't reopen the board.
+ * Throws when that can't be read, so a DB blip can't reopen the board.
  */
-export async function isPuzzleCompletedForToday(): Promise<AttemptStatus> {
-  try {
-    const userId = await getCurrentUserId();
-
-    if (!userId) {
-      return { hasAttempt: false, wasSuccessful: false };
-    }
-
-    const requestTimeZone = await resolveRequestTimeZone();
-    const timeZone = await resolveStableJourneyTimeZone(userId, requestTimeZone);
-    const localDateKey = getLocalPuzzleDate(new Date(), timeZone);
-    const result = await db.puzzleAttemptOps.hasTodayAttempt(userId, localDateKey);
-    return {
-      hasAttempt: result.hasAttempt,
-      wasSuccessful: result.wasSuccessful,
-    };
-  } catch (error) {
-    console.error("[isPuzzleCompletedForToday] Error:", error);
-    return { hasAttempt: true, wasSuccessful: false, statusUnknown: true };
+async function readAttemptStatus(
+  userId: string | null,
+  localDateKey: string
+): Promise<AttemptStatus> {
+  if (!userId) {
+    return { hasAttempt: false, wasSuccessful: false };
   }
+  const { db } = await import("@/db");
+  const result = await db.puzzleAttemptOps.hasTodayAttempt(userId, localDateKey);
+  return {
+    hasAttempt: result.hasAttempt,
+    wasSuccessful: result.wasSuccessful,
+  };
+}
+
+/** Throws when the puzzle can't be read. Every day has one, so none is never an answer. */
+async function readPuzzle(localDateKey: string): Promise<TodaysPuzzle> {
+  // Never run Eve/AI on the interactive board path — cron owns generation.
+  // Serve the puzzle for the player's *local* calendar day (generated once
+  // under that YYYY-MM-DD publication key, unlocked after local midnight).
+  const { getTodaysPuzzle } = await import("./puzzleGenerationActions");
+  const result = await getTodaysPuzzle(undefined, localDateKey, { allowAiGenerate: false });
+  if (!result.success || !result.puzzle) {
+    throw new Error(`The puzzle for ${localDateKey} could not be read`);
+  }
+  return result.puzzle as TodaysPuzzle;
 }
 
 /** Whether the signed-in user can use ?preview=true to bypass the daily lock UI. */
-export async function canUsePuzzlePreview(): Promise<boolean> {
+async function canUsePuzzlePreview(userId: string | null): Promise<boolean> {
   try {
-    const userId = await getCurrentUserId();
     if (!userId) return false;
+    const { isAdmin } = await import("@/lib/admin-auth");
     return await isAdmin(userId);
   } catch {
     return false;
   }
 }
 
+// Anonymous players have no saved reset zone. resolveRequestTimeZone has
+// already validated the cookie, header and Cloudflare fallback in that order.
+async function boardTimeZone(userId: string | null, requestTimeZone: string) {
+  if (!userId) return requestTimeZone;
+  const { resolveStableJourneyTimeZone } = await import("@/lib/journey-timezone");
+  return resolveStableJourneyTimeZone(userId, requestTimeZone);
+}
+
+/** Resolve identity and local day once per request. Never share a result between players. */
+export async function loadDailyBoard(requestPreview: boolean) {
+  const [userId, requestTimeZone] = await Promise.all([
+    getCurrentUserId(),
+    resolveRequestTimeZone(),
+  ]);
+  const timeZone = await boardTimeZone(userId, requestTimeZone);
+  const localDateKey = getLocalPuzzleDate(new Date(), timeZone);
+  const [attemptStatus, gameData, previewAllowed] = await Promise.all([
+    readAttemptStatus(userId, localDateKey),
+    fetchGameData(localDateKey),
+    requestPreview ? canUsePuzzlePreview(userId) : false,
+  ]);
+  return { attemptStatus, gameData, previewAllowed, puzzleDay: localDateKey };
+}
+
 export type PublicGameData = Omit<GameData, "answer"> & {
   /** Never populated for an active board */
   answer?: undefined;
 };
-
-function emptyGameData(): PublicGameData {
-  return {
-    id: "",
-    puzzle: "",
-    explanation: "",
-    difficulty: 3,
-    leaderboard: [],
-    hints: [],
-    metadata: {},
-    isCompleted: false,
-    blogPost: null,
-  };
-}
 
 function toDifficulty(difficulty: number | string): number {
   if (typeof difficulty === "number") {
@@ -141,93 +153,70 @@ export async function fetchGameOverSolution(): Promise<{
   locked: boolean;
   puzzleId?: string;
 }> {
-  try {
-    const requestTimeZone = await resolveRequestTimeZone();
-    const userId = await getCurrentUserId();
-    const timeZone = await resolveStableJourneyTimeZone(userId, requestTimeZone);
-    const localDateKey = getLocalPuzzleDate(new Date(), timeZone);
-    const puzzleResult = await getTodaysPuzzle(undefined, localDateKey, {
-      allowAiGenerate: false,
-    });
-    const puzzle = (puzzleResult.success ? puzzleResult.puzzle : null) as TodaysPuzzle | null;
+  const requestTimeZone = await resolveRequestTimeZone();
+  const userId = await getCurrentUserId();
+  const timeZone = await boardTimeZone(userId, requestTimeZone);
+  const localDateKey = getLocalPuzzleDate(new Date(), timeZone);
+  const [puzzle, { hasAttempt: locked }] = await Promise.all([
+    readPuzzle(localDateKey),
+    readAttemptStatus(userId, localDateKey),
+  ]);
 
-    if (!puzzle) {
-      return { answer: "", explanation: "", difficulty: 5, locked: false };
-    }
-
-    let locked = false;
-    if (userId) {
-      const status = await db.puzzleAttemptOps.hasTodayAttempt(userId, localDateKey);
-      locked = status.hasAttempt;
-    }
-
-    return {
-      answer: locked ? puzzle.answer : "",
-      explanation: locked ? puzzle.explanation || "" : "",
-      difficulty: toDifficulty(puzzle.difficulty),
-      puzzleType: (puzzle.puzzleType || "rebus") as PuzzleType,
-      locked,
-      puzzleId: puzzle.id,
-    };
-  } catch (error) {
-    console.error("[fetchGameOverSolution] Error:", error);
-    return { answer: "", explanation: "", difficulty: 5, locked: false };
-  }
+  return {
+    answer: locked ? puzzle.answer : "",
+    explanation: locked ? puzzle.explanation || "" : "",
+    difficulty: toDifficulty(puzzle.difficulty),
+    puzzleType: (puzzle.puzzleType || "rebus") as PuzzleType,
+    locked,
+    puzzleId: puzzle.id,
+  };
 }
 
 /**
  * Fetch today's puzzle payload for the game board.
  * The answer is intentionally omitted — guesses go through /api/puzzles/guess.
  */
-export async function fetchGameData(_isPreview = false): Promise<PublicGameData> {
-  try {
-    // Never run Eve/AI on the interactive board path — cron owns generation.
-    // Serve the puzzle for the player's *local* calendar day (generated once
-    // under that YYYY-MM-DD publication key, unlocked after local midnight).
-    const userId = await getCurrentUserId();
-    const requestTimeZone = await resolveRequestTimeZone();
-    const timeZone = await resolveStableJourneyTimeZone(userId, requestTimeZone);
-    const localDateKey = getLocalPuzzleDate(new Date(), timeZone);
-    const result = await getTodaysPuzzle(undefined, localDateKey, { allowAiGenerate: false });
-    const puzzle = (result.success ? result.puzzle : null) as TodaysPuzzle | null;
+async function fetchGameData(localDateKey: string): Promise<PublicGameData> {
+  // Keep the editing and generation modules off the published-day path.
+  // On a miss use the existing reserve flow, outside both caches.
+  const published = await cachedActiveBoard(localDateKey, async () => {
+    const { readPublishedDailyPuzzle } = await import("@/lib/cache/daily-puzzle");
+    const puzzle = await readPublishedDailyPuzzle(localDateKey).catch(() => null);
+    return puzzle ? projectBoard(puzzle, localDateKey) : null;
+  });
+  return published ?? projectBoard(await readPuzzle(localDateKey), localDateKey);
+}
 
-    if (!puzzle) {
-      return emptyGameData();
-    }
+function projectBoard(puzzle: TodaysPuzzle, localDateKey: string): PublicGameData {
+  const puzzleType = (puzzle.puzzleType || "rebus") as PuzzleType;
 
-    const puzzleDisplay = puzzle.puzzle || puzzle.rebusPuzzle || "";
-    const puzzleType = (puzzle.puzzleType || "rebus") as PuzzleType;
+  const metadata = {
+    topic: puzzle.topic,
+    // Never include keyword — it was derived from the answer
+    category: puzzle.category,
+    relevanceScore: puzzle.relevanceScore,
+    hints: puzzle.hints,
+    puzzleType,
+    source: puzzle.source,
+    attribution: puzzle.attribution,
+  } as PuzzleMetadata;
 
-    const metadata = {
-      topic: puzzle.topic,
-      // Never include keyword — it was derived from the answer
-      category: puzzle.category,
-      relevanceScore: puzzle.relevanceScore,
-      hints: puzzle.hints,
-      puzzleType,
-      source: puzzle.source,
-      attribution: puzzle.attribution,
-    } as PuzzleMetadata;
-
-    return {
-      id: puzzle.id || "",
-      puzzle: puzzleDisplay,
-      puzzleType,
-      // answer omitted — never ship the solution to an active client
-      explanation: "", // revealed after lock via /api/puzzles/guess
-      difficulty: toDifficulty(puzzle.difficulty),
-      hints: puzzle.hints || [],
-      visual: puzzle.visual,
-      leaderboard: [],
-      isCompleted: false,
-      metadata: {
-        ...metadata,
-        visualStyleId: puzzle.visual?.styleId,
-      },
-      blogPost: null,
-    };
-  } catch (error) {
-    console.error("[fetchGameData] Error:", error);
-    return emptyGameData();
-  }
+  return {
+    id: puzzle.id || "",
+    puzzle: puzzle.puzzle || puzzle.rebusPuzzle || "",
+    puzzleType,
+    // answer omitted — never ship the solution to an active client
+    explanation: "", // revealed after lock via /api/puzzles/guess
+    difficulty: toDifficulty(puzzle.difficulty),
+    hints: puzzle.hints || [],
+    visual: toPublicVisual(puzzle.visual) as PuzzleVisual | undefined,
+    leaderboard: [],
+    isCompleted: false,
+    metadata: {
+      ...metadata,
+      publishedAt: localDateKey,
+      visualStyleId: puzzle.visual?.styleId,
+    },
+    blogPost: null,
+  };
 }

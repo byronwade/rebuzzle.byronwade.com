@@ -8,15 +8,15 @@ struct JournalView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Keep the moments when it clicked.")
                     .font(Theme.font(24, weight: .medium, relativeTo: .title2)).tracking(-0.5)
-                if model.purchases.hasPlus && !model.journal.entries.isEmpty {
+                if model.effectiveHasPlus && !model.journal.entries.isEmpty {
                     Text("\(model.journal.entries.count) connections in your journal")
                         .font(Theme.font(14)).foregroundStyle(Theme.secondary)
                 }
             }
-            if model.purchases.hasPlus {
+            if model.effectiveHasPlus {
                 journalSyncNotice
             }
-            if !model.purchases.hasPlus {
+            if !model.effectiveHasPlus {
                 VStack(alignment: .leading, spacing: 16) {
                     Image(systemName: "book.closed").font(.system(size: 32, weight: .light)).foregroundStyle(Theme.secondary)
                     VStack(alignment: .leading, spacing: 8) {
@@ -176,9 +176,11 @@ struct JournalView: View {
 struct JournalDetail: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.verticalSizeClass) private var verticalSize
     let entry: JournalEntry
     let accountID: String?
-    @State private var note = ""
+    @FocusState private var noteFocused: Bool
     @State private var revealedHintCount = 0
     @State private var answerRevealed = false
     private var studyHints: [String] {
@@ -187,6 +189,16 @@ struct JournalDetail: View {
     var body: some View {
         Page {
             Eyebrow(text: entry.puzzleDate)
+            if answerRevealed {
+                VStack(alignment: .leading, spacing: 10) {
+                    Eyebrow(text: "THE ANSWER")
+                    Text(entry.answer).font(Theme.font(28, weight: .medium, relativeTo: .title2))
+                        .accessibilityIdentifier("journalStudyAnswer")
+                    Text(entry.explanation).font(Theme.font(16)).foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("journalStudyExplanation")
+                    if compactEditor { saveStatus }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }
             PuzzleBoard(clue: entry.clue, visual: entry.visual).padding(20).background(Theme.panel, in: RoundedRectangle(cornerRadius: 14))
             VStack(alignment: .leading, spacing: 8) {
                 Label("Unscored study", systemImage: "book.closed")
@@ -227,54 +239,75 @@ struct JournalDetail: View {
                     }
                 }
             }
-            if answerRevealed {
-                VStack(alignment: .leading, spacing: 10) {
-                    Eyebrow(text: "THE ANSWER")
-                    Text(entry.answer).font(Theme.font(28, weight: .medium, relativeTo: .title2))
-                        .accessibilityIdentifier("journalStudyAnswer")
-                    Text(entry.explanation).font(Theme.font(16)).foregroundStyle(Theme.secondary)
-                        .fixedSize(horizontal: false, vertical: true).accessibilityIdentifier("journalStudyExplanation")
-                }.frame(maxWidth: .infinity, alignment: .leading)
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("What made it click?").font(Theme.font(17, weight: .medium))
-                    TextField(
-                        "A thought to keep…",
-                        text: Binding(get: { note }, set: { note = JournalNoteLimits.truncated($0) }),
-                        axis: .vertical
-                    ).lineLimit(4...12).modifier(FieldStyle())
-                        .disabled(!model.purchases.hasPlus)
-                    Text(model.player?.guest == false && model.purchases.hasPlus
-                         ? "Saved on this device and synced to your Rebuzzle account when you’re online."
-                         : "Saved on this device and ready to sync when you sign in with Plus.")
-                        .font(Theme.font(12)).foregroundStyle(Theme.secondary)
-                }
-            } else {
+            if !answerRevealed {
                 Button { revealAnswer() } label: {
                     Label("Reveal answer and explanation", systemImage: "eye")
                         .padding(.horizontal, 16).padding(.vertical, 8)
                 }.buttonStyle(CommitStyle()).accessibilityIdentifier("revealJournalAnswer")
             }
             if let error = model.storageError { Notice(message: error) }
-        }.navigationTitle("Study puzzle").navigationBarTitleDisplayMode(.inline)
-            .onAppear { note = storedNote ?? entry.note }
-            // Every keystroke is written straight to the journal, so a stored note that
-            // differs from the editor can only come from sync. Adopt it rather than
-            // letting the next keystroke write stale text over the newer revision.
-            .onChange(of: storedNote) { _, stored in
-                guard let stored, stored != note else { return }
-                note = stored
+        }
+        // Start the revealed page at its answer, regardless of how far the hints
+        // were scrolled. The note dock can then resize without hiding the result.
+        .id(answerRevealed)
+        // Keep the editor above Done even if the page is still scrolling when the keyboard opens.
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if answerRevealed { noteEditor }
+        }
+        .doneKey(showing: noteFocused, identifier: "dismissJournalNoteKeyboard") { noteFocused = false }
+        .navigationTitle("Study puzzle").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private var compactEditor: Bool { typeSize.isAccessibilitySize || verticalSize == .compact }
+
+    private var saveStatus: some View {
+        Text(model.player?.guest == false && model.effectiveHasPlus
+             ? "Saved on this device and synced to your Rebuzzle account when you’re online."
+             : "Saved on this device and ready to sync when you sign in with Plus.")
+            .font(Theme.font(12)).foregroundStyle(Theme.secondary)
+    }
+
+    private var noteEditor: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if !compactEditor {
+                Text("What made it click?").font(Theme.font(17, weight: .medium))
             }
-            .onChange(of: note) { _, value in
-                guard answerRevealed, model.player?.id == accountID, model.purchases.hasPlus,
+            TextField(
+                "What made it click?", text: note,
+                prompt: Text(compactEditor ? "Add note" : "A thought to keep…").foregroundColor(Theme.secondary),
+                axis: .vertical
+            )
+                .lineLimit(compactEditor ? (1...2) : (2...5))
+                .focused($noteFocused)
+                .modifier(NoteStyle(focused: noteFocused) { noteFocused = true })
+                .disabled(!model.effectiveHasPlus)
+                .accessibilityIdentifier("journalNote")
+            if !compactEditor && !noteFocused { saveStatus }
+        }
+        .padding(.horizontal, 24).padding(.vertical, compactEditor ? 4 : 12)
+        .frame(maxWidth: 600).frame(maxWidth: .infinity)
+        .foregroundStyle(Theme.ink)
+        .background(Theme.canvas)
+        .overlay(alignment: .top) { Rectangle().fill(Theme.line).frame(height: 1) }
+    }
+
+    // A second copy updated by onChange can replay the previous keystroke over a
+    // newer one. Read the live entry (including sync updates) and save on input.
+    private var note: Binding<String> {
+        Binding(
+            get: {
+                guard model.player?.id == accountID, model.effectiveHasPlus else { return "" }
+                return model.journal.entries.first(where: { $0.id == entry.id })?.note ?? ""
+            },
+            set: { value in
+                guard answerRevealed, model.player?.id == accountID, model.effectiveHasPlus,
                       let index = model.journal.entries.firstIndex(where: { $0.id == entry.id }) else { return }
                 let truncated = JournalNoteLimits.truncated(value)
                 guard model.journal.entries[index].note != truncated else { return }
-                model.journal.entries[index].note = truncated; model.saveJournal()
+                model.journal.entries[index].note = truncated
+                model.saveJournal()
             }
-    }
-
-    private var storedNote: String? {
-        model.journal.entries.first(where: { $0.id == entry.id })?.note
+        )
     }
 
     private func revealNextHint() {

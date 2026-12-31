@@ -18,13 +18,18 @@ export function getUtcPuzzleDate(date: Date = new Date()): string {
   return date.toISOString().slice(0, 10);
 }
 
+let lastValidTimeZone: string | undefined;
+
 /** True when `timeZone` is a usable IANA zone id. */
 export function isValidIanaTimeZone(timeZone: string): boolean {
+  // Asking Intl is slow, and every row of a player's history names the same zone.
+  if (timeZone === lastValidTimeZone) return true;
   if (!timeZone || timeZone.length > 64 || !IANA_TIME_ZONE_PATTERN.test(timeZone)) {
     return false;
   }
   try {
-    new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date());
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    lastValidTimeZone = timeZone;
     return true;
   } catch {
     return false;
@@ -72,6 +77,16 @@ export function isLocalPuzzleDateLiveSomewhere(dateKey: string, now: Date = new 
   const earliest = getUtcPuzzleDate(new Date(now.getTime() + EARLIEST_CIVIL_OFFSET_MS));
   const latest = getUtcPuzzleDate(new Date(now.getTime() + LATEST_CIVIL_OFFSET_MS));
   return dateKey >= earliest && dateKey <= latest;
+}
+
+/** A YYYY-MM-DD key in words. A day has no time zone, so every reader sees the same one. */
+export function formatDateKey(
+  dateKey: string,
+  style: Intl.DateTimeFormatOptions = { month: "long", day: "numeric", year: "numeric" }
+): string {
+  const day = new Date(`${dateKey}T00:00:00.000Z`);
+  if (Number.isNaN(day.getTime())) return "";
+  return day.toLocaleDateString("en-US", { ...style, timeZone: "UTC" });
 }
 
 /** Add one civil day to a YYYY-MM-DD key (UTC-safe arithmetic). */

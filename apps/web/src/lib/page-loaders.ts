@@ -12,7 +12,7 @@ export const homeLoader = createServerFn({ method: "GET" })
     })
   )
   .handler(async ({ data }) => {
-    const module = await import("@/server/page-data");
+    const module = await import("@/server/home-data");
     return module.homeData(data);
   });
 export const blogLoader = createServerFn({ method: "GET" })
@@ -92,6 +92,10 @@ export const leaderboardLoader = createServerFn({ method: "GET" })
     const module = await import("@/server/page-data");
     return module.leaderboardData(data);
   });
+export const achievementsLoader = createServerFn({ method: "GET" }).handler(async () => {
+  const module = await import("@/server/page-data");
+  return module.achievementsData();
+});
 export const gameOverLoader = createServerFn({ method: "GET" })
   .validator(
     z.object({
@@ -102,15 +106,4 @@ export const gameOverLoader = createServerFn({ method: "GET" })
   .handler(async ({ data }) => {
     const module = await import("@/server/page-data");
     return module.gameOverData(data);
-  });
-export const unsubscribeLoader = createServerFn({ method: "GET" })
-  .validator(
-    z.object({
-      params: z.record(z.string(), z.string().max(500)),
-      search: z.record(z.string(), z.string().max(2000)),
-    })
-  )
-  .handler(async ({ data }) => {
-    const module = await import("@/server/page-data");
-    return module.unsubscribeData(data);
   });

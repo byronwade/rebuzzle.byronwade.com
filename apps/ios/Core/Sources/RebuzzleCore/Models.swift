@@ -38,14 +38,35 @@ public struct Puzzle: Codable, Sendable, Identifiable {
 public struct PuzzleVisual: Codable, Sendable, Hashable {
     public let mode: String?
     public let layout: String?
+    public let freeCanvasHeight: Int?
+    public let caption: String?
     public let unicodeFallback: String?
     public let layers: [VisualLayer]?
     public let canonicalBoard: CanonicalBoard?
-    enum CodingKeys: String, CodingKey { case mode, layout, unicodeFallback, layers, canonicalBoard }
+    public init(
+        mode: String? = "composed",
+        layout: String? = "row",
+        freeCanvasHeight: Int? = nil,
+        caption: String? = nil,
+        unicodeFallback: String? = nil,
+        layers: [VisualLayer]? = nil,
+        canonicalBoard: CanonicalBoard? = nil
+    ) {
+        self.mode = mode
+        self.layout = layout
+        self.freeCanvasHeight = freeCanvasHeight
+        self.caption = caption
+        self.unicodeFallback = unicodeFallback
+        self.layers = layers
+        self.canonicalBoard = canonicalBoard
+    }
+    enum CodingKeys: String, CodingKey { case mode, layout, freeCanvasHeight, caption, unicodeFallback, layers, canonicalBoard }
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         mode = try c.decodeIfPresent(String.self, forKey: .mode)
         layout = try c.decodeIfPresent(String.self, forKey: .layout)
+        freeCanvasHeight = try c.decodeIfPresent(Int.self, forKey: .freeCanvasHeight)
+        caption = try c.decodeIfPresent(String.self, forKey: .caption)
         unicodeFallback = try c.decodeIfPresent(String.self, forKey: .unicodeFallback)
         layers = try c.decodeIfPresent([VisualLayer].self, forKey: .layers)
         // decodeIfPresent would erase an explicit malformed null artifact.
@@ -56,6 +77,10 @@ public struct VisualLayer: Codable, Sendable, Hashable {
     public let kind: String
     public let content: String?
     public let symbol: String?
+    public let concept: String?
+    public let assetId: String?
+    public let role: String?
+    public let prompt: String?
     public let emojiFallback: String?
     public let svg: String?
     public let src: String?
@@ -63,7 +88,38 @@ public struct VisualLayer: Codable, Sendable, Hashable {
     public let emphasis: String?
     public let x: Double?
     public let y: Double?
-    public var text: String { content ?? symbol ?? emojiFallback ?? alt ?? "" }
+    public init(
+        kind: String,
+        content: String? = nil,
+        symbol: String? = nil,
+        concept: String? = nil,
+        assetId: String? = nil,
+        role: String? = nil,
+        prompt: String? = nil,
+        emojiFallback: String? = nil,
+        svg: String? = nil,
+        src: String? = nil,
+        alt: String? = nil,
+        emphasis: String? = nil,
+        x: Double? = nil,
+        y: Double? = nil
+    ) {
+        self.kind = kind
+        self.content = content
+        self.symbol = symbol
+        self.concept = concept
+        self.assetId = assetId
+        self.role = role
+        self.prompt = prompt
+        self.emojiFallback = emojiFallback
+        self.svg = svg
+        self.src = src
+        self.alt = alt
+        self.emphasis = emphasis
+        self.x = x
+        self.y = y
+    }
+    public var text: String { content ?? symbol ?? emojiFallback ?? alt ?? concept ?? "" }
 }
 public struct Player: Codable, Sendable, Identifiable {
     public let id: String
@@ -146,4 +202,30 @@ public struct PlayerStats: Decodable, Sendable {
     public let streak: Int?
     public let maxStreak: Int?
     public let points: Int?
+    public let level: Int?
+    public let noHintStreak: Int?
+    public let streakFreezes: Int?
+    public let guessDistribution: [Int]?
+
+    public init(
+        totalGames: Int? = nil,
+        wins: Int? = nil,
+        streak: Int? = nil,
+        maxStreak: Int? = nil,
+        points: Int? = nil,
+        level: Int? = nil,
+        noHintStreak: Int? = nil,
+        streakFreezes: Int? = nil,
+        guessDistribution: [Int]? = nil
+    ) {
+        self.totalGames = totalGames
+        self.wins = wins
+        self.streak = streak
+        self.maxStreak = maxStreak
+        self.points = points
+        self.level = level
+        self.noHintStreak = noHintStreak
+        self.streakFreezes = streakFreezes
+        self.guessDistribution = guessDistribution
+    }
 }

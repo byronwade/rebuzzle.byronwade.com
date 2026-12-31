@@ -1,10 +1,21 @@
-import AchievementsPageClient from "./achievements-client";
+import Layout from "@/components/Layout";
+import { PageHeader } from "@/components/PageHeader";
+import { usePageData } from "@/lib/page-data";
+import type { achievementsData } from "@/server/page-data";
+import { Medals, MedalsUnavailable } from "./achievements-client";
 
-/**
- * Achievements UI is interactive (rarity filters, tabs, auth-gated progress).
- * Unlock status depends on the session cookie, so the client loads after mount
- * rather than blocking the shell on a server round-trip.
- */
 export default function AchievementsPage() {
-  return <AchievementsPageClient />;
+  const { player, progression } = usePageData<Awaited<ReturnType<typeof achievementsData>>>();
+  return (
+    <Layout>
+      <div className="medals mx-auto max-w-4xl px-4 py-12 md:px-6 md:py-16">
+        <PageHeader
+          description="Your rank, your medals and what’s closest."
+          eyebrow="Levels and achievements"
+          title="Medals."
+        />
+        {progression ? <Medals player={player} progression={progression} /> : <MedalsUnavailable />}
+      </div>
+    </Layout>
+  );
 }

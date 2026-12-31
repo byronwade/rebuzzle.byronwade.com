@@ -1,24 +1,13 @@
 "use client";
 
-import { ArrowUp, CornerDownLeft } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
-import { haptics } from "@/lib/haptics";
-import {
-  type CursorPosition,
-  restoreCursorPosition,
-  saveCursorPosition,
-  UndoRedoManager,
-} from "@/lib/textAreaUtils";
+import { ArrowRight, KeyboardOff } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 
 interface SmartAnswerInputProps {
-  onSubmit: (answer: string) => void;
+  onSubmit: (answer: string) => Promise<boolean>;
   disabled?: boolean;
   isSubmitting?: boolean;
-  /** Guesses remaining today; shown under the bar until the player starts typing. */
-  attemptsLeft?: number;
-  /** The three scored guesses are final, but the player may keep solving. */
-  scoreLocked?: boolean;
   className?: string;
 }
 
@@ -32,186 +21,145 @@ export function SmartAnswerInput({
   onSubmit,
   disabled = false,
   isSubmitting = false,
-  attemptsLeft,
-  scoreLocked = false,
   className,
 }: SmartAnswerInputProps) {
-  const [value, setValue] = useState("");
-
+  const [hasDraft, setHasDraft] = useState(false);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const cursorPositionRef = useRef<CursorPosition | null>(null);
-  const undoRedoManagerRef = useRef<UndoRedoManager | null>(null);
-  const getUndoRedo = () => {
-    if (!undoRedoManagerRef.current) {
-      undoRedoManagerRef.current = new UndoRedoManager();
+  const pending = useRef(false);
+  const edits = useRef(0);
+  const canSubmit = hasDraft && !(disabled || isSubmitting);
+
+  const syncField = useCallback((field: HTMLTextAreaElement) => {
+    setHasDraft(field.value.trim().length > 0);
+    if (CSS.supports("field-sizing", "content")) return;
+    field.style.height = "auto";
+    field.style.height = `${Math.min(Math.max(field.scrollHeight, MIN_BAR_HEIGHT), MAX_BAR_HEIGHT)}px`;
+  }, []);
+
+  // Keep the browser's live value and selection. The player may have started
+  // typing on the server-rendered board before React attached its listeners.
+  const attach = useCallback(
+    (field: HTMLTextAreaElement | null) => {
+      textareaRef.current = field;
+      if (field) syncField(field);
+    },
+    [syncField]
+  );
+
+  const submit = async () => {
+    const field = textareaRef.current;
+    if (!field || disabled || isSubmitting || pending.current) return;
+    const answer = field.value.trim();
+    if (!answer) return;
+    const revision = edits.current;
+    pending.current = true;
+    try {
+      // A newer draft can have exactly the same text as the submitted one.
+      if ((await onSubmit(answer)) && textareaRef.current === field && edits.current === revision) {
+        field.value = "";
+        syncField(field);
+      }
+    } finally {
+      pending.current = false;
     }
-    return undoRedoManagerRef.current;
   };
-  /** One arming tap per focus session — commitment cue, not every keystroke. */
-  const armedHapticRef = useRef(false);
-  /** The bar is disabled while a guess is checked, which drops focus; put it back after. */
-  const refocusAfterSubmitRef = useRef(false);
-
-  const trimmed = value.trim();
-  const canSubmit = trimmed.length > 0 && !(disabled || isSubmitting);
-  const letterCount = trimmed.replace(/[^\p{L}\p{N}]/gu, "").length;
-
-  useEffect(() => {
-    if (letterCount > 0 && !armedHapticRef.current && !disabled) {
-      armedHapticRef.current = true;
-      haptics.hint();
-    }
-    if (letterCount === 0) {
-      armedHapticRef.current = false;
-    }
-  }, [letterCount, disabled]);
-
-  const submit = () => {
-    if (!canSubmit) return;
-    haptics.tap();
-    refocusAfterSubmitRef.current = document.activeElement === textareaRef.current;
-    onSubmit(trimmed);
-    setValue("");
-    undoRedoManagerRef.current = new UndoRedoManager();
-  };
-
-  useEffect(() => {
-    if (isSubmitting || disabled || !refocusAfterSubmitRef.current) return;
-    refocusAfterSubmitRef.current = false;
-    // Only when focus fell to the page; a player who moved to another control keeps it.
-    const active = document.activeElement;
-    if (active && active !== document.body) return;
-    textareaRef.current?.focus({ preventScroll: true });
-  }, [isSubmitting, disabled]);
 
   // With a mouse and keyboard, start ready to type. Touch devices wait for a tap so the
   // keyboard doesn't cover the puzzle on load.
   useEffect(() => {
-    if (window.matchMedia("(pointer: fine)").matches) {
+    if (
+      !disabled &&
+      document.activeElement === document.body &&
+      window.matchMedia("(pointer: fine)").matches
+    ) {
       textareaRef.current?.focus({ preventScroll: true });
     }
-  }, []);
-
-  const handleChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const cursor = { start: e.target.selectionStart, end: e.target.selectionEnd };
-    getUndoRedo().saveState(e.target.value, cursor);
-    cursorPositionRef.current = cursor;
-    setValue(e.target.value);
-  };
-
-  const applyHistoryEntry = (entry: { text: string; cursorPosition: CursorPosition } | null) => {
-    if (!entry) return;
-    setValue(entry.text);
-    cursorPositionRef.current = entry.cursorPosition;
-    setTimeout(() => restoreCursorPosition(textareaRef.current, entry.cursorPosition), 0);
-  };
+  }, [disabled]);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
-      submit();
+    if (
+      e.key !== "Enter" ||
+      !(e.ctrlKey || e.metaKey) ||
+      e.shiftKey ||
+      e.altKey ||
+      e.nativeEvent.isComposing ||
+      e.keyCode === 229
+    ) {
       return;
     }
-
-    if ((e.metaKey || e.ctrlKey) && e.key === "z") {
-      e.preventDefault();
-      const cursor = cursorPositionRef.current || { start: 0, end: 0 };
-      applyHistoryEntry(
-        e.shiftKey ? getUndoRedo().redo(value, cursor) : getUndoRedo().undo(value, cursor)
-      );
-    }
+    e.preventDefault();
+    if (!e.repeat) void submit();
   };
-
-  const handleBlur = () => {
-    cursorPositionRef.current = saveCursorPosition(textareaRef.current);
-  };
-
-  useEffect(() => {
-    const textarea = textareaRef.current;
-    if (!textarea) return;
-    textarea.style.height = "auto";
-    textarea.style.height = `${Math.min(Math.max(textarea.scrollHeight, MIN_BAR_HEIGHT), MAX_BAR_HEIGHT)}px`;
-  }, [value]);
 
   return (
     <div className={cn("w-full", className)}>
       <div
         className={cn(
           "answer-bar flex items-end gap-2 rounded-xl border border-input bg-inset py-1.5 pr-1.5 pl-4 shadow-[var(--shadow-field)]",
-          (disabled || isSubmitting) && "opacity-60"
+          disabled && "opacity-60"
         )}
       >
         <textarea
-          aria-describedby="answer-meta"
+          name="answer"
           aria-label="Your answer"
+          aria-description="Enter starts a new line. Press Control or Command plus Enter to check."
           autoCapitalize="off"
           autoComplete="off"
           autoCorrect="off"
           className={cn(
-            "max-h-[112px] min-h-[44px] flex-1 resize-none border-0 bg-transparent py-3 text-base text-foreground outline-none",
+            "max-h-[112px] min-h-[44px] min-w-0 flex-1 [field-sizing:content] resize-none border-0 bg-transparent py-3 text-base text-foreground outline-none",
             "placeholder:text-subtle focus-visible:shadow-none",
             "touch-manipulation [scrollbar-width:none] [&::-webkit-scrollbar]:hidden",
-            (disabled || isSubmitting) && "cursor-not-allowed"
+            disabled && "cursor-not-allowed"
           )}
-          disabled={disabled || isSubmitting}
-          enterKeyHint="go"
+          disabled={disabled}
+          enterKeyHint="enter"
           inputMode="text"
-          onBlur={handleBlur}
-          onChange={handleChange}
+          onInput={(event) => {
+            edits.current++;
+            syncField(event.currentTarget);
+          }}
           onKeyDown={handleKeyDown}
           placeholder="Type your answer…"
-          ref={textareaRef}
+          ref={attach}
           rows={1}
           spellCheck={false}
-          value={value}
         />
 
         <button
+          aria-label="Hide keyboard"
+          className="answer-hide h-11 w-11 shrink-0 items-center justify-center rounded-lg text-muted-foreground focus-ring"
+          onClick={() => textareaRef.current?.blur()}
+          type="button"
+        >
+          <KeyboardOff aria-hidden className="size-5" />
+        </button>
+        <button
           aria-label="Submit answer"
+          aria-keyshortcuts="Control+Enter Meta+Enter"
+          title="Check answer (Ctrl or ⌘ + Enter)"
+          aria-busy={isSubmitting}
           className={cn(
-            "answer-send mb-0.5 flex h-11 w-11 shrink-0 touch-manipulation items-center justify-center rounded-full",
+            "answer-send mb-0.5 flex h-11 shrink-0 touch-manipulation items-center justify-center gap-2 rounded-lg px-4 font-semibold text-sm",
             "bg-brand text-brand-foreground shadow-[var(--shadow-accent)] focus-ring",
             "hover:bg-brand-hover disabled:pointer-events-none disabled:shadow-none"
           )}
           disabled={!canSubmit}
-          onClick={submit}
+          onClick={() => void submit()}
+          onMouseDown={(event) => {
+            // Keep focus without canceling pointerdown. WebKit needs that event
+            // to synthesize a click from a tap.
+            if (document.activeElement === textareaRef.current) event.preventDefault();
+          }}
           type="button"
         >
+          <span className="answer-label">Check</span>
           {isSubmitting ? (
             <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
           ) : (
-            <ArrowUp className="h-5 w-5" strokeWidth={2.25} />
+            <ArrowRight aria-hidden className="h-4 w-4" strokeWidth={2.25} />
           )}
         </button>
-      </div>
-
-      <div className="flex h-6 items-center justify-between gap-3 px-1.5 pt-1.5" id="answer-meta">
-        <p aria-live="polite" className="truncate text-subtle text-xs">
-          {letterCount > 0 ? (
-            <span className="font-mono tabular-nums">
-              {letterCount} letter{letterCount === 1 ? "" : "s"}
-            </span>
-          ) : scoreLocked ? (
-            "Score saved. Keep solving at your own pace."
-          ) : attemptsLeft === 1 ? (
-            "Last guess. Make it count."
-          ) : attemptsLeft !== undefined ? (
-            `${attemptsLeft} guesses left. Make them count.`
-          ) : (
-            "One guess at a time. Make it count."
-          )}
-        </p>
-
-        <span
-          aria-hidden
-          className={cn(
-            "hidden shrink-0 items-center gap-1 font-mono text-[11px] text-subtle transition-opacity duration-200 sm:flex",
-            canSubmit ? "opacity-100" : "opacity-0"
-          )}
-        >
-          <CornerDownLeft className="h-3 w-3" />
-          Enter
-        </span>
       </div>
     </div>
   );

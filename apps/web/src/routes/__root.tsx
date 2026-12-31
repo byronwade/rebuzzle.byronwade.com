@@ -1,12 +1,23 @@
-import { createRootRoute, HeadContent, isNotFound, Outlet, Scripts } from "@tanstack/react-router";
+import interLatin from "@fontsource-variable/inter/files/inter-latin-wght-normal.woff2?url";
+import {
+  createRootRoute,
+  HeadContent,
+  isNotFound,
+  Outlet,
+  Scripts,
+  useRouterState,
+} from "@tanstack/react-router";
 import { Suspense } from "react";
 import { AppCommandMenu } from "@/components/AppCommandMenu";
 import { AuthProvider } from "@/components/AuthProvider";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { AppFailed } from "@/components/page-failed";
+import { PageProgress } from "@/components/page-progress";
 import { ThemeHotkey } from "@/components/ThemeHotkey";
 import { THEME_BOOTSTRAP, ThemeProvider } from "@/components/ThemeProvider";
 import { Toaster } from "@/components/ui/toaster";
 import { VisualThemeProvider } from "@/components/VisualThemeProvider";
+import { useFormKeyboard } from "@/lib/hooks/useFormKeyboard";
 import { sessionLoader } from "@/lib/page-loaders";
 import { serializeJsonLd } from "@/lib/seo/json-ld";
 import {
@@ -49,6 +60,14 @@ export const Route = createRootRoute({
         { name: "format-detection", content: "telephone=no,email=no,address=no" },
       ],
       links: [
+        // Without this, slow phones show the first words in another typeface and then change them.
+        {
+          rel: "preload",
+          href: interLatin,
+          as: "font",
+          type: "font/woff2",
+          crossOrigin: "anonymous",
+        },
         { rel: "stylesheet", href: stylesheet },
         { rel: "icon", href: "/icon.svg", type: "image/svg+xml" },
         { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
@@ -65,24 +84,17 @@ export const Route = createRootRoute({
   shellComponent: Document,
   component: App,
   notFoundComponent: NotFound,
-  errorComponent: ({ reset }) => (
-    <main className="p-8">
-      <h1>We couldn’t load this page.</h1>
-      <p>Try again, or return to today’s puzzle.</p>
-      <button type="button" onClick={reset}>
-        Try again
-      </button>
-      <a href="/">Play today’s puzzle</a>
-    </main>
-  ),
+  errorComponent: AppFailed,
 });
 function App() {
+  useFormKeyboard();
   const session = Route.useLoaderData();
   return (
-    <ErrorBoundary>
+    <PageErrorBoundary>
       <ThemeProvider>
         <VisualThemeProvider>
           <AuthProvider initialSession={session}>
+            <PageProgress />
             <ThemeHotkey />
             <AppCommandMenu />
             <Suspense fallback={null}>
@@ -92,8 +104,14 @@ function App() {
           </AuthProvider>
         </VisualThemeProvider>
       </ThemeProvider>
-    </ErrorBoundary>
+    </PageErrorBoundary>
   );
+}
+/** Lets go of a crashed page's error once the player has moved on to another page. */
+function PageErrorBoundary({ children }: { children: React.ReactNode }) {
+  // The page on screen, not one that is still loading.
+  const page = useRouterState({ select: (state) => state.matches.at(-1)?.id });
+  return <ErrorBoundary resetKeys={[page]}>{children}</ErrorBoundary>;
 }
 function Document({ children }: { children: React.ReactNode }) {
   return (

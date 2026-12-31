@@ -5,7 +5,8 @@ export async function cachedPublicData<T>(
   key: string,
   ttlSeconds: number,
   tags: string[],
-  load: () => Promise<T>
+  load: () => Promise<T>,
+  expiresAt?: (value: T) => number
 ): Promise<T> {
   const found = entries.get(key);
   if (found && found.expires > Date.now()) return structuredClone(found.value) as T;
@@ -15,7 +16,7 @@ export async function cachedPublicData<T>(
   if (entries.size >= 200) entries.delete(entries.keys().next().value!);
   entries.set(key, {
     value: structuredClone(value),
-    expires: Date.now() + ttlSeconds * 1000,
+    expires: Math.min(Date.now() + ttlSeconds * 1000, expiresAt?.(value) ?? Infinity),
     tags,
   });
   return value;

@@ -1,9 +1,11 @@
 "use client";
 
-import { type ReactNode, useEffect } from "react";
+import { type ReactNode, useEffect, useSyncExternalStore } from "react";
 import dynamic from "@/components/LazyComponent";
+import { DEV_MODE_STORAGE_KEY, isDevModeEnabled } from "@/lib/dev-mode";
 import { clearDocumentScrollLock } from "@/lib/document-scroll-lock";
 import { cn } from "@/lib/utils";
+import { DailyMasthead } from "./daily-play-client";
 import { GameProvider, useGameContext } from "./GameContext";
 import { GameRail } from "./game-rail-client";
 import { GameTabBar } from "./game-tab-bar-client";
@@ -14,6 +16,23 @@ import { VisualViewportShell } from "./VisualViewportShell";
 const DevToolsPanel = dynamic(() => import("./DevToolsPanel").then((m) => m.DevToolsPanel), {
   ssr: false,
 });
+
+function subscribeToDevMode(refresh: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key === DEV_MODE_STORAGE_KEY || event.key === null) refresh();
+  };
+  window.addEventListener("storage", onStorage);
+  window.addEventListener("rebuzzle:dev-mode", refresh);
+  return () => {
+    window.removeEventListener("storage", onStorage);
+    window.removeEventListener("rebuzzle:dev-mode", refresh);
+  };
+}
+
+function OptionalDevTools() {
+  const enabled = useSyncExternalStore(subscribeToDevMode, isDevModeEnabled, () => false);
+  return enabled ? <DevToolsPanel /> : null;
+}
 
 interface LayoutProps {
   children: ReactNode;
@@ -79,11 +98,19 @@ function LayoutContent({
 
   const chrome = (
     <div className="flex min-h-0 flex-1">
-      <GameRail isPlaying={isPlaying} nextPlayTime={nextPlayTime ?? null} />
+      {!isGamePage && <GameRail isPlaying={isPlaying} nextPlayTime={nextPlayTime ?? null} />}
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* The skip link lives once, in the root layout, targeting #main-content. */}
-        <Header gameState={gameState} nextPlayTime={nextPlayTime ?? null} puzzleType={puzzleType} />
+        {isGamePage ? (
+          <DailyMasthead puzzleType={puzzleType} />
+        ) : (
+          <Header
+            gameState={gameState}
+            nextPlayTime={nextPlayTime ?? null}
+            puzzleType={puzzleType}
+          />
+        )}
 
         <main
           className={cn(
@@ -103,7 +130,7 @@ function LayoutContent({
       </div>
 
       <SyncTimezoneCookie />
-      <DevToolsPanel />
+      <OptionalDevTools />
     </div>
   );
 

@@ -1,6 +1,15 @@
 "use client";
 
-import { useEffect, useReducer, useRef, useState, useSyncExternalStore } from "react";
+import { X } from "lucide-react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/use-toast";
 import {
@@ -13,12 +22,19 @@ import {
 import { fireConfetti } from "@/lib/confetti";
 import { fail } from "@/lib/fail";
 import {
+  formatDateKey,
   getLocalPuzzleDate,
   getNextLocalMidnight,
   isValidIanaTimeZone,
 } from "@/lib/game/daily-lock";
 import { buildGameOverHref, markJustSolvedInSession } from "@/lib/game/game-over-href";
+import { guessKey } from "@/lib/game/guess-key";
 import { classifyGuessResponse } from "@/lib/game/guess-response-outcome";
+import {
+  clearDailyThought,
+  moveAnonymousThoughtToGuest,
+  recordLocalJournalEntry,
+} from "@/lib/game/local-journal";
 import { isComebackVisit, recordPlayDay, shouldPromptGuestSave } from "@/lib/game/play-days";
 import type { GuessReaction, ReactionTier } from "@/lib/game/reactions";
 import { parseBeatMeChallenge, shouldReportShareArrival } from "@/lib/game/share-challenge";
@@ -26,43 +42,67 @@ import { createSubmissionTracker } from "@/lib/game/submission-tracker";
 import type { GameData } from "@/lib/gameSettings";
 import {
   calculateGamePoints,
-  calculateLevel,
   checkStreakGracePeriod,
   engagementConfig,
   gameSettings,
-  getDailyBonusMultiplier,
-  rollLuckySolve,
 } from "@/lib/gameSettings";
 import { haptics } from "@/lib/haptics";
+import { writeLocalStorage } from "@/lib/hooks/use-local-storage";
 import { useLazyGuest } from "@/lib/hooks/useLazyGuest";
 import { useIsNarrowViewport } from "@/lib/hooks/useMediaQuery";
 import { playInterfaceSound } from "@/lib/interface-sounds";
 import { isPlayStageScrollable } from "@/lib/play-stage-layout";
 import { publishPlayerStats } from "@/lib/player-hud";
 import { getPuzzleQuestion } from "@/lib/puzzle-questions";
+import { getPuzzleTypeName } from "@/lib/puzzleUtils";
 import { isReturningUser } from "@/lib/session-tracker";
 import { cn } from "@/lib/utils";
 import { useAuth } from "./AuthProvider";
-import { ChatClosingDock } from "./ChatClosingDock";
 import { ChatLockedDock } from "./ChatLockedDock";
 import { CreatorAttribution } from "./CreatorAttribution";
 import { DifficultyBadge } from "./DifficultyBadge";
+import { DailyThoughtButton, PuzzleStudyButton } from "./daily-parity-controls-client";
+import { DailyTurns, usePlayPreferences } from "./daily-play-client";
 import { useGameContext } from "./GameContext";
 import { GuessThread, type ThreadTurn } from "./GuessThread";
 import { HintBadge } from "./HintBadge";
 import { KeyboardAwareLayout } from "./KeyboardAwareLayout";
+import lazyComponent from "./LazyComponent";
 import { PuzzleStage } from "./PuzzleStage";
+import { RevealDock } from "./progression/reveal-dock";
 import { SmartAnswerInput } from "./SmartAnswerInput";
-import { SolveResultCard } from "./SolveResultCard";
+import type { SolveResultCardProps } from "./SolveResultCard";
+
+// The result UI is only useful after a guess. Start downloading it alongside
+// the first submission and keep the results link usable if the chunk fails.
+const loadResult = () => import("./SolveResultCard");
+const SolveResultCard = lazyComponent<SolveResultCardProps>(
+  () =>
+    loadResult()
+      .then((module) => module.SolveResultCard)
+      .catch(() => ResultLink),
+  {
+    loading: () => (
+      <p role="status" className="p-4 text-center">
+        Loading results…
+      </p>
+    ),
+  }
+);
+
+function ResultLink({ resultsHref }: SolveResultCardProps) {
+  return (
+    <a className="play-key inline-flex min-h-11 items-center px-4" href={resultsHref}>
+      View results
+    </a>
+  );
+}
 
 interface UserStats {
-  points: number;
   streak: number;
   maxStreak: number;
   totalGames: number;
   wins: number;
-  achievements: string[];
-  level: number;
   lastPlayDate: string | null;
   dailyChallengeStreak: number;
   noHintStreak: number;
@@ -207,14 +247,16 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const puzzleDisplay = gameData.puzzle || gameData.rebusPuzzle || "";
   const puzzleType = gameData.puzzleType || "rebus";
   const currentEventPuzzle = gameData;
+  const dailyDate = gameData.metadata?.publishedAt?.slice(0, 10);
+  const dateLabel = useMemo(
+    () => formatDateKey(dailyDate ?? "", { weekday: "short", month: "short", day: "numeric" }),
+    [dailyDate]
+  );
   const [userStats, setUserStats] = useState<UserStats>({
-    points: 0,
     streak: 0,
     maxStreak: 0,
     totalGames: 0,
     wins: 0,
-    achievements: [],
-    level: 1,
     lastPlayDate: null,
     dailyChallengeStreak: 0,
     noHintStreak: 0,
@@ -254,6 +296,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const [showExpiredReview, setShowExpiredReview] = useState(false);
   const [dismissedExpiredReviewId, setDismissedExpiredReviewId] = useState<string | null>(null);
   const [continuedScoreLock, setContinuedScoreLock] = useState(false);
+  const [refresh, setRefresh] = useState<{ board: string; owner: string | null } | null>(null);
   const [sessionRestored, setSessionRestored] = useState(false);
   const [sessionRestoreSucceeded, setSessionRestoreSucceeded] = useState(false);
   /** Brushed a close miss — fuels share copy + Zeigarnik. */
@@ -262,7 +305,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const [isLuckySolve, setIsLuckySolve] = useState(false);
   const [streakFrozen, setStreakFrozen] = useState(false);
   const [closestSimilarity, setClosestSimilarity] = useState(0);
-  const [unlockedAchievementName, setUnlockedAchievementName] = useState<string | null>(null);
   const [dayRank, setDayRank] = useState<number | null>(null);
   const [showGuestSave, setShowGuestSave] = useState(false);
   const [dayBonusMultiplier, setDayBonusMultiplier] = useState<number | null>(null);
@@ -274,7 +316,28 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const isComeback = useSyncExternalStore(emptySubscribe, isComebackVisit, () => false);
   /** Celebrate when the locked dock + result card land — not at guess submit. */
   const pendingCelebrationRef = useRef(false);
-  const wasChatLockedRef = useRef(false);
+  const [acceptedTurn, setAcceptedTurn] = useState<number | null>(null);
+  const typingReply = useRef<HTMLParagraphElement>(null);
+  // A tall clue can put the newest reply just below the fold. Move only the
+  // inner scroller, once per confirmed guess. Rereading the clue stays possible.
+  useLayoutEffect(() => {
+    if (acceptedTurn === null) return;
+    const stage = typingReply.current?.closest(".play-stage");
+    if (stage) stage.scrollTop = stage.scrollHeight;
+  }, [acceptedTurn]);
+  /** The day ended on this screen, rather than being loaded already finished. */
+  const [finishedHere, setFinishedHere] = useState(false);
+  const [revealDock, setRevealDock] = useState<HTMLElement | null>(null);
+  const preferences = usePlayPreferences();
+  const { userId, isLoading: authLoading } = useAuth();
+  const quipRequests = useRef(new Set<AbortController>());
+  useEffect(() => {
+    const requests = quipRequests.current;
+    return () => {
+      for (const request of requests) request.abort();
+      requests.clear();
+    };
+  }, [gameData.id, userId]);
 
   useEffect(() => {
     if (!hasThread && !gameState.gameOver) {
@@ -283,28 +346,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   }, [hasThread, gameState.gameOver]);
 
   const patchTurn = (id: number, patch: Partial<ThreadTurn>) => {
-    let persistQuip: string | null = null;
-    setTurns((prev) =>
-      prev.map((turn) => {
-        if (turn.id !== id) return turn;
-        const next = { ...turn, ...patch };
-        if (
-          (next.tier === "correct" || next.tier === "out") &&
-          typeof next.quip === "string" &&
-          next.quip.trim()
-        ) {
-          persistQuip = next.quip.trim();
-        }
-        return next;
-      })
-    );
-    if (persistQuip) {
-      try {
-        localStorage.setItem("lastEveClosingLine", persistQuip);
-      } catch {
-        // Ignore quota / private mode.
-      }
-    }
+    setTurns((previous) => previous.map((turn) => (turn.id === id ? { ...turn, ...patch } : turn)));
   };
 
   /**
@@ -321,6 +363,8 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const streamQuip = async (id: number, guess: string, tier: ReactionTier) => {
     patchTurn(id, { quipPending: true });
     const controller = new AbortController();
+    const requests = quipRequests.current;
+    requests.add(controller);
     const timeoutId = window.setTimeout(() => controller.abort(), 4500);
     try {
       const response = await fetch("/api/puzzles/quip", {
@@ -340,45 +384,58 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       const reader = response.body.getReader();
       const decoder = new TextDecoder();
       let text = "";
-
+      let paintedAt = 0;
       while (true) {
         const { done, value } = await reader.read();
+        if (!requests.has(controller)) return;
         if (done) break;
         text += decoder.decode(value, { stream: true });
-        if (text.trim()) {
+        const now = performance.now();
+        if (text.trim() && (!paintedAt || now - paintedAt >= 80)) {
           patchTurn(id, { quip: text.trim(), quipPending: false });
+          paintedAt = now;
         }
       }
-
-      if (!text.trim()) {
-        patchTurn(id, { quipPending: false });
+      const complete = (text + decoder.decode()).trim();
+      if (complete) {
+        patchTurn(id, { quip: complete, quipPending: false });
+        if (tier === "correct" || tier === "out") writeLocalStorage("lastEveClosingLine", complete);
       }
-    } catch (_error) {
-      // A missing riff is not worth surfacing — the instant line stands.
-      patchTurn(id, { quipPending: false });
+    } catch {
+      // The server's instant response remains useful even if Eve is unavailable.
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (requests.delete(controller)) patchTurn(id, { quipPending: false });
     }
-    window.clearTimeout(timeoutId);
   };
-  const { userId, isLoading: authLoading } = useAuth();
+
   const { ensureGuest, isCreating: isCreatingGuest } = useLazyGuest();
+  const firstGuestGame = useRef<{ board: string; owner: string } | null>(null);
   // Board is interactive without a guest session; guest is created on first guess.
   const guestReady = !authLoading;
   const { startGame, endGame, setGameState: setContextGameState } = useGameContext();
 
   // Restore today's server-owned attempt history before treating the board as new.
   useEffect(() => {
+    const firstGame = firstGuestGame.current;
+    firstGuestGame.current = null;
     if (!userId || !gameData.id) return;
-    // A guest's first guess creates the session (and this userId) while it is being
-    // scored; that guess owns the board state, and the new session had nothing to restore.
+    // Auth can render after a fast first guess finishes. Keep the confirmed turn
+    // for this board and owner. A recovered guest with earlier turns explicitly
+    // fetches that history once the server confirms the attempt number.
+    const startedHere = firstGame?.owner === userId && firstGame.board === gameData.id;
     const restoreSnapshot = submissions.current.snapshot();
-    if (restoreSnapshot.busy) {
+    const reconciling = refresh?.board === gameData.id && refresh.owner === userId;
+    if (!reconciling && (startedHere || restoreSnapshot.busy)) {
       setSessionRestored(true);
       return;
     }
     const controller = new AbortController();
     setSessionRestored(false);
     setSessionRestoreSucceeded(false);
-    setTurns([]);
+    if (!reconciling) setTurns([]);
+    setAcceptedTurn(null);
+    setFinishedHere(false);
     setRevealedAnswer(null);
     setRevealedExplanation(null);
     setExpiredReview(null);
@@ -386,7 +443,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     setDismissedExpiredReviewId(null);
     setContinuedScoreLock(false);
     turnSeq.current = 0;
-    dispatch({ type: "RESTORE_SESSION", payload: createInitialGameState() });
+    if (!reconciling) dispatch({ type: "RESTORE_SESSION", payload: createInitialGameState() });
 
     void (async () => {
       try {
@@ -437,7 +494,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           return;
         }
         // A guess submitted since this restore began is newer than this snapshot.
-        if (submissions.current.isStale(restoreSnapshot)) return;
+        if (controller.signal.aborted || submissions.current.isStale(restoreSnapshot)) return;
         if (typeof session.timeZone === "string" && isValidIanaTimeZone(session.timeZone)) {
           journeyTimeZone.current = session.timeZone;
         }
@@ -452,7 +509,15 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           id: attempt.attemptNumber,
           text: attempt.guess,
           attemptNumber: attempt.attemptNumber,
-          tier: attempt.reaction?.tier ?? (attempt.correct ? "correct" : "cold"),
+          tier:
+            attempt.reaction?.tier ??
+            (attempt.correct
+              ? "correct"
+              : (attempt.similarity ?? 0) >= 70
+                ? "close"
+                : (attempt.similarity ?? 0) >= 40
+                  ? "warm"
+                  : "cold"),
           line:
             attempt.reaction?.line ??
             (attempt.correct ? "You found the connection." : "Take another look at the clues."),
@@ -463,6 +528,10 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           })),
         }));
         setTurns(restoredTurns);
+        setHadNearMiss(restoredTurns.some((turn) => turn.tier === "close"));
+        consecutiveColdRef.current = 0;
+        for (let i = restoredTurns.length - 1; i >= 0 && restoredTurns[i]?.tier === "cold"; i--)
+          consecutiveColdRef.current++;
         turnSeq.current = attempts.reduce(
           (largest, attempt) => Math.max(largest, attempt.attemptNumber),
           0
@@ -501,7 +570,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     })();
 
     return () => controller.abort();
-  }, [gameData.id, userId]);
+  }, [gameData.id, userId, refresh]);
 
   // Load stats after auth — cookie identity, no userId query param.
   // Defer until idle so cold Mongo isn't shared with the first paint path.
@@ -518,13 +587,10 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         const data = await response.json();
         if (cancelled || !data.stats) return;
         setUserStats({
-          points: data.stats.points || 0,
           streak: data.stats.streak || 0,
           maxStreak: data.stats.maxStreak || 0,
           totalGames: data.stats.totalGames || 0,
           wins: data.stats.wins || 0,
-          achievements: [],
-          level: data.stats.level || 1,
           lastPlayDate: data.stats.lastPlayDate || null,
           dailyChallengeStreak: data.stats.dailyChallengeStreak || 0,
           noHintStreak: data.stats.noHintStreak || 0,
@@ -663,9 +729,9 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     const serverScore = opts?.serverScore;
 
     // Prefer authoritative server points; fall back to local estimate for UX only
-    let score = opts?.scoreLocked
+    const score = opts?.scoreLocked
       ? 0
-      : typeof serverScore === "number" && serverScore > 0
+      : typeof serverScore === "number" && serverScore >= 0
         ? serverScore
         : success
           ? calculateGamePoints(
@@ -677,25 +743,11 @@ export default function GameBoard({ gameData }: GameBoardProps) {
             )
           : 0;
 
-    if (success) {
-      if (typeof opts?.isLucky === "boolean" || typeof opts?.dailyBonusMultiplier === "number") {
-        setIsLuckySolve(Boolean(opts.isLucky));
-        if (opts.dailyBonusMultiplier && opts.dailyBonusMultiplier > 1) {
-          setDayBonusMultiplier(opts.dailyBonusMultiplier);
-        }
-      } else if (!(typeof serverScore === "number" && serverScore > 0)) {
-        // Offline / no server score only — never invent lucky when server authored points.
-        const dailyBonus = getDailyBonusMultiplier();
-        if (dailyBonus.hasBonus) {
-          setDayBonusMultiplier(dailyBonus.multiplier);
-        }
-        const luckyResult = rollLuckySolve();
-        if (luckyResult.isLucky) {
-          score = Math.round(score * luckyResult.multiplier);
-          setIsLuckySolve(true);
-        } else if (dailyBonus.hasBonus) {
-          score = Math.round(score * dailyBonus.multiplier);
-        }
+    // The server owns bonus rolls, including a deliberately zero-point late solve.
+    if (success && !opts?.scoreLocked) {
+      setIsLuckySolve(Boolean(opts?.isLucky));
+      if (opts?.dailyBonusMultiplier && opts.dailyBonusMultiplier > 1) {
+        setDayBonusMultiplier(opts.dailyBonusMultiplier);
       }
     }
 
@@ -711,6 +763,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       },
     });
 
+    setFinishedHere(true);
     // Clear header difficulty / attempts rail — stay-in-thread solve used to leave them up.
     endGame();
     dismissKeyboard();
@@ -748,28 +801,43 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   };
 
   const handleGuess = async (guessValue?: string) => {
+    if (submissions.current.snapshot().busy) return false;
     const endSubmission = submissions.current.begin();
+    setError(null);
     try {
-      await submitGuess(guessValue);
+      return await submitGuess(guessValue);
     } finally {
       endSubmission();
     }
   };
 
-  const submitGuess = async (guessValue?: string) => {
+  const submitGuess = async (guessValue?: string): Promise<boolean> => {
     const guess = guessValue?.trim() ?? "";
 
     if (gameState.gameOver || !currentEventPuzzle || !guess || gameState.isSubmitting) {
-      return;
+      return false;
+    }
+
+    const key = guessKey(guess);
+    if (gameState.guessHistory.some((prior) => guessKey(prior.text) === key)) {
+      setError({ message: "Already tried. Your turns are unchanged." });
+      return false;
     }
 
     // Start audio while the browser still considers this a direct user gesture.
     void playInterfaceSound("submit");
+    // Any guess can end the day, so what it earned should be ready to show.
+    void loadResult()
+      .then((module) => module.preloadRewards())
+      .catch(() => {});
 
     // Must have a session cookie before scoring. ensureGuest sets cookies even
     // if React auth state hasn't re-rendered yet — continue after success.
+    let submittedOwner = userId ?? null;
     if (!userId) {
-      const created = await ensureGuest();
+      const created = await ensureGuest((guestId) =>
+        moveAnonymousThoughtToGuest(guestId, gameData.id)
+      ).catch(() => null);
       if (!created) {
         toast({
           title: "Session error",
@@ -778,7 +846,12 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           variant: "destructive",
         });
         void playInterfaceSound("failure");
-        return;
+        return false;
+      }
+      submittedOwner = created.userId;
+      if (submittedOwner) {
+        firstGuestGame.current = { board: gameData.id, owner: submittedOwner };
+        setSessionRestored(true);
       }
     }
 
@@ -808,6 +881,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       });
 
       let result: {
+        duplicateGuess?: boolean;
         success?: boolean;
         correct?: boolean;
         similarity?: number;
@@ -824,7 +898,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         explanation?: string;
         pointsEarned?: number;
         reaction?: GuessReaction;
-        unlockedAchievement?: { name?: string };
         isLucky?: boolean;
         hasDailyBonus?: boolean;
         dailyBonusMultiplier?: number;
@@ -843,6 +916,12 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         fail(`Guess failed (${response.status})`);
       }
 
+      if (response.status === 409 && result.duplicateGuess) {
+        // The server may have accepted a prior submission whose response was lost.
+        setError({ message: "Already tried. Your turns are unchanged." });
+        setRefresh({ board: gameData.id, owner: submittedOwner });
+        return false;
+      }
       const outcome = classifyGuessResponse(response.status, result);
 
       // The player's day rolled over while this board was open: nothing was
@@ -854,7 +933,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         });
         dispatch({ type: "SET_IS_SUBMITTING", payload: false });
         window.location.reload();
-        return;
+        return false;
       }
 
       // Already locked / replay blocked — stay in-thread, don't hard-cut away.
@@ -862,16 +941,15 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       // closed) but with `success: true`; that must fall through to the
       // celebration path with the real attempt count, streak and points.
       if (outcome === "locked") {
-        void playInterfaceSound("notification");
-        setCompletionState(Boolean(result.wasSuccessful), guessToCheck, gameSettings.maxAttempts, {
-          celebrate: false,
-        });
+        // Another client may have finished on any turn. Fetch the real history
+        // and result instead of inventing a final guess or replaying feedback.
+        setRefresh({ board: gameData.id, owner: submittedOwner });
         toast({
-          title: result.wasSuccessful ? "Already solved today" : "Day already locked",
-          description: "Chat is locked. Open full results from the card below.",
+          title: "This daily is complete",
+          description: "Refreshing your saved result…",
         });
         dispatch({ type: "SET_IS_SUBMITTING", payload: false });
-        return;
+        return false;
       }
 
       if (!response.ok || !result.success) {
@@ -901,7 +979,30 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       // Post the turn the moment the server answers. The reaction is derived
       // from the similarity score server-side, so this is instant.
       const reaction = result.reaction;
-      const turnId = ++turnSeq.current;
+      setAcceptedTurn(attemptNumber);
+      // A returning guest may already have played on this board. The live Eve
+      // response must still refer to this turn after earlier turns are restored.
+      const turnId = Math.max(turnSeq.current + 1, attemptNumber);
+      turnSeq.current = turnId;
+      if (!reaction) {
+        setTurns((previous) => [
+          ...previous,
+          {
+            id: turnId,
+            attemptNumber,
+            text: guessToCheck,
+            tier: result.correct
+              ? "correct"
+              : (result.similarity ?? 0) >= 70
+                ? "close"
+                : (result.similarity ?? 0) >= 40
+                  ? "warm"
+                  : "cold",
+            line: result.correct ? "You found the connection." : "Take another look at the clues.",
+            wordResults: wordResults.map((word) => ({ ...word, similarity: word.similarity ?? 0 })),
+          },
+        ]);
+      }
       if (reaction) {
         if (reaction.tier === "close") {
           setHadNearMiss(true);
@@ -932,8 +1033,16 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         void playInterfaceSound("success");
         const attempts = attemptNumber;
         const earnedPoints =
-          result.pointsEarned ??
-          calculateGamePoints(attempts, timeTaken, userStats.streak + 1, difficultyLevel);
+          scoreLockedAfterGuess && attemptNumber > gameSettings.maxAttempts
+            ? 0
+            : (result.pointsEarned ??
+              calculateGamePoints(
+                attempts,
+                timeTaken,
+                userStats.streak + 1,
+                difficultyLevel,
+                gameState.hintsUsed
+              ));
 
         const winningHistory = [
           ...gameState.guessHistory,
@@ -957,17 +1066,15 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
         if (typeof result.answer === "string" && result.answer.trim()) {
           setRevealedAnswer(result.answer.trim());
-        }
-        if (result.unlockedAchievement?.name) {
-          setUnlockedAchievementName(result.unlockedAchievement.name);
+          setRevealedExplanation(result.explanation?.trim() || null);
         }
         recordPlayDay();
         setShowGuestSave(shouldPromptGuestSave());
 
-        // Start Eve's closing riff before lock UI so the dock waits on it.
+        // Let Eve finish in parallel with the result.
         if (reaction) {
           try {
-            localStorage.setItem("lastEveClosingLine", reaction.line);
+            writeLocalStorage("lastEveClosingLine", reaction.line);
           } catch {
             // Ignore quota / private mode.
           }
@@ -1002,8 +1109,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           newStats.maxStreak,
           typeof result.maxStreak === "number" ? result.maxStreak : serverStreak
         );
-        newStats.points += earnedPoints;
-        newStats.level = calculateLevel(newStats.points);
         newStats.lastPlayDate = new Date().toISOString();
         newStats.noHintStreak = cleanWin ? (userStats.noHintStreak || 0) + 1 : 0;
         if (typeof result.streakFreezes === "number") {
@@ -1019,7 +1124,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           newStats.fastestSolveSeconds = timeTaken;
         }
         setUserStats(newStats);
-        publishPlayerStats(newStats);
+        publishPlayerStats({ streak: newStats.streak });
 
         trackPuzzleCompletion({
           puzzleId: gameData.id || "unknown",
@@ -1043,17 +1148,17 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
         // Persist solution + completion for game-over (server reveals only after lock)
         if (result.answer || result.explanation) {
-          localStorage.setItem(
+          writeLocalStorage(
             "lastGameSolution:v1",
             JSON.stringify({
               answer: result.answer,
               explanation: result.explanation,
               puzzleId: gameData.id,
-              puzzleDate: getLocalPuzzleDate(),
+              puzzleDate: dailyDate ?? getLocalPuzzleDate(),
             })
           );
         }
-        localStorage.setItem(
+        writeLocalStorage(
           "lastGameCompletion:v1",
           JSON.stringify({
             guessHistory: winningHistory,
@@ -1064,7 +1169,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           })
         );
 
-        return;
+        return true;
       }
 
       // Incorrect guess
@@ -1087,14 +1192,15 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
         if (typeof result.answer === "string" && result.answer.trim()) {
           setRevealedAnswer(result.answer.trim());
+          setRevealedExplanation(result.explanation?.trim() || null);
         }
         recordPlayDay();
         setShowGuestSave(shouldPromptGuestSave());
 
-        // Start Eve's closing riff before lock UI so the dock waits on it.
+        // Let Eve finish in parallel with the result.
         if (reaction) {
           try {
-            localStorage.setItem("lastEveClosingLine", reaction.line);
+            writeLocalStorage("lastEveClosingLine", reaction.line);
           } catch {
             // Ignore quota / private mode.
           }
@@ -1124,7 +1230,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           newStats.recentPlayDates = result.recentPlayDates;
         }
         setUserStats(newStats);
-        publishPlayerStats(newStats);
+        publishPlayerStats({ streak: newStats.streak });
 
         trackPuzzleAbandon({
           puzzleId: gameData.id || "unknown",
@@ -1140,13 +1246,13 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         });
 
         if (result.answer || result.explanation) {
-          localStorage.setItem(
+          writeLocalStorage(
             "lastGameSolution:v1",
             JSON.stringify({
               answer: result.answer,
               explanation: result.explanation,
               puzzleId: gameData.id,
-              puzzleDate: getLocalPuzzleDate(),
+              puzzleDate: dailyDate ?? getLocalPuzzleDate(),
             })
           );
         }
@@ -1166,9 +1272,9 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           streak: newStats.streak,
           score: 0,
         };
-        localStorage.setItem("lastGameCompletion:v1", JSON.stringify(completionData));
+        writeLocalStorage("lastGameCompletion:v1", JSON.stringify(completionData));
 
-        return;
+        return true;
       }
 
       trackEvent(analyticsEvents.GUESS_SUBMITTED, {
@@ -1189,21 +1295,28 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
       handleIncorrectGuess(newAttemptsLeft, overallSimilarity, reaction?.tier);
 
+      if (!userId && submittedOwner && attemptNumber > 1) {
+        setRefresh({ board: gameData.id, owner: submittedOwner });
+      }
+
       // Eve's riff arrives behind the instant line, in its own bubble.
       if (reaction) {
         void streamQuip(turnId, guessToCheck, reaction.tier);
       }
     } catch (error) {
       console.error("Error processing guess:", error);
+      if (!userId && submittedOwner) setRefresh({ board: gameData.id, owner: submittedOwner });
       void playInterfaceSound("failure");
       dispatch({ type: "SET_ATTEMPTS_LEFT", payload: previousAttemptsLeft });
       dispatch({ type: "SET_LAST_SUBMITTED_GUESS", payload: previousLastSubmittedGuess });
       setError({
-        message: "Failed to process your guess. Please try again.",
-        details: error instanceof Error ? error.message : "Unknown error",
+        message: "We couldn’t confirm your guess. Check your connection and try again.",
       });
+      return false;
+    } finally {
+      dispatch({ type: "SET_IS_SUBMITTING", payload: false });
     }
-    dispatch({ type: "SET_IS_SUBMITTING", payload: false });
+    return true;
   };
 
   const revealDailyAnswer = async () => {
@@ -1323,7 +1436,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       }
       newStats.lastPlayDate = new Date().toISOString();
       setUserStats(newStats);
-      publishPlayerStats(newStats);
+      publishPlayerStats({ streak: newStats.streak });
       if (!solved) {
         trackPuzzleAbandon({
           puzzleId: gameData.id || "unknown",
@@ -1339,16 +1452,16 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           revealed: true,
         });
       }
-      localStorage.setItem(
+      writeLocalStorage(
         "lastGameSolution:v1",
         JSON.stringify({
           answer: result.answer,
           explanation: result.explanation,
           puzzleId: gameData.id,
-          puzzleDate: getLocalPuzzleDate(),
+          puzzleDate: dailyDate ?? getLocalPuzzleDate(),
         })
       );
-      localStorage.setItem(
+      writeLocalStorage(
         "lastGameCompletion:v1",
         JSON.stringify({
           guessHistory: authoritativeHistory,
@@ -1377,12 +1490,43 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         timeTakenSeconds: gameState.timeTakenSeconds,
       });
 
-  // Keep the answer bar open until Eve's closing riff settles.
-  const awaitingClosingQuip = turns.some(
-    (turn) => (turn.tier === "correct" || turn.tier === "out") && Boolean(turn.quipPending)
-  );
-  const chatLocked = gameState.gameOver && !awaitingClosingQuip;
+  // A confirmed result is playable immediately, even while Eve is streaming.
+  const chatLocked = gameState.gameOver;
   const lastTurn = turns.at(-1);
+
+  useEffect(() => {
+    if (!gameState.gameOver || !gameData.id) return;
+    clearDailyThought(userId, gameData.id);
+    if (!revealedAnswer) return;
+    recordLocalJournalEntry(userId, {
+      puzzleId: gameData.id,
+      puzzleDate: dailyDate ?? getLocalPuzzleDate(),
+      puzzleType,
+      clue: puzzleDisplay,
+      answer: revealedAnswer,
+      explanation: revealedExplanation ?? "",
+      won: gameState.wasSuccessful,
+      attempts: gameState.finalAttempts || gameState.guessHistory.length || 1,
+      hintsUsed: gameState.hintsUsed,
+      visual: gameData.visual,
+      hints: Array.isArray(gameData.hints) ? gameData.hints : [],
+    });
+  }, [
+    dailyDate,
+    gameData.hints,
+    gameData.id,
+    gameData.visual,
+    gameState.finalAttempts,
+    gameState.gameOver,
+    gameState.guessHistory.length,
+    gameState.hintsUsed,
+    gameState.wasSuccessful,
+    puzzleDisplay,
+    puzzleType,
+    revealedAnswer,
+    revealedExplanation,
+    userId,
+  ]);
 
   // Quiet confetti only — no fullscreen celebration chrome.
   useEffect(() => {
@@ -1390,7 +1534,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     pendingCelebrationRef.current = false;
     haptics.celebration();
     window.requestAnimationFrame(() => {
-      void fireConfetti();
+      void fireConfetti({ durationMs: 680 });
     });
   }, [chatLocked, gameState.wasSuccessful]);
 
@@ -1433,16 +1577,6 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     });
   }, [authLoading, fromChallenge, sessionRestoreSucceeded, userId]);
 
-  // Soft lock click when the day closes — ritualizes "come back tomorrow".
-  useEffect(() => {
-    if (chatLocked && !wasChatLockedRef.current) {
-      haptics.lock();
-      void playInterfaceSound("notification");
-    }
-    wasChatLockedRef.current = chatLocked;
-  }, [chatLocked]);
-
-  // Quiet day-rank murmur after a win — social proof without leaving the thread.
   useEffect(() => {
     if (!(chatLocked && gameState.wasSuccessful)) return;
     let cancelled = false;
@@ -1485,10 +1619,8 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           setPaceLabel("Faster than most");
         } else if (elapsed <= p.p50) {
           setPaceLabel("Around the middle");
-        } else if (typeof p.p75 === "number" && elapsed <= p.p75) {
-          setPaceLabel("A bit slower today");
         } else {
-          setPaceLabel("Took your time");
+          setPaceLabel(null);
         }
       } catch {
         // optional murmur
@@ -1506,13 +1638,13 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     if (isComeback) return "Welcome back · one puzzle";
     try {
       if (checkStreakGracePeriod().inGracePeriod && userStats.streak > 0) {
-        return "Grace window · streak safe";
+        return "Welcome back. Take your time.";
       }
     } catch {
       // ignore
     }
     if (isReturner && userStats.streak > 0) {
-      return `Day ${userStats.streak} · one puzzle`;
+      return `${userStats.streak}-day streak · ${base}`;
     }
     return base;
   })();
@@ -1520,7 +1652,13 @@ export default function GameBoard({ gameData }: GameBoardProps) {
   const resultCard = chatLocked ? (
     <SolveResultCard
       success={gameState.wasSuccessful}
-      score={gameState.finalScore}
+      score={
+        gameState.wasSuccessful &&
+        acceptedTurn === null &&
+        gameState.finalAttempts <= gameSettings.maxAttempts
+          ? null
+          : gameState.finalScore
+      }
       streak={userStats.streak}
       attempts={gameState.finalAttempts}
       maxAttempts={gameSettings.maxAttempts}
@@ -1532,11 +1670,9 @@ export default function GameBoard({ gameData }: GameBoardProps) {
         gameState.scoreLocked &&
         gameState.finalAttempts > gameSettings.maxAttempts
       }
-      nextPlayTime={gameState.nextPlayTime}
       nearMiss={hadNearMiss}
       isLucky={isLuckySolve}
       dayBonusMultiplier={dayBonusMultiplier}
-      unlockedAchievementName={unlockedAchievementName}
       closestSimilarity={closestSimilarity > 0 ? closestSimilarity : null}
       maxStreak={userStats.maxStreak}
       dayRank={dayRank}
@@ -1544,10 +1680,11 @@ export default function GameBoard({ gameData }: GameBoardProps) {
       explanation={revealedExplanation}
       noHintStreak={userStats.noHintStreak}
       puzzleId={gameData.id}
+      puzzleDate={dailyDate}
+      finishedNow={finishedHere}
       timeTakenSeconds={gameState.timeTakenSeconds}
       previousBestSeconds={previousBestSeconds}
       paceLabel={paceLabel}
-      totalPoints={userStats.points}
       showGuestSave={showGuestSave}
       streakFrozen={streakFrozen}
       streakFreezes={userStats.streakFreezes}
@@ -1558,11 +1695,16 @@ export default function GameBoard({ gameData }: GameBoardProps) {
     />
   ) : null;
 
-  const showStageChrome =
-    !gameState.gameOver && (!hasThread || Boolean(gameData.hints && gameData.hints.length > 0));
+  const showStageChrome = !gameState.gameOver;
   const awaitingScoreLockDecision =
     gameState.scoreLocked && gameState.phase === "score_locked" && !continuedScoreLock;
   const sessionRestorePending = Boolean(userId) && !sessionRestored;
+  const restoringAfterGuess = refresh?.board === gameData.id && refresh.owner === userId;
+  // An existing player may have finished the game on another device. Wait for
+  // that first snapshot before enabling typing. Rechecking a guess on this
+  // board must never disable the field the player is already using.
+  const loadingHistory =
+    sessionRestorePending && !restoringAfterGuess && !gameState.isSubmitting && !isCreatingGuest;
 
   // Puzzle data is already on the server-rendered board — never blank it for
   // auth/guest warm-up. Guest creation only disables submit (below).
@@ -1589,65 +1731,124 @@ export default function GameBoard({ gameData }: GameBoardProps) {
           const canToggleStage =
             isNarrowViewport && (hasThread || gameState.gameOver) && !keyboardOpen;
 
+          const fresh = !hasThread && !gameState.gameOver && !gameState.scoreLocked;
           return (
-            <div className="flex h-full min-h-0 flex-col">
+            <div
+              className="daily-board flex h-full min-h-0 flex-col"
+              data-fresh={(fresh && !keyboardOpen) || undefined}
+              data-finished={gameState.gameOver || undefined}
+            >
               <div className="puzzle-area flex min-h-0 flex-1 flex-col overflow-hidden">
                 <div
                   className={cn(
                     "play-stage flex min-h-0 flex-1 flex-col items-center px-4 md:px-6",
                     stageScrollable
                       ? "touch-pan-y justify-start gap-3 overflow-y-auto overscroll-y-contain py-[clamp(0.5rem,2vh,1rem)] pb-4"
-                      : keyboardOpen
-                        ? "overflow-hidden"
-                        : "overflow-y-auto overscroll-y-contain",
+                      : "overflow-y-auto overscroll-y-contain",
                     !(stageScrollable || keyboardOpen) &&
                       (hasThread && isNarrowViewport && !stageExpanded
                         ? "justify-start py-[clamp(0.5rem,2vh,1rem)]"
-                        : "justify-center justify-[safe_center] py-[clamp(0.5rem,2vh,1rem)]"),
-                    keyboardOpen && !stageScrollable && "justify-start gap-1 pt-1 pb-0"
+                        : "justify-center-safe py-[clamp(0.5rem,2vh,1rem)]"),
+                    keyboardOpen && !stageScrollable && "gap-1 pt-2 pb-0"
                   )}
                 >
-                  {showStageChrome && !keyboardOpen ? (
-                    <div className="mb-[clamp(0.5rem,2vh,1rem)] flex w-full max-w-2xl items-start justify-between gap-3">
-                      {!hasThread ? (
-                        <DifficultyBadge
-                          className="play-fade-in"
-                          difficulty={currentEventPuzzle?.difficulty}
-                          showDescription
-                        />
-                      ) : (
-                        <span />
-                      )}
-                      {gameData.hints && gameData.hints.length > 0 ? (
-                        <HintBadge
-                          hints={gameData.hints}
-                          gameId={gameData.id}
-                          onHintReveal={(hintIndex) => {
-                            dispatch({ type: "REVEAL_HINT" });
-                            void playInterfaceSound("hint");
-                            trackEvent(analyticsEvents.HINT_USED, {
-                              puzzleId: gameData.id || "unknown",
-                              hintIndex,
-                            });
-                          }}
-                        />
-                      ) : null}
-                    </div>
-                  ) : null}
-
                   <div className="flex w-full max-w-2xl shrink-0 flex-col items-center">
                     <section aria-label="Puzzle" className="w-full shrink-0">
-                      <PuzzleStage
-                        onToggleSize={
-                          canToggleStage ? () => setStageExpanded((prev) => !prev) : undefined
-                        }
-                        puzzle={puzzleDisplay}
-                        puzzleType={puzzleType}
-                        question={keyboardOpen ? undefined : stageCaption}
-                        sizeExpanded={stageExpanded}
-                        state={stageState}
-                        visual={gameData.visual}
-                      />
+                      <div className={cn(showStageChrome && "daily-card")}>
+                        {showStageChrome ? (
+                          <div className="daily-heading">
+                            <h1 className="daily-title">
+                              <span className="daily-date">
+                                {dateLabel ? (
+                                  <span className="whitespace-nowrap">
+                                    <span className="max-[480px]:sr-only">Daily puzzle · </span>
+                                    {dateLabel}
+                                  </span>
+                                ) : (
+                                  "Daily puzzle"
+                                )}
+                              </span>
+                              {puzzleType === "rebus" ? "Rebus" : getPuzzleTypeName(puzzleType)}
+                            </h1>
+                            <div className="daily-controls">
+                              <DifficultyBadge
+                                className="daily-difficulty"
+                                difficulty={currentEventPuzzle?.difficulty}
+                                size="sm"
+                              />
+                              {preferences.showHints && gameData.hints?.length ? (
+                                <HintBadge
+                                  className="daily-hints"
+                                  hints={gameData.hints}
+                                  revealedHints={Math.min(
+                                    gameState.hintsUsed,
+                                    gameData.hints.length
+                                  )}
+                                  scoreLocked={gameState.scoreLocked}
+                                  gameId={gameData.id}
+                                  onHintReveal={(hintIndex) => {
+                                    dispatch({ type: "REVEAL_HINT" });
+                                    haptics.hint();
+                                    void playInterfaceSound("hint");
+                                    trackEvent(analyticsEvents.HINT_USED, {
+                                      puzzleId: gameData.id || "unknown",
+                                      hintIndex,
+                                    });
+                                  }}
+                                />
+                              ) : null}
+                            </div>
+                          </div>
+                        ) : null}
+
+                        <div className="relative">
+                          <PuzzleStage
+                            onToggleSize={
+                              canToggleStage ? () => setStageExpanded((prev) => !prev) : undefined
+                            }
+                            puzzle={puzzleDisplay}
+                            puzzleType={puzzleType}
+                            sizeExpanded={stageExpanded}
+                            state={stageState}
+                            visual={gameData.visual}
+                          />
+                          {showStageChrome && !keyboardOpen ? (
+                            <div className="puzzle-stage-tools absolute top-2.5 right-2.5 z-10 flex items-center gap-1.5">
+                              <DailyThoughtButton
+                                disabled={gameState.gameOver}
+                                expiresAt={gameState.nextPlayTime}
+                                puzzleId={gameData.id}
+                                userId={userId}
+                              />
+                              <PuzzleStudyButton
+                                difficulty={
+                                  typeof currentEventPuzzle?.difficulty === "number"
+                                    ? currentEventPuzzle.difficulty
+                                    : undefined
+                                }
+                                puzzle={puzzleDisplay}
+                                puzzleTypeLabel={
+                                  puzzleType === "rebus" ? "Rebus" : getPuzzleTypeName(puzzleType)
+                                }
+                                visual={gameData.visual}
+                              />
+                            </div>
+                          ) : null}
+                        </div>
+                        {(fresh || (keyboardOpen && !gameState.scoreLocked)) && (
+                          <DailyTurns
+                            turns={turns}
+                            maximum={gameSettings.maxAttempts}
+                            remaining={gameState.attemptsLeft}
+                            locked={false}
+                            finished={false}
+                            justAccepted={null}
+                          />
+                        )}
+                      </div>
+                      {!keyboardOpen && showStageChrome && !hasThread && (
+                        <p className="puzzle-stage-caption">{stageCaption}</p>
+                      )}
                       {!keyboardOpen && gameData.metadata?.attribution?.username ? (
                         <CreatorAttribution
                           className="mt-3"
@@ -1712,76 +1913,101 @@ export default function GameBoard({ gameData }: GameBoardProps) {
 
                     {keyboardOpen && lastTurn ? (
                       <p
+                        aria-live="polite"
+                        ref={typingReply}
                         className={cn(
-                          "mt-1.5 w-full truncate text-center text-xs leading-5",
+                          "mt-3 w-full break-words text-center text-sm leading-5",
                           lastTurn.tier === "close" || lastTurn.tier === "warm"
                             ? "text-warning"
                             : "text-muted-foreground"
                         )}
                       >
-                        <span className="font-medium text-xs text-subtle">{lastTurn.text}</span>
+                        <span className="font-medium text-subtle">{lastTurn.text}</span>
                         <span className="mx-1.5 text-border-strong">·</span>
                         Eve · {lastTurn.line}
                       </p>
                     ) : null}
                   </div>
 
+                  {resultCard ? (
+                    <div className="w-full max-w-2xl shrink-0">
+                      <DailyTurns
+                        turns={turns}
+                        maximum={gameSettings.maxAttempts}
+                        remaining={gameState.attemptsLeft}
+                        locked={
+                          gameState.scoreLocked &&
+                          (!gameState.wasSuccessful ||
+                            gameState.finalAttempts > gameSettings.maxAttempts)
+                        }
+                        finished
+                        justAccepted={acceptedTurn}
+                      />
+                      <RevealDock value={revealDock}>{resultCard}</RevealDock>
+                    </div>
+                  ) : null}
                   {hasThread && !keyboardOpen ? (
                     <GuessThread
                       className="mt-[clamp(0.75rem,2.5vh,1.25rem)] max-w-2xl"
-                      footer={resultCard}
                       layout={stageScrollable ? "stack" : "scroll"}
                       turns={turns}
                     />
-                  ) : null}
-
-                  {!hasThread && resultCard && !keyboardOpen ? (
-                    <div className="mt-[clamp(0.75rem,2.5vh,1.25rem)] w-full max-w-2xl shrink-0 px-0.5 pb-2">
-                      {resultCard}
-                    </div>
                   ) : null}
                 </div>
               </div>
 
               {/* Error display - positioned above input area */}
               {error && (
-                <div className="rb-enter mx-4 mb-2 flex justify-center" role="alert">
-                  <div className="rounded-lg border border-destructive/25 bg-card p-4 text-center shadow-lg">
-                    <p className="font-medium text-destructive text-sm">{error.message}</p>
-                    {error.details && (
-                      <p className="mt-1.5 text-muted-foreground text-xs">{error.details}</p>
-                    )}
+                <div className="rb-enter mx-4 mb-1 flex justify-center" role="alert">
+                  <div className="flex w-full max-w-2xl items-center gap-2 rounded-lg border border-destructive/25 bg-card pl-3 text-left">
+                    <div className="min-w-0 flex-1 break-words py-1.5">
+                      <p className="font-medium text-destructive text-sm">{error.message}</p>
+                      {error.details && (
+                        <p className="mt-1.5 text-muted-foreground text-xs">{error.details}</p>
+                      )}
+                    </div>
                     <Button
-                      className="mt-3"
+                      aria-label="Dismiss"
+                      className="size-11 shrink-0"
                       onClick={() => setError(null)}
-                      size="sm"
-                      variant="outline"
+                      onMouseDown={(event) => {
+                        if (document.activeElement?.closest(".answer-bar")) event.preventDefault();
+                      }}
+                      size="icon"
+                      type="button"
+                      variant="ghost"
                     >
-                      Dismiss
+                      <X aria-hidden className="size-4" />
                     </Button>
                   </div>
                 </div>
               )}
 
               <section
-                aria-label={
-                  chatLocked ? "Day locked" : awaitingClosingQuip ? "Eve finishing" : "Answer input"
-                }
+                aria-label={chatLocked ? "What’s next" : "Answer input"}
                 className={cn(
                   "input-area play-dock z-30 shrink-0 px-4 md:px-6",
-                  keyboardOpen ? "pt-1.5 pb-1.5" : "pt-5 pb-safe-lg"
+                  keyboardOpen ? "pt-1.5 pb-1.5" : "pt-3 pb-3 lg:pt-5 lg:pb-safe-lg"
                 )}
               >
                 <div className="mx-auto max-w-2xl">
                   {chatLocked ? (
                     <ChatLockedDock
-                      success={gameState.wasSuccessful}
                       nextPlayTime={gameState.nextPlayTime}
+                      revealRef={setRevealDock}
                     />
-                  ) : awaitingClosingQuip ? (
-                    <ChatClosingDock success={gameState.wasSuccessful} />
                   ) : (
                     <div className="play-dock-panel">
+                      {!keyboardOpen && !fresh && (
+                        <DailyTurns
+                          turns={turns}
+                          maximum={gameSettings.maxAttempts}
+                          remaining={gameState.attemptsLeft}
+                          locked={gameState.scoreLocked}
+                          finished={false}
+                          justAccepted={acceptedTurn}
+                        />
+                      )}
                       {gameState.scoreLocked && !keyboardOpen ? (
                         <div
                           aria-live="polite"
@@ -1834,19 +2060,15 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                           )}
                         </div>
                       ) : null}
-                      <SmartAnswerInput
-                        attemptsLeft={gameState.attemptsLeft}
-                        scoreLocked={gameState.scoreLocked}
-                        disabled={
-                          gameState.gameOver ||
-                          gameState.isSubmitting ||
-                          sessionRestorePending ||
-                          awaitingScoreLockDecision ||
-                          (!userId && isCreatingGuest)
-                        }
-                        isSubmitting={gameState.isSubmitting || isCreatingGuest}
-                        onSubmit={handleGuess}
-                      />
+                      {!awaitingScoreLockDecision && (
+                        <SmartAnswerInput
+                          disabled={gameState.gameOver || loadingHistory}
+                          isSubmitting={
+                            gameState.isSubmitting || isCreatingGuest || sessionRestorePending
+                          }
+                          onSubmit={handleGuess}
+                        />
+                      )}
                     </div>
                   )}
                 </div>

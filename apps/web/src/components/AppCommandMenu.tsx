@@ -1,77 +1,34 @@
 "use client";
 
-import { Award, Home, Newspaper, Play, Settings, Trophy, User } from "lucide-react";
-import { useEffect, useState } from "react";
-import { AppLink as Link } from "@/components/AppLink";
-import {
-  CommandDialog,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from "@/components/ui/command";
-import { useRouter } from "@/lib/navigation";
-
-const COMMAND_ITEMS = [
-  { href: "/", label: "Home", icon: Home },
-  { href: "/", label: "Play", icon: Play },
-  { href: "/leaderboard", label: "Leaderboard", icon: Trophy },
-  { href: "/profile", label: "Profile", icon: User },
-  { href: "/settings", label: "Settings", icon: Settings },
-  { href: "/blog", label: "Blog", icon: Newspaper },
-  { href: "/achievements", label: "Achievements", icon: Award },
-] as const;
+import { type ComponentType, useEffect, useState } from "react";
+import { toast } from "@/hooks/use-toast";
+import type { CommandPaletteProps } from "./command-palette-client";
 
 /**
- * App-level command palette (Cmd/Ctrl+K).
+ * App-level command palette (Cmd/Ctrl+K). Its code loads the first time it is
+ * asked for: most visits are on phones, which have no shortcut to open it.
  */
 export function AppCommandMenu() {
   const [open, setOpen] = useState(false);
-  const router = useRouter();
+  const [Palette, setPalette] = useState<ComponentType<CommandPaletteProps> | null>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
-        event.preventDefault();
-        setOpen((open) => !open);
-      }
+      if (!(event.metaKey || event.ctrlKey) || event.key.toLowerCase() !== "k") return;
+      event.preventDefault();
+      setOpen((open) => !open);
+      import("./command-palette-client").then(
+        (module) => setPalette(() => module.default),
+        () => {
+          setOpen(false);
+          toast({ title: "The command menu didn’t open. Check your connection and try again." });
+        }
+      );
     };
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  return (
-    <CommandDialog onOpenChange={setOpen} open={open}>
-      <CommandInput placeholder="Jump to…" />
-      <CommandList>
-        <CommandEmpty>No matching pages.</CommandEmpty>
-        <CommandGroup heading="Navigate">
-          {COMMAND_ITEMS.map((item) => {
-            const Icon = item.icon;
-            return (
-              <CommandItem
-                key={`${item.href}-${item.label}`}
-                onSelect={() => {
-                  setOpen(false);
-                  router.push(item.href);
-                }}
-                value={item.label}
-              >
-                <Link
-                  className="flex flex-1 items-center gap-2"
-                  href={item.href}
-                  onClick={() => setOpen(false)}
-                >
-                  <Icon className="h-4 w-4 text-muted-foreground" />
-                  <span>{item.label}</span>
-                </Link>
-              </CommandItem>
-            );
-          })}
-        </CommandGroup>
-      </CommandList>
-    </CommandDialog>
-  );
+  return Palette ? <Palette onOpenChange={setOpen} open={open} /> : null;
 }

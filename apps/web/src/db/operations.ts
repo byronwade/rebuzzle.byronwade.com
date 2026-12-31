@@ -6,6 +6,7 @@
 
 import { createHash } from "node:crypto";
 import type { Filter } from "mongodb";
+import { isValidIanaTimeZone } from "@/lib/game/daily-lock";
 import type {
   Achievement,
   BlogPost,
@@ -13,17 +14,14 @@ import type {
   DailyProgressBackfillState,
   GameSession,
   JournalNote,
-  Level,
   NewAchievement,
   NewBlogPost,
   NewDailyProgress,
   NewGameSession,
-  NewLevel,
   NewPushSubscription,
   NewPuzzle,
   NewPuzzleAttempt,
   NewUser,
-  NewUserAchievement,
   NewUserStats,
   PushSubscription,
   Puzzle,
@@ -204,6 +202,25 @@ export const userOps = {
 // USER STATS OPERATIONS
 // ============================================================================
 
+export type LeaderboardTimeframe = "today" | "week" | "month" | "allTime";
+
+const TIMEFRAME_DAYS = { today: 1, week: 7, month: 30 } as const;
+
+/**
+ * When a leaderboard's window opened, or null for all time. "Today" is the last 24 hours: the
+ * server's own midnight falls in the middle of the day for many players.
+ */
+export function timeframeStart(timeframe: LeaderboardTimeframe = "allTime"): Date | null {
+  if (timeframe === "allTime") return null;
+  return new Date(Date.now() - TIMEFRAME_DAYS[timeframe] * 24 * 60 * 60 * 1000);
+}
+
+/** Players whose last daily falls inside the window. */
+function playedWithin(timeframe?: LeaderboardTimeframe): Filter<UserStats> {
+  const start = timeframeStart(timeframe);
+  return start ? { lastPlayDate: { $gte: start } } : {};
+}
+
 export const userStatsOps = {
   async create(stats: NewUserStats): Promise<UserStats> {
     const collection = getCollection<UserStats>("userStats");
@@ -245,60 +262,29 @@ export const userStatsOps = {
     return result.matchedCount === 1;
   },
 
+  /** Moves the "already shown" mark forward. A late or repeated request can't move it back. */
+  async markProgressSeen(userId: string, seenAt: Date): Promise<void> {
+    const collection = getCollection<UserStats>("userStats");
+    await collection.updateOne({ userId }, { $max: { progressSeenAt: seenAt } });
+  },
+
+  /**
+   * The highest scores, best first. Sorting comes before the account lookup, so the database
+   * follows the points index and stops once the list is full instead of joining every player.
+   */
   async getLeaderboard(
     limit = 10,
-    timeframe?: "today" | "week" | "month" | "allTime"
+    timeframe?: LeaderboardTimeframe
   ): Promise<Array<UserStats & { user: User }>> {
-    const userStatsCollection = getCollection<UserStats>("userStats");
-    const _usersCollection = getCollection<User>("users");
-
-    // Build date filter for timeframe
-    let dateFilter: any = {};
-    if (timeframe && timeframe !== "allTime") {
-      const now = new Date();
-      let startDate: Date;
-
-      switch (timeframe) {
-        case "today":
-          startDate = new Date(now);
-          startDate.setHours(0, 0, 0, 0);
-          break;
-        case "week":
-          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-          break;
-        case "month":
-          startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-          break;
-        default:
-          startDate = new Date(0); // All time
-      }
-
-      dateFilter = {
-        lastPlayDate: { $gte: startDate },
-      };
-    }
-
-    const leaderboard = await userStatsCollection
+    const leaderboard = await getCollection<UserStats>("userStats")
       .aggregate([
-        // Filter by timeframe if specified
-        ...(Object.keys(dateFilter).length > 0 ? [{ $match: dateFilter }] : []),
-        {
-          $lookup: {
-            from: "users",
-            localField: "userId",
-            foreignField: "id",
-            as: "user",
-          },
-        },
-        {
-          $unwind: "$user",
-        },
-        {
-          $sort: { points: -1, streak: -1 },
-        },
-        {
-          $limit: limit,
-        },
+        // An account that has never solved anything holds no place.
+        { $match: { points: { $gt: 0 }, ...playedWithin(timeframe) } },
+        { $sort: { points: -1, streak: -1, userId: 1 } },
+        { $lookup: { from: "users", localField: "userId", foreignField: "id", as: "user" } },
+        // Rows whose account is gone drop out here, so the limit has to come last.
+        { $unwind: "$user" },
+        { $limit: limit },
       ])
       .toArray();
 
@@ -348,43 +334,14 @@ export const userStatsOps = {
     return leaderboard as Array<UserStats & { user: User }>;
   },
 
-  async getUserRank(
-    userId: string,
-    timeframe?: "today" | "week" | "month" | "allTime"
-  ): Promise<number | null> {
+  async getUserRank(userId: string, timeframe?: LeaderboardTimeframe): Promise<number | null> {
     const userStatsCollection = getCollection<UserStats>("userStats");
     const userStats = await userStatsCollection.findOne({ userId });
 
     if (!userStats) return null;
 
-    // Build date filter for timeframe (same logic as getLeaderboard)
-    let dateFilter: Record<string, unknown> = {};
-    if (timeframe && timeframe !== "allTime") {
-      const now = new Date();
-      let startDate: Date;
-
-      switch (timeframe) {
-        case "today":
-          startDate = new Date(now);
-          startDate.setHours(0, 0, 0, 0);
-          break;
-        case "week":
-          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-          break;
-        case "month":
-          startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-          break;
-        default:
-          startDate = new Date(0);
-      }
-
-      dateFilter = {
-        lastPlayDate: { $gte: startDate },
-      };
-    }
-
     const rank = await userStatsCollection.countDocuments({
-      ...dateFilter,
+      ...playedWithin(timeframe),
       $or: [
         { points: { $gt: userStats.points } },
         {
@@ -511,16 +468,6 @@ const isValidPuzzleDate = (value: unknown): value is string => {
   );
 };
 
-const isValidIanaTimeZone = (value: unknown): value is string => {
-  if (typeof value !== "string" || value.length === 0 || value !== value.trim()) return false;
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone: value });
-    return true;
-  } catch {
-    return false;
-  }
-};
-
 const dailyProgressFromAttempt = (attempt: PuzzleAttempt): NewDailyProgress | null => {
   if (
     attempt.isFinal !== true ||
@@ -601,7 +548,7 @@ const dailyProgressFromAttempt = (attempt: PuzzleAttempt): NewDailyProgress | nu
     attempts,
     hintCount,
     completedAt: attempt.attemptedAt,
-    timeZone: isValidIanaTimeZone(attempt.puzzleTimeZone) ? attempt.puzzleTimeZone : null,
+    timeZone: isValidIanaTimeZone(attempt.puzzleTimeZone ?? "") ? attempt.puzzleTimeZone! : null,
     ...(isExtended ? { playMode: "extended" as const } : {}),
   };
 };
@@ -719,6 +666,22 @@ export const dailyProgressOps = {
     attempt: PuzzleAttempt
   ): Promise<{ progress: DailyProgress | null; inserted: boolean }> {
     return materializeDailyProgressWithStatus(attempt);
+  },
+
+  /** Stores rows for days that have none, or whose stored row can't be read. */
+  async putMany(rows: NewDailyProgress[]): Promise<void> {
+    if (rows.length === 0) return;
+    const collection = getCollection<DailyProgress>("dailyProgress");
+    await collection.bulkWrite(
+      rows.map((row) => ({
+        replaceOne: {
+          filter: { userId: row.userId, puzzleDate: row.puzzleDate },
+          replacement: row,
+          upsert: true,
+        },
+      })),
+      { ordered: false }
+    );
   },
 };
 
@@ -1019,22 +982,31 @@ export const puzzleAttemptOps = {
     return await collection.find({ userId }).sort({ attemptedAt: -1 }).limit(limit).toArray();
   },
 
-  /** Final official attempts are the sole repair source for Journey projections. */
-  async findRecentFinalDailyAttempts(userId: string, limit = 42): Promise<PuzzleAttempt[]> {
-    const collection = getCollection<PuzzleAttempt>("puzzleAttempts");
-    return await collection
-      .find({ userId, isFinal: true, puzzleDate: /^\d{4}-\d{2}-\d{2}$/ })
-      .sort({ attemptedAt: -1 })
-      .limit(limit)
-      .toArray();
-  },
-
-  async countMaterializableFinalOfficialDailyAttempts(userId: string): Promise<number> {
+  /** Every finished official daily as a Journey row: the sole repair source for those rows. */
+  async listFinishedDailies(userId: string): Promise<NewDailyProgress[]> {
     const collection = getCollection<PuzzleAttempt>("puzzleAttempts");
     const attempts = await collection
       .find({ userId, isFinal: true, puzzleDate: /^\d{4}-\d{2}-\d{2}$/ })
+      .project<PuzzleAttempt>({ attemptedAnswer: 0, wordResults: 0, reaction: 0 })
       .toArray();
-    return attempts.filter((attempt) => dailyProgressFromAttempt(attempt) !== null).length;
+    return attempts.flatMap((attempt) => dailyProgressFromAttempt(attempt) ?? []);
+  },
+
+  /** Days a player made a guess on and never finished, today's included while it is open. */
+  async listUnfinishedDailies(userId: string): Promise<string[]> {
+    const collection = getCollection<PuzzleAttempt>("puzzleAttempts");
+    const days = await collection
+      .aggregate<{ _id: string }>([
+        { $match: { userId, puzzleDate: /^\d{4}-\d{2}-\d{2}$/ } },
+        { $group: { _id: "$puzzleDate", finished: { $max: { $eq: ["$isFinal", true] } } } },
+        { $match: { finished: false } },
+      ])
+      .toArray();
+    return days.map(({ _id }) => _id);
+  },
+
+  async countMaterializableFinalOfficialDailyAttempts(userId: string): Promise<number> {
+    return (await this.listFinishedDailies(userId)).length;
   },
 
   /** Most recent persisted time zone from an official final attempt, if available. */
@@ -1050,29 +1022,14 @@ export const puzzleAttemptOps = {
       .project({ puzzleDate: 1, puzzleTimeZone: 1 })
       .sort({ attemptedAt: -1 });
     for await (const attempt of attempts) {
-      if (isValidPuzzleDate(attempt.puzzleDate) && isValidIanaTimeZone(attempt.puzzleTimeZone)) {
+      if (
+        isValidPuzzleDate(attempt.puzzleDate) &&
+        isValidIanaTimeZone(attempt.puzzleTimeZone ?? "")
+      ) {
         return attempt.puzzleTimeZone;
       }
     }
     return null;
-  },
-
-  /** Lifetime count of a user's attempt rows matching `filter`. */
-  async countUserAttempts(userId: string, filter: Filter<PuzzleAttempt> = {}): Promise<number> {
-    const collection = getCollection<PuzzleAttempt>("puzzleAttempts");
-    return await collection.countDocuments({ ...filter, userId } as Filter<PuzzleAttempt>);
-  },
-
-  /** Hints used across finished games (each final row carries that game's hint count). */
-  async sumFinalHintsUsed(userId: string): Promise<number> {
-    const collection = getCollection<PuzzleAttempt>("puzzleAttempts");
-    const [row] = await collection
-      .aggregate<{ total: number }>([
-        { $match: { userId, isFinal: true } },
-        { $group: { _id: null, total: { $sum: { $ifNull: ["$hintsUsed", 0] } } } },
-      ])
-      .toArray();
-    return row?.total ?? 0;
   },
 
   /**
@@ -1158,12 +1115,14 @@ export const puzzleAttemptOps = {
     guessCount: number;
     firstGuessAt: Date | null;
     maxHintsUsed: number;
+    previousGuesses: string[];
     playMode?: "extended";
   }> {
     const collection = getCollection<PuzzleAttempt>("puzzleAttempts");
     const rows = await collection
       .find({ userId, puzzleDate })
       .project({
+        attemptedAnswer: 1,
         isFinal: 1,
         isCorrect: 1,
         abandoned: 1,
@@ -1178,6 +1137,7 @@ export const puzzleAttemptOps = {
     let wasSuccessful = false;
     let firstGuessAt: Date | null = null;
     let maxHintsUsed = 0;
+    const previousGuesses: string[] = [];
     let guessCount = 0;
     let playMode: "extended" | undefined;
 
@@ -1188,6 +1148,7 @@ export const puzzleAttemptOps = {
       }
       if (row.attemptType !== "finalization") {
         guessCount += 1;
+        if (typeof row.attemptedAnswer === "string") previousGuesses.push(row.attemptedAnswer);
         if (row.playMode === "extended") playMode = "extended";
       }
       if (row.attemptType === "finalization") continue;
@@ -1204,6 +1165,7 @@ export const puzzleAttemptOps = {
       hasFinal,
       wasSuccessful,
       guessCount,
+      previousGuesses,
       firstGuessAt,
       maxHintsUsed,
       ...(playMode ? { playMode } : {}),
@@ -1564,17 +1526,29 @@ export const achievementOps = {
 // ============================================================================
 
 export const userAchievementOps = {
-  async create(userAchievement: NewUserAchievement): Promise<UserAchievement> {
+  /** Stores medals once each. One that is already there keeps its first date. */
+  async recordUnlocks(
+    userId: string,
+    unlocks: ReadonlyArray<{ id: string; earnedAt: Date; puzzleId?: string }>
+  ): Promise<void> {
+    if (unlocks.length === 0) return;
     const collection = getCollection<UserAchievement>("userAchievements");
-    await collection.insertOne(userAchievement);
-    return userAchievement as UserAchievement;
-  },
-
-  async createMany(userAchievements: NewUserAchievement[]): Promise<void> {
-    const collection = getCollection<UserAchievement>("userAchievements");
-    if (userAchievements.length > 0) {
-      await collection.insertMany(userAchievements);
-    }
+    await collection.bulkWrite(
+      unlocks.map(({ id, earnedAt, puzzleId }) => ({
+        updateOne: {
+          filter: { userId, achievementId: id },
+          update: {
+            $setOnInsert: {
+              id: crypto.randomUUID(),
+              unlockedAt: earnedAt,
+              ...(puzzleId ? { context: { puzzleId } } : {}),
+            },
+          },
+          upsert: true,
+        },
+      })),
+      { ordered: false }
+    );
   },
 
   async findByUser(userId: string): Promise<UserAchievement[]> {
@@ -1647,42 +1621,6 @@ export const userAchievementOps = {
     return results as Array<UserAchievement & { achievement: Achievement }>;
   },
 
-  async markEmailSent(userId: string, achievementId: string): Promise<void> {
-    const collection = getCollection<UserAchievement>("userAchievements");
-    await collection.updateOne({ userId, achievementId }, { $set: { notifiedByEmail: true } });
-  },
-
-  async getPendingEmailNotifications(): Promise<
-    Array<UserAchievement & { achievement: Achievement; user: User }>
-  > {
-    const collection = getCollection<UserAchievement>("userAchievements");
-    const results = await collection
-      .aggregate([
-        { $match: { notifiedByEmail: false } },
-        {
-          $lookup: {
-            from: "achievements",
-            localField: "achievementId",
-            foreignField: "id",
-            as: "achievement",
-          },
-        },
-        { $unwind: "$achievement" },
-        {
-          $lookup: {
-            from: "users",
-            localField: "userId",
-            foreignField: "id",
-            as: "user",
-          },
-        },
-        { $unwind: "$user" },
-        { $sort: { unlockedAt: 1 } },
-      ])
-      .toArray();
-    return results as Array<UserAchievement & { achievement: Achievement; user: User }>;
-  },
-
   async getLeaderboard(limit = 10): Promise<Array<{ userId: string; count: number; user: User }>> {
     const collection = getCollection<UserAchievement>("userAchievements");
     const results = await collection
@@ -1703,28 +1641,6 @@ export const userAchievementOps = {
       ])
       .toArray();
     return results as Array<{ userId: string; count: number; user: User }>;
-  },
-};
-
-// ============================================================================
-// LEVEL OPERATIONS
-// ============================================================================
-
-export const levelOps = {
-  async create(level: NewLevel): Promise<Level> {
-    const collection = getCollection<Level>("levels");
-    await collection.insertOne(level);
-    return level as Level;
-  },
-
-  async findAll(): Promise<Level[]> {
-    const collection = getCollection<Level>("levels");
-    return await collection.find({}).sort({ levelNumber: 1 }).toArray();
-  },
-
-  async findByLevel(levelNumber: number): Promise<Level | null> {
-    const collection = getCollection<Level>("levels");
-    return await collection.findOne({ levelNumber });
   },
 };
 
@@ -1789,7 +1705,18 @@ type StoreKitRevocationRecord = {
   updatedAt: Date;
 };
 
-/** Latest signed App Store notification state for each Plus transaction. */
+type StoreKitAccountEntitlementRecord = {
+  /** Keyed by originalTransactionId so one App Store purchase binds to one member account at a time. */
+  _id: string;
+  originalTransactionId: string;
+  transactionId: string;
+  userId: string;
+  productId: string;
+  environment: string;
+  updatedAt: Date;
+};
+
+/** Latest signed App Store notification state and account bindings for Plus transactions. */
 export const storeKitOps = {
   async isTransactionRevoked(transactionId: string): Promise<boolean> {
     const collection = getCollection<StoreKitRevocationRecord>("storeKitRevocations");
@@ -1800,6 +1727,91 @@ export const storeKitOps = {
         { _id: transactionId, $or: [{ revoked: true }, { revoked: { $exists: false } }] },
         { projection: { _id: 1 } }
       )
+    );
+  },
+
+  async bindAccountEntitlement(record: {
+    userId: string;
+    transactionId: string;
+    originalTransactionId: string;
+    productId: string;
+    environment: string;
+  }): Promise<boolean> {
+    const collection = getCollection<StoreKitAccountEntitlementRecord>(
+      "storeKitAccountEntitlements"
+    );
+    const existing = await collection.findOne(
+      { _id: record.originalTransactionId },
+      { projection: { userId: 1 } }
+    );
+    if (existing && existing.userId !== record.userId) {
+      const existingOwner = await getCollection<User>("users").findOne(
+        { id: existing.userId },
+        { projection: { id: 1 } }
+      );
+      if (existingOwner) {
+        return false;
+      }
+    }
+
+    const now = new Date();
+    try {
+      // A competing first claim must miss and hit Mongo's unique _id constraint.
+      // A transfer can only replace the specific orphaned owner checked above.
+      const filter = {
+        _id: record.originalTransactionId,
+        userId: existing?.userId ?? record.userId,
+      };
+      const result = await collection.updateOne(
+        filter,
+        {
+          $set: {
+            originalTransactionId: record.originalTransactionId,
+            transactionId: record.transactionId,
+            userId: record.userId,
+            productId: record.productId,
+            environment: record.environment,
+            updatedAt: now,
+          },
+        },
+        { upsert: !existing }
+      );
+      if (!result.matchedCount && !result.upsertedCount) return false;
+    } catch (error) {
+      if ((error as { code?: number })?.code === 11000) return false;
+      throw error;
+    }
+    // A rejected claim must leave the claimant's previous entitlement alone.
+    await collection.deleteMany({
+      userId: record.userId,
+      _id: { $ne: record.originalTransactionId },
+      updatedAt: { $lt: now },
+    });
+    return true;
+  },
+
+  async findAccountEntitlement(
+    userId: string
+  ): Promise<Pick<
+    StoreKitAccountEntitlementRecord,
+    "userId" | "transactionId" | "originalTransactionId" | "productId" | "environment"
+  > | null> {
+    const collection = getCollection<StoreKitAccountEntitlementRecord>(
+      "storeKitAccountEntitlements"
+    );
+    return collection.findOne(
+      { userId },
+      {
+        sort: { updatedAt: -1 },
+        projection: {
+          _id: 0,
+          userId: 1,
+          transactionId: 1,
+          originalTransactionId: 1,
+          productId: 1,
+          environment: 1,
+        },
+      }
     );
   },
 

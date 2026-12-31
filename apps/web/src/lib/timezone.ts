@@ -1,5 +1,5 @@
 import { FALLBACK_TIME_ZONE, normalizeTimeZone, TIMEZONE_COOKIE_NAME } from "@/lib/timezone-shared";
-import { cookies, headers } from "@/server/request";
+import { cookies, getRequest, headers } from "@/server/request";
 
 export {
   buildTimeZoneCookie,
@@ -10,7 +10,8 @@ export {
 
 /**
  * Resolve the player's IANA time zone for request-time puzzle day math.
- * Preference: cookie → explicit client zone → Vercel IP timezone → UTC.
+ * Preference: cookie → explicit client zone → Cloudflare's guess from the
+ * network address → UTC.
  */
 export async function resolveRequestTimeZone(): Promise<string> {
   try {
@@ -26,10 +27,12 @@ export async function resolveRequestTimeZone(): Promise<string> {
     const fromExplicitRequest = normalizeTimeZone(headerStore.get("x-rebuzzle-time-zone"));
     if (fromExplicitRequest) return fromExplicitRequest;
 
-    const fromVercel = normalizeTimeZone(headerStore.get("x-vercel-ip-timezone"));
-    if (fromVercel) return fromVercel;
+    // Cloudflare puts `cf` on the request itself, not in a header.
+    const { cf } = getRequest() as Request & { cf?: { timezone?: string } };
+    const fromAddress = normalizeTimeZone(cf?.timezone);
+    if (fromAddress) return fromAddress;
   } catch {
-    // headers() unavailable outside a request
+    // No request to read
   }
 
   return FALLBACK_TIME_ZONE;

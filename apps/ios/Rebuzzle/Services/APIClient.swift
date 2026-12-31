@@ -239,7 +239,10 @@ enum GrowthEvent: Sendable {
         headers.forEach { request.setValue($1, forHTTPHeaderField: $0) }
         request.setValue("1", forHTTPHeaderField: "X-Rebuzzle-Canonical-Board")
         let isFreeArchiveSample = url.path == "/api/puzzles/practice/sample"
-        if url.path.hasPrefix("/api/user/journal") || url.path == "/api/puzzles/archive" || (url.path.hasPrefix("/api/puzzles/practice/") && !isFreeArchiveSample),
+        if url.path.hasPrefix("/api/user/journal")
+            || url.path == "/api/user/plus"
+            || url.path == "/api/puzzles/archive"
+            || (url.path.hasPrefix("/api/puzzles/practice/") && !isFreeArchiveSample),
            let transactionJWS = plusTransactionJWSProvider?() {
             request.setValue(transactionJWS, forHTTPHeaderField: "X-Rebuzzle-StoreKit-Transaction")
         }
@@ -256,6 +259,9 @@ enum GrowthEvent: Sendable {
     }
     func fetchJourneyProgress() async throws -> JourneyProgressSnapshot {
         try await request("/api/user/progress")
+    }
+    func markProgressSeen(through evaluatedAt: String) async throws {
+        let _: SuccessResponse = try await request("/api/user/progress", method: "PATCH", body: ["seenThrough": evaluatedAt])
     }
     func fetchJournal() async throws -> JournalFetchResult {
         var entries: [JournalSyncRemoteEntry] = []
@@ -332,6 +338,121 @@ enum GrowthEvent: Sendable {
             method: "POST",
             body: ["puzzleId": puzzleID, "roundToken": roundToken],
             headers: ["X-Rebuzzle-Daily-Only": "false"]
+        )
+    }
+    func fetchAccountPlus() async throws -> AccountPlusResponse {
+        try await request("/api/user/plus")
+    }
+    func syncAccountPlus() async throws -> AccountPlusResponse {
+        try await request("/api/user/plus", method: "POST", body: [:])
+    }
+    func fetchLeaderboard(board: LeaderboardBoard) async throws -> LeaderboardResponse {
+        let timeframe = board == .streak ? "allTime" : board.rawValue
+        let sortBy = board == .streak ? "streak" : "points"
+        return try await request(
+            "/api/leaderboard?list=\(board.rawValue)&timeframe=\(timeframe)&sortBy=\(sortBy)&limit=25"
+        )
+    }
+    private static let singlePathSegmentAllowed: CharacterSet = {
+        var set = CharacterSet.urlPathAllowed
+        set.remove(charactersIn: "/")
+        return set
+    }()
+
+    func fetchCommunity() async throws -> CommunityListResponse {
+        try await request("/api/community")
+    }
+    func fetchCommunityPuzzle(slug: String) async throws -> CommunityPuzzleResponse {
+        let encoded = slug.addingPercentEncoding(withAllowedCharacters: Self.singlePathSegmentAllowed) ?? slug
+        return try await request("/api/community/puzzles/\(encoded)")
+    }
+    func fetchCommunitySession(puzzleID: String) async throws -> GameSession {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+        guard !puzzleID.isEmpty, let id = puzzleID.addingPercentEncoding(withAllowedCharacters: allowed) else {
+            throw APIError(status: 0, message: "This board could not be opened.")
+        }
+        let restored: GameSession = try await request(
+            "/api/puzzle/session?puzzleId=\(id)",
+            headers: ["X-Rebuzzle-Daily-Only": "false"]
+        )
+        guard restored.success, restored.puzzleId == puzzleID else {
+            throw APIError(status: 0, message: "This board changed. Try opening it again.")
+        }
+        return restored
+    }
+    func submitCommunityGuess(
+        puzzleID: String,
+        guess: String,
+        hintsUsed: Int,
+        timeSpentSeconds: Int
+    ) async throws -> GuessResponse {
+        try await request(
+            "/api/puzzles/guess",
+            method: "POST",
+            body: [
+                "puzzleId": puzzleID,
+                "guess": guess,
+                "hintsUsed": hintsUsed,
+                "timeSpentSeconds": max(0, timeSpentSeconds),
+            ],
+            headers: ["X-Rebuzzle-Daily-Only": "false"]
+        )
+    }
+    func fetchCreator(username: String) async throws -> CreatorResponse {
+        let encoded = username.addingPercentEncoding(withAllowedCharacters: Self.singlePathSegmentAllowed) ?? username
+        return try await request("/api/creators/\(encoded)")
+    }
+    func fetchStudioCatalog() async throws -> StudioCatalogResponse {
+        try await request("/api/studio/catalog")
+    }
+    func fetchStudioSubmissions() async throws -> StudioSubmissionsListResponse {
+        try await request("/api/studio/submissions")
+    }
+    func saveStudioSubmission(body: [String: Any]) async throws -> StudioSaveResponse {
+        guard let url = URL(string: "/api/studio/submissions", relativeTo: baseURL) else {
+            throw APIError(status: 0, message: "Studio could not be opened.")
+        }
+        var req = URLRequest(url: url)
+        req.httpMethod = "POST"
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.setValue(deviceID, forHTTPHeaderField: "X-Device-Id")
+        req.setValue("rebuzzle-tz=\(TimeZone.current.identifier)", forHTTPHeaderField: "Cookie")
+        req.setValue("1", forHTTPHeaderField: "X-Rebuzzle-Canonical-Board")
+        if let token { req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization") }
+        req.httpBody = try JSONSerialization.data(withJSONObject: body)
+        let (data, response) = try await session.data(for: req)
+        guard let http = response as? HTTPURLResponse else {
+            throw APIError(status: 0, message: "The server did not respond.")
+        }
+        if http.statusCode == 422,
+           let held = try? JSONDecoder().decode(StudioSaveResponse.self, from: data) {
+            return held
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            let error = try? JSONDecoder().decode(ErrorBody.self, from: data)
+            throw APIError(status: http.statusCode, message: error?.error ?? "Could not save Studio submission.")
+        }
+        return try JSONDecoder().decode(StudioSaveResponse.self, from: data)
+    }
+    func fetchTrackRecord() async throws -> TrackRecordResponse {
+        try await request("/api/user/track-record")
+    }
+    func fetchEmailNotificationStatus(userID: String) async throws -> EmailNotificationStatus {
+        let encoded = userID.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? userID
+        return try await request("/api/notifications/email/status?userId=\(encoded)")
+    }
+    func subscribeEmailNotifications(email: String, preference: String) async throws {
+        let _: SuccessResponse = try await request(
+            "/api/notifications/email/subscribe",
+            method: "POST",
+            body: ["email": email, "preference": preference]
+        )
+    }
+    func unsubscribeEmailNotifications(userID: String) async throws {
+        let _: SuccessResponse = try await request(
+            "/api/notifications/email/unsubscribe",
+            method: "POST",
+            body: ["userId": userID]
         )
     }
     /// Growth reporting never changes puzzle or purchase access; callers may retry when needed.

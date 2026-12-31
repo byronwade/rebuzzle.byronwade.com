@@ -1,5 +1,6 @@
 import {
   addCalendarDays,
+  formatDateKey,
   getLocalPuzzleDate,
   getNextLocalMidnight,
   getUtcPuzzleDate,
@@ -40,6 +41,14 @@ describe("local midnight unlock helpers", () => {
   it("computes zoned midnight for Asia/Tokyo", () => {
     const midnight = getZonedMidnightUtc("2026-08-04", "Asia/Tokyo");
     expect(midnight.toISOString()).toBe("2026-08-03T15:00:00.000Z");
+  });
+
+  it("writes a day in words without moving it", () => {
+    expect(formatDateKey("2026-08-02")).toBe("August 2, 2026");
+    expect(formatDateKey("2026-08-02", { weekday: "short", month: "short", day: "numeric" })).toBe(
+      "Sun, Aug 2"
+    );
+    expect(formatDateKey("")).toBe("");
   });
 
   it("adds calendar days without timezone drift", () => {

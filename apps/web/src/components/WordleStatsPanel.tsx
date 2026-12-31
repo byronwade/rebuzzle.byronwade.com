@@ -1,5 +1,6 @@
 "use client";
 
+import { getLocalPuzzleDate } from "@/lib/game/daily-lock";
 import { cn } from "@/lib/utils";
 
 export type WordleStats = {
@@ -26,17 +27,13 @@ function buildMonthCells(recentPlayDates: string[] | undefined): Array<{
   isToday: boolean;
 }> {
   const played = new Set(recentPlayDates ?? []);
-  const now = new Date();
-  const year = now.getUTCFullYear();
-  const month = now.getUTCMonth();
-  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const today = now.getUTCDate();
-  const cells: Array<{ key: string; played: boolean; isToday: boolean }> = [];
-  for (let day = 1; day <= daysInMonth; day++) {
-    const key = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    cells.push({ key, played: played.has(key), isToday: day === today });
-  }
-  return cells;
+  const today = getLocalPuzzleDate();
+  const [year, month] = today.split("-").map(Number) as [number, number];
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return Array.from({ length: daysInMonth }, (_, index) => {
+    const key = `${today.slice(0, 8)}${String(index + 1).padStart(2, "0")}`;
+    return { key, played: played.has(key), isToday: key === today };
+  });
 }
 
 export function WordleStatsPanel({

@@ -1,93 +1,86 @@
 import { CheckCircle2, Mail, XCircle } from "lucide-react";
-import { Suspense } from "react";
 import { AppLink as Link } from "@/components/AppLink";
 import Layout from "@/components/Layout";
-import { ContentPageSkeleton } from "@/components/page-skeletons";
 import { StatusPage } from "@/components/StatusPage";
 import { Button } from "@/components/ui/button";
 import { usePageData } from "@/lib/page-data";
-import type { unsubscribeData } from "@/server/page-data";
 
-type SearchParams = Promise<{
-  email?: string;
-  userId?: string;
+export interface UnsubscribeSearch {
+  token?: string;
   error?: string;
   success?: string;
-}>;
+}
 
-function UnsubscribePageContent({ searchParams }: { searchParams: SearchParams }) {
-  const { status, email } = usePageData<Awaited<ReturnType<typeof unsubscribeData>>>();
+/** Mail scanners open links, so opening this page asks. Only its button turns email off. */
+function Question({ token }: { token: string }) {
+  return (
+    <StatusPage
+      actions={
+        <>
+          <form action="/api/notifications/email/unsubscribe" method="post">
+            <input name="token" type="hidden" value={token} />
+            <Button className="w-full" size="lg" type="submit">
+              Turn off emails
+            </Button>
+          </form>
+          <Button asChild size="lg" variant="outline">
+            <Link href="/settings#reminders">Email settings</Link>
+          </Button>
+        </>
+      }
+      description="This stops reminders for the address that received this email."
+      icon={Mail}
+      title="Turn off Rebuzzle emails?"
+    />
+  );
+}
+
+export default function UnsubscribePage() {
+  const search = usePageData<UnsubscribeSearch>();
+  const settings = (
+    <Button asChild size="lg" variant="outline">
+      <Link href="/settings#reminders">Email settings</Link>
+    </Button>
+  );
+  const play = (
+    <Button asChild size="lg">
+      <Link href="/">Back to the puzzle</Link>
+    </Button>
+  );
 
   return (
     <Layout>
-      {status === "success" ? (
+      {search.error === "server-error" ? (
         <StatusPage
-          actions={
-            <>
-              <Button asChild size="lg">
-                <Link href="/">Back to the puzzle</Link>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <Link href="/settings">Manage settings</Link>
-              </Button>
-            </>
-          }
-          description={
-            email ? (
-              <>
-                <strong className="font-medium text-foreground">{email}</strong> won’t get Rebuzzle
-                notification emails anymore.
-              </>
-            ) : (
-              "You won’t get Rebuzzle notification emails anymore."
-            )
-          }
-          eyebrow="Email preferences"
-          footnote="Changed your mind? Turn notifications back on any time in settings."
-          icon={CheckCircle2}
-          title="You’re unsubscribed."
-          tone="success"
-        />
-      ) : status === "error" ? (
-        <StatusPage
-          actions={
-            <>
-              <Button asChild size="lg">
-                <Link href="/settings">Manage settings</Link>
-              </Button>
-              <Button asChild size="lg" variant="outline">
-                <Link href="/">Back to the puzzle</Link>
-              </Button>
-            </>
-          }
-          description="The link may have expired or been copied incompletely. You can turn emails off directly in settings."
-          eyebrow="Email preferences"
+          actions={settings}
+          description="Open the link in your email again, or turn emails off in settings."
           icon={XCircle}
           title="That didn’t go through."
           tone="destructive"
         />
-      ) : (
+      ) : search.success === "true" ? (
         <StatusPage
           actions={
-            <Button asChild size="lg">
-              <Link href="/settings">Manage settings</Link>
-            </Button>
+            <>
+              {play}
+              {settings}
+            </>
           }
-          description="This unsubscribe link is missing an email address. Open the link from your notification email, or manage preferences in settings."
-          eyebrow="Email preferences"
+          description="You won’t get any more reminder emails. You can turn them back on in settings."
+          icon={CheckCircle2}
+          title="You’re unsubscribed."
+          tone="success"
+        />
+      ) : search.token ? (
+        <Question token={search.token} />
+      ) : (
+        <StatusPage
+          actions={settings}
+          description="Use the link in your latest reminder, or turn emails off in settings."
           icon={Mail}
-          title="Missing email."
+          title="This link is no longer valid."
         />
       )}
     </Layout>
-  );
-}
-
-/** Sync shell — stream the request-time body inside Suspense (Cache Components). */
-export default function UnsubscribePage({ searchParams }: { searchParams: SearchParams }) {
-  return (
-    <Suspense fallback={<ContentPageSkeleton />}>
-      <UnsubscribePageContent searchParams={searchParams} />
-    </Suspense>
   );
 }

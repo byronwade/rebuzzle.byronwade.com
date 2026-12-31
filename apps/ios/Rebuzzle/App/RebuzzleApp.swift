@@ -39,7 +39,7 @@ private struct ApplicationView: View {
             #endif
     }
 }
-enum AppTab: Hashable { case play, journey, you }
+enum AppTab: Hashable { case play, journey, community, leaders, you }
 
 enum RebuzzleRoute: Hashable {
     case journal
@@ -47,10 +47,19 @@ enum RebuzzleRoute: Hashable {
     case reminder
     case help
     case signIn
+    case createAccount
     case guestUpgrade
+    case changePassword
+    case forgotPassword
     case deleteAccount
     case archive
+    case studio
+    case communityPuzzle(slug: String)
+    case creator(username: String)
     case journalEntry(entryID: String, accountID: String?)
+    /// Opens at one group of medals, or at the top.
+    case medals(ladder: String? = nil)
+    case ranks
 }
 
 struct RootView: View {
@@ -58,31 +67,64 @@ struct RootView: View {
     @Environment(\.scenePhase) private var phase
     @State private var playPath = NavigationPath()
     @State private var journeyPath = NavigationPath()
+    @State private var communityPath = NavigationPath()
+    @State private var leadersPath = NavigationPath()
     @State private var youPath = NavigationPath()
     @State private var returnRouter = ReturnRouter.shared
+    @State private var tabsHeight: CGFloat = 106
     var body: some View {
         @Bindable var model = model
-        TabView(selection: $model.selectedTab) {
-            NavigationStack(path: $playPath) {
-                TodayView()
-                    .navigationDestination(for: RebuzzleRoute.self) { destination(for: $0) }
+        ZStack(alignment: .bottom) {
+            // Let the system retain each stack's destination state (drafts, hints and
+            // active practice rounds). Only our game controls draw the tab bar.
+            TabView(selection: $model.selectedTab) {
+                NavigationStack(path: $playPath) {
+                    TodayView().aboveTabs()
+                        .navigationDestination(for: RebuzzleRoute.self) { destination(for: $0).aboveTabs() }
+                }
+                .toolbarVisibility(.hidden, for: .tabBar)
+                .tag(AppTab.play)
+                NavigationStack(path: $journeyPath) {
+                    ProgressViewScreen().aboveTabs()
+                        .navigationDestination(for: RebuzzleRoute.self) { destination(for: $0).aboveTabs() }
+                }
+                .toolbarVisibility(.hidden, for: .tabBar)
+                .tag(AppTab.journey)
+                NavigationStack(path: $communityPath) {
+                    CommunityView().aboveTabs()
+                        .navigationDestination(for: RebuzzleRoute.self) { destination(for: $0).aboveTabs() }
+                }
+                .toolbarVisibility(.hidden, for: .tabBar)
+                .tag(AppTab.community)
+                NavigationStack(path: $leadersPath) {
+                    LeadersView().aboveTabs()
+                        .navigationDestination(for: RebuzzleRoute.self) { destination(for: $0).aboveTabs() }
+                }
+                .toolbarVisibility(.hidden, for: .tabBar)
+                .tag(AppTab.leaders)
+                NavigationStack(path: $youPath) {
+                    SettingsView().aboveTabs()
+                        .navigationDestination(for: RebuzzleRoute.self) { destination(for: $0).aboveTabs() }
+                }
+                .toolbarVisibility(.hidden, for: .tabBar)
+                .tag(AppTab.you)
             }
-                .tabItem { Label("Play", systemImage: "puzzlepiece") }.tag(AppTab.play)
-            NavigationStack(path: $journeyPath) {
-                ProgressViewScreen()
-                    .navigationDestination(for: RebuzzleRoute.self) { destination(for: $0) }
-            }
-                .tabItem { Label("Journey", systemImage: "map") }.tag(AppTab.journey)
-            NavigationStack(path: $youPath) {
-                SettingsView()
-                    .navigationDestination(for: RebuzzleRoute.self) { destination(for: $0) }
-            }
-                .tabItem { Label("You", systemImage: "person.crop.circle") }.tag(AppTab.you)
+            .environment(\.tabsHeight, tabsHeight)
+            GameNavigation(selection: $model.selectedTab)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height + $0.safeAreaInsets.bottom } action: { tabsHeight = $0 }
         }
+        // The keyboard slides over the tabs, and each page makes its own room for it.
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .background(Theme.canvas)
         .onOpenURL { returnRouter.open($0) }
+        .fullScreenCover(item: $model.heroMoment) { HeroMomentView(moment: $0) }
+        // The moment is simply there: only its art and bar move.
+        .transaction(value: model.heroMoment?.id) { $0.disablesAnimations = true }
         .onChange(of: model.player?.id) {
             playPath = NavigationPath()
             journeyPath = NavigationPath()
+            communityPath = NavigationPath()
+            leadersPath = NavigationPath()
             youPath = NavigationPath()
         }
         .onChange(of: returnRouter.request) { _, request in
@@ -147,12 +189,28 @@ struct RootView: View {
             HelpView()
         case .signIn:
             SignInView()
+        case .createAccount:
+            CreateAccountView()
         case .guestUpgrade:
             GuestUpgradeView()
+        case .changePassword:
+            ChangePasswordView()
+        case .forgotPassword:
+            ForgotPasswordView()
         case .deleteAccount:
             DeleteAccountView()
         case .archive:
             ArchiveView()
+        case .studio:
+            StudioView()
+        case let .communityPuzzle(slug):
+            CommunityPuzzleView(slug: slug)
+        case let .creator(username):
+            CreatorProfileView(username: username)
+        case let .medals(ladder):
+            MedalsView(ladder: ladder)
+        case .ranks:
+            RanksView()
         case let .journalEntry(entryID, accountID):
             if model.player?.id == accountID,
                let entry = model.journal.entries.first(where: { $0.id == entryID }) {

@@ -5,59 +5,70 @@
 
 /* ============================================================
    REBUZZLE × THORBIS DESIGN SYSTEM
-   https://design.thorbis.com — quiet chrome, precise work.
+   https://design.thorbis.com
 
-   Cream type on a near-black void (dark); warm ink on cream (light —
-   a retune, not an invert). The sheet is brighter than the canvas,
-   a field is a recessed well, a commit is ink, chips are pills and
-   icon-only controls are circles. One accent: electric blue, used as
-   a pointer (focus, links, the live mark) — never 10% of the screen.
-   No gradients, no ornamental blur. Game delight lives in motion
-   and feedback, not in costume.
+   Cream on near-black in dark mode, warm ink on cream in light mode.
+   Panels sit above the canvas, with recessed fields and raised keys.
+   Electric blue marks game actions and focus. Ink is for account actions.
+   Keep game feedback legible when the player reduces motion.
    ============================================================ */
 
 @layer base {
   :root {
-    /* — Surfaces (light) — canvas cream, paper sheet, warm well — */
-    --background: 40 38% 95.1%; /* canvas  #f7f4ee */
-    --foreground: 33 22% 10.2%; /* ink     #201b14 */
-    --card: 40 54% 98.7%; /* panel   #fdfcfa — the sheet */
+    /* — Surfaces (light) — design.thorbis.com: canvas cream, paper sheet, warm well — */
+    --background: 40 38% 95.1%; /* canvas  #f7f4ee · oklch(96.8% .009 84.6) */
+    --foreground: 33 22% 10.2%; /* ink     #201b14 · oklch(22.4% .014 72) */
+    --card: 40 54% 98.7%; /* panel   #fdfcfa · oklch(99.15% .0035 84.6) */
     --card-foreground: 33 22% 10.2%;
     --popover: 40 54% 98.7%;
     --popover-foreground: 33 22% 10.2%;
-    --inset: 40 24% 90.8%; /* field   #ede9e2 — one step darker */
+    --inset: 40 24% 90.8%; /* field   #ede9e2 · oklch(93.2% .012 84.6) */
 
     /* — Commit is ink — */
     --primary: 33 22% 10.2%;
     --primary-foreground: 40 38% 95.1%;
 
-    /* — Electric blue: the one accent — */
-    --brand: 223 73% 55.3%; /* #3a6ae0 */
-    --brand-hover: 223 75% 63.4%; /* #5b84e8 */
+    /* — Electric blue: design.thorbis.com accent oklch(55.8% .188 264.4) — */
+    --brand: 222.65 72.8% 55.3%; /* #3a6ae0 */
+    --brand-hover: 223 73% 48%;
     --brand-foreground: 0 0% 100%;
 
-    --secondary: 39 14% 94.2%;
+    --secondary: 39 16% 93.4%;
     --secondary-foreground: 33 22% 10.2%;
-    --muted: 39 14% 94.2%; /* hover — ink 5% into paper */
-    --muted-foreground: 34 4% 36%; /* marker */
-    /* 4.6:1 on canvas, 5:1 on panel: the floor for 12px text (WCAG AA). */
-    --subtle-foreground: 34 3% 43%;
-    --accent: 38 10% 91.6%; /* selected — ink 8% into paper */
+    --muted: 39 16% 93.4%; /* hover — ink 5% into paper */
+    --muted-foreground: 34 6% 35%; /* body / marker */
+    /* >= 4.8:1 on canvas and panel (WCAG AA). */
+    --subtle-foreground: 34 5% 42%;
+    --accent: 38 14% 91.2%; /* selected — ink 8% into paper */
     --accent-foreground: 33 22% 10.2%;
 
-    /* — Rims — a stroke that follows a rounded figure, never a divider — */
-    --border: 38 9% 89.8%;
-    --border-strong: 36 4% 72.1%;
-    --input: 38 9% 86%;
-    --ring: 223 73% 55.3%;
+    /* — Rims — 1px stroke that follows a rounded figure (D-017) — */
+    --border: 38 14% 86.8%;
+    --border-strong: 36 8% 70%;
+    --input: 38 13% 83%;
+    --ring: var(--brand);
 
-    /* — Status words (reserved — not a rainbow) — */
-    --link: 223 73% 50%;
-    --link-deep: 223 73% 42%;
-    --success: 142 76% 28%; /* 4.7:1 on canvas, 5:1 on panel */
-    --warning: 36 100% 36%;
-    --destructive: 358 68% 50%;
+    /* — Status words (design.thorbis.com closed set) — */
+    --link: 223 73% 48%;
+    --link-deep: 223 73% 40%;
+    --success: 149 56% 29%;
+    --warning: 36 92% 34%;
+    --destructive: 18 72% 45%;
     --destructive-foreground: 0 0% 100%;
+
+    /* — Game & progression tokens mapped 1:1 to Thorbis tokens — */
+    --play-outline: color-mix(in srgb, hsl(var(--foreground)) 44%, hsl(var(--card)));
+    --play-shadow: hsl(var(--foreground) / 0.22);
+    --play-tint: color-mix(in srgb, hsl(var(--brand)) 7%, hsl(var(--card)));
+    --play-blue: hsl(var(--brand));
+    --play-edge: color-mix(in srgb, hsl(var(--brand)) 62%, hsl(0 0% 4%));
+    --play-hover: color-mix(in srgb, hsl(var(--brand)) 90%, hsl(0 0% 4%));
+    --play-bar: hsl(var(--brand));
+    --play-accent: hsl(var(--link));
+    --medal-outline: hsl(var(--border-strong));
+    --medal-card: hsl(var(--card));
+    --medal-text: hsl(var(--foreground));
+    --medal-muted: hsl(var(--muted-foreground));
 
     /* — Quiet extras: marks, never jobs — */
     --pumpkin: 23 77% 43.4%;
@@ -89,7 +100,7 @@
     --shadow-field: inset 0 0 0 1px hsl(var(--foreground) / 0.1),
       inset 0 1px 1px hsl(33 22% 10% / 0.06);
     --shadow-commit: inset 0 0 0 1px hsl(var(--background) / 0.2),
-      0 1px 0 hsl(var(--background) / 0.24) inset, 0 1px 1px hsl(0 0% 0% / 0.2);
+      0 3px 0 hsl(var(--foreground) / 0.3);
     --shadow-accent: 0 8px 24px hsl(var(--brand) / 0.22), inset 0 1px hsl(0 0% 100% / 0.2);
 
     /* — Geometry — 10px controls, 14px sheets, pills and circles — */
@@ -114,42 +125,55 @@
   }
 
   .dark {
-    /* — Surfaces (dark) — near-black void, the sheet, a darker well — */
-    --background: 0 0% 3.9%; /* canvas  #0a0a0a */
-    --foreground: 40 38% 95.1%; /* cream   #f7f4ee */
-    --card: 0 0% 9.1%; /* panel   #171717 */
+    /* — Surfaces (dark) — design.thorbis.com: warm cream on a cool achromatic void — */
+    --background: 0 0% 3.9%; /* canvas  #0a0a0a · oklch(14.5% 0 none) */
+    --foreground: 40 38% 95.1%; /* cream   #f7f4ee · oklch(96.8% .009 84.6) */
+    --card: 0 0% 9.1%; /* panel   #171717 · oklch(20.5% 0 none) */
     --card-foreground: 40 38% 95.1%;
     --popover: 40 1% 13%; /* lift — overlays sit above the sheet */
     --popover-foreground: 40 38% 95.1%;
-    --inset: 0 0% 3.1%; /* field   #080808 */
+    --inset: 0 0% 3.1%; /* field   #080808 — one step darker */
 
     --primary: 40 38% 95.1%;
     --primary-foreground: 0 0% 3.9%;
 
-    --brand: 223 73% 55.3%;
-    --brand-hover: 223 75% 63.4%;
+    --brand: 222.65 72.8% 55.3%;
+    --brand-hover: 223 73% 48%;
     --brand-foreground: 0 0% 100%;
 
     --secondary: 40 1% 14.2%;
     --secondary-foreground: 40 38% 95.1%;
     --muted: 40 1% 14.2%; /* hover — cream 6% into panel */
-    --muted-foreground: 0 0% 71.8%; /* marker #b7b7b7 */
-    --subtle-foreground: 40 2% 56.4%;
+    --muted-foreground: 0 0% 71.8%; /* marker #b7b7b7 · oklch(78% 0 none) */
+    --subtle-foreground: 40 2% 58%;
     --accent: 40 1% 16.8%; /* selected — cream 9% into panel */
     --accent-foreground: 40 38% 95.1%;
 
-    --border: 40 1% 17.7%;
+    --border: 40 1% 18.5%;
     --border-strong: 40 2% 33.1%;
-    --input: 40 1% 20%;
+    --input: 40 1% 21%;
     --ring: 223 75% 63.4%;
 
     --link: 223 75% 68%;
     --link-deep: 223 75% 76%;
-    --success: 142 60% 45%;
-    --warning: 43 100% 50.1%;
+    --success: 149 52% 50%;
+    --warning: 43 96% 56%;
     --pumpkin: 23 77% 60%;
-    --destructive: 358 75% 59.1%;
+    --destructive: 16 78% 60%;
     --destructive-foreground: 0 0% 100%;
+
+    --play-outline: color-mix(in srgb, hsl(var(--foreground)) 44%, hsl(var(--card)));
+    --play-shadow: hsl(var(--foreground) / 0.22);
+    --play-tint: color-mix(in srgb, hsl(var(--brand)) 7%, hsl(var(--card)));
+    --play-blue: hsl(var(--brand));
+    --play-edge: color-mix(in srgb, hsl(var(--brand)) 62%, hsl(0 0% 4%));
+    --play-hover: color-mix(in srgb, hsl(var(--brand)) 90%, hsl(0 0% 4%));
+    --play-bar: hsl(var(--brand));
+    --play-accent: hsl(var(--link));
+    --medal-outline: hsl(var(--border-strong));
+    --medal-card: hsl(var(--card));
+    --medal-text: hsl(var(--foreground));
+    --medal-muted: hsl(var(--muted-foreground));
 
     --chart-1: 223 75% 63.4%;
     --chart-2: 142 60% 45%;
@@ -448,7 +472,7 @@
   }
 
   .hud-segment {
-    @apply flex items-center gap-1.5 px-2.5;
+    @apply flex items-center gap-1.5 px-2.5 max-[375px]:px-2;
   }
 
   .hud-segment + .hud-segment,
@@ -496,12 +520,28 @@
   }
 
   .rail-item[aria-current="page"] {
-    @apply bg-card text-foreground;
-    box-shadow: var(--shadow-border), var(--shadow-sm);
+    @apply bg-brand font-semibold text-brand-foreground;
+    box-shadow: 0 3px 0 var(--play-edge);
   }
 
   .rail-item[aria-current="page"] .rail-item-icon {
-    @apply bg-brand text-brand-foreground;
+    @apply bg-white/15 text-brand-foreground;
+  }
+
+  /* The next page is on its way. Waits first, so a quick one never shows it. */
+  .page-progress {
+    @apply pointer-events-none fixed inset-x-0 top-0 z-50 h-[3px] origin-left bg-brand;
+    animation: page-progress 12s cubic-bezier(0.1, 0.8, 0.2, 1) 250ms both;
+  }
+
+  @keyframes page-progress {
+    from {
+      transform: scaleX(0);
+    }
+
+    to {
+      transform: scaleX(0.92);
+    }
   }
 
   /* Tab bar (phones): the bottom menu every mobile game has. */
@@ -512,14 +552,6 @@
 
   .tab-bar-item {
     @apply flex h-14 flex-col items-center justify-center gap-1 font-medium text-subtle text-xs transition-colors hover:text-foreground;
-  }
-
-  .tab-bar-item[aria-current="page"] {
-    @apply text-foreground;
-  }
-
-  .tab-bar-item[aria-current="page"] svg {
-    @apply text-brand;
   }
 
   /* Caption label — 12px, medium, sentence case. Thorbis has no all-caps kickers. */
@@ -564,8 +596,7 @@
 
   /* Showcase commit: ink, 44px touch, 10px radius with the commit rim. */
   .cta-pill {
-    @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-foreground px-5 font-medium text-[15px] text-background transition-[background-color,transform] duration-fast active:scale-[0.98];
-    box-shadow: var(--shadow-commit);
+    @apply inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-foreground px-5 font-medium text-[15px] text-background transition-[background-color,transform,box-shadow] duration-fast;
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -945,6 +976,30 @@
   animation: dock-in 280ms var(--ease) both;
 }
 
+/* While something waits to be opened, the clock is one line under its button. */
+.dock-reveal:not(:empty) + .dock-clock {
+  justify-content: center;
+  margin-top: 0.375rem;
+  padding: 0;
+  border: 0;
+  background: none;
+
+  & svg,
+  & a {
+    display: none;
+  }
+
+  & .dock-time {
+    display: flex;
+    align-items: baseline;
+    gap: 0.375rem;
+  }
+
+  & .dock-time > div {
+    font-size: 0.75rem;
+  }
+}
+
 @keyframes dock-in {
   from {
     opacity: 0;
@@ -996,7 +1051,6 @@
 
 /* Idle: present but clearly not armed, so the bar never reflows as you type. */
 .answer-send:disabled {
-  transform: scale(0.88);
   opacity: 0.25;
 }
 
@@ -1066,7 +1120,7 @@
 .puzzle-stage {
   --stage-pad: clamp(1.75rem, 7vh, 3.5rem);
   --stage-min: clamp(150px, 28vh, 280px);
-  --stage-scale: 1.2;
+  --stage-scale: 1;
   --stage-radius: 14px;
 }
 
@@ -1133,81 +1187,7 @@
   box-shadow:
     0 1px 2px rgb(0 0 0 / 0.32),
     0 18px 40px -20px rgb(0 0 0 / 0.45);
-  transition:
-    min-height 420ms var(--ease),
-    padding 420ms var(--ease),
-    border-radius 420ms var(--ease),
-    box-shadow 420ms var(--ease),
-    background 280ms var(--ease),
-    color 280ms var(--ease);
-}
-
-/* Ink Pictogram boards — authored for paper; never sit on cinema black. */
-.puzzle-stage-plate--paper {
-  background: var(--puzzle-canvas, #f4f6f3);
-  color: var(--puzzle-ink, #1a1f1c);
-  border-color: rgb(26 31 28 / 0.1);
-  box-shadow:
-    0 1px 2px rgb(26 31 28 / 0.08),
-    0 18px 40px -24px rgb(26 31 28 / 0.22);
-}
-
-.puzzle-stage[data-state="docked"] .puzzle-stage-plate {
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.25),
-    0 12px 28px -18px rgb(0 0 0 / 0.4);
-}
-
-.puzzle-stage[data-state="docked"] .puzzle-stage-plate--paper {
-  box-shadow:
-    0 1px 2px rgb(26 31 28 / 0.06),
-    0 10px 22px -16px rgb(26 31 28 / 0.18);
-}
-
-/* The stage glow is retired: Thorbis overlays are a mix, never a blur (D-021). */
-.puzzle-stage-glow {
-  display: none;
-}
-
-.puzzle-stage-content {
-  transform-origin: top center;
-}
-
-.puzzle-stage[data-state="compact"] .puzzle-container-responsive {
-  padding: 0.4rem 1rem;
-}
-
-/* Kill stage size transitions while compact — they fight the shell resize. */
-.puzzle-stage[data-state="compact"] .puzzle-stage-plate,
-.puzzle-stage[data-state="compact"] .puzzle-stage-content {
-  transition: none;
-}
-
-.puzzle-stage-plate {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  isolation: isolate;
-  min-height: var(--stage-min);
-  padding: var(--stage-pad) clamp(1rem, 4vw, 2rem);
-  border-radius: var(--stage-radius);
-  /* The stage is a Thorbis dark sheet in both themes: one flat fill, a real
-     1px rim that follows the radius, and a short lift (no gradient, no glow). */
-  background-color: #171717;
-  color: #f7f4ee;
-  border: 1px solid rgb(247 244 238 / 0.1);
-  box-shadow:
-    0 1px 2px rgb(0 0 0 / 0.32),
-    0 18px 40px -20px rgb(0 0 0 / 0.45);
-  transition:
-    min-height 420ms var(--ease),
-    padding 420ms var(--ease),
-    border-radius 420ms var(--ease),
-    box-shadow 420ms var(--ease),
-    background 280ms var(--ease),
-    color 280ms var(--ease);
+  transition: transform 180ms var(--ease), opacity 180ms var(--ease);
 }
 
 /* Ink Pictogram boards — authored for paper; never sit on cinema black. */
@@ -1254,6 +1234,8 @@
 .puzzle-stage-content {
   position: relative;
   width: 100%;
+  min-width: 0;
+  container-type: inline-size;
   transform: scale(var(--stage-scale));
   transform-origin: center;
   transition: transform 420ms var(--ease);
@@ -1429,31 +1411,6 @@
   animation: lock-seat 280ms var(--ease) both;
 }
 
-/* Near-level flicker — only when within ~15% of the next level. */
-.level-rim {
-  position: relative;
-  overflow: hidden;
-}
-
-.level-rim::after {
-  content: "";
-  position: absolute;
-  inset: 0 auto 0 0;
-  width: var(--level-progress, 85%);
-  background: hsl(var(--warning) / 0.75);
-  animation: level-flicker 1.4s var(--ease) infinite;
-}
-
-@keyframes level-flicker {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-
-  50% {
-    opacity: 1;
-  }
-}
 
 @keyframes lock-seat {
   from {
@@ -1473,8 +1430,7 @@
   .reaction-heat-bubble,
   .heart-fragile,
   .streak-lock-in,
-  .chat-lock-icon,
-  .level-rim::after {
+  .chat-lock-icon {
     animation: none !important;
   }
 }
@@ -1486,12 +1442,46 @@
    ============================================================ */
 
 @supports (-webkit-touch-callout: none) {
-  /* Stop iOS zooming the viewport on input focus */
-  input,
+  /* Preserve larger text while keeping form controls out of Safari's auto-zoom range. */
+  input:not([type="checkbox"], [type="radio"]),
   textarea,
   select {
-    font-size: 16px;
+    font-size: max(1rem, 16px);
   }
+}
+
+/* Sticky navigation should never cover a field or a button brought into
+   view by Tab, an anchor or scrollIntoView. The fixed play screen manages
+   its own visual viewport. */
+@media (max-width: 1023px) {
+  html:has(.tab-bar):not([data-form-keyboard], :has(.game-vv-shell)) {
+    scroll-padding-block: calc(var(--header-height) + 8px) calc(80px + env(safe-area-inset-bottom));
+  }
+}
+
+/* Scrollable forms need room below even the last field for an overlay keyboard.
+   A layout-resizing keyboard already gives the document that scroll range. */
+html[data-form-keyboard] {
+  scroll-behavior: auto;
+}
+html[data-form-keyboard] body {
+  padding-bottom: var(--form-inset);
+}
+html[data-form-keyboard] .tab-bar {
+  visibility: hidden;
+  pointer-events: none;
+}
+html[data-form-keyboard] :is(input, textarea, [contenteditable="true"]) {
+  scroll-margin-block: 12px;
+}
+html[data-form-keyboard] [role="dialog"]:not([data-radix-popper-content-wrapper] *) {
+  top: calc(var(--form-top) + var(--form-height) / 2);
+  max-height: calc(var(--form-height) - 1.5rem);
+  overflow-y: auto;
+}
+html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
+  max-height: min(var(--radix-popover-content-available-height, 100dvh), calc(var(--form-height) - 1.5rem));
+  overflow-y: auto;
 }
 
 .visual-viewport-shell {
@@ -1508,16 +1498,78 @@
   overflow: hidden;
 }
 
-.keyboard-visible .puzzle-area {
+.keyboard-visible .daily-board .puzzle-area {
   min-height: 0;
-  flex: 1 1 auto;
+  flex: 1 1 0;
   overflow: hidden;
+  container: typing-space / size;
 }
 
-.keyboard-visible .input-area {
-  flex: 0 0 auto;
-  /* Safe-area already cleared by the shell height; keep a tight dock. */
-  padding-bottom: 0.5rem;
+/* Keep the familiar clue and its marks when they fit. Only the space left
+   above the answer matters, including when the keyboard resizes the page. */
+.keyboard-visible .daily-board .play-stage {
+  flex: 1 1 0;
+  justify-content: safe center;
+}
+.keyboard-visible .puzzle-stage[data-state="compact"] .puzzle-visual-lg {
+  font-size: clamp(2rem, 12vw, 3.5rem);
+}
+@container typing-space (min-height: 310px) {
+  .daily-board .puzzle-stage[data-state="compact"] {
+    --stage-min: 10rem;
+  }
+}
+@container typing-space (min-height: 390px) {
+  .daily-board .puzzle-stage[data-state="compact"] {
+    --stage-min: 13rem;
+  }
+}
+@container typing-space (max-height: 283px) {
+  .daily-card .daily-turns {
+    display: none;
+  }
+}
+@container typing-space (max-height: 224px) {
+  .daily-card .daily-heading {
+    display: none;
+  }
+}
+
+.answer-hide {
+  display: none;
+}
+
+.keyboard-visible .answer-hide {
+  display: inline-flex;
+}
+
+@media (max-width: 374px) {
+  .keyboard-visible .answer-label {
+    display: none;
+  }
+  .keyboard-visible .answer-send {
+    width: 44px;
+    padding-inline: 0;
+  }
+}
+
+/* Reserve the initial answer position until the visible band reaches it.
+   The row, focus ring and Check then follow the same edge on every frame. */
+.game-vv-shell[data-typing] .daily-board {
+  justify-content: flex-end;
+}
+.game-vv-shell[data-typing] .daily-board .input-area {
+  padding-bottom: var(--answer-space, 10px);
+}
+.game-vv-shell[data-typing="keyboard"] .tab-bar {
+  display: none;
+}
+.game-vv-shell[data-typing] [role="alert"] {
+  min-height: 0;
+  overflow-y: auto;
+}
+.game-vv-shell[data-typing] .answer-bar textarea {
+  max-height: clamp(44px, calc(var(--vv-height) - 7rem), 112px);
 }
 
 /*
@@ -1545,6 +1597,7 @@
 .visual-viewport-shell.keyboard-open .play-chrome {
   max-height: 0;
   opacity: 0;
+  visibility: hidden;
   border-bottom-color: transparent;
   pointer-events: none;
 }
@@ -1589,6 +1642,18 @@
   line-height: 1.3;
 }
 
+/* A tall, narrow screen still has to fit spatial lettering across the board. */
+@container (max-width: 360px) {
+  .daily-board .puzzle-visual-lg { font-size:clamp(2rem, min(7vh, 16cqi), 3.5rem); }
+}
+
+/* The daily stage already paints the selected canvas. Inside standalone cards
+   (Community, Studio, practice and study), art needs the same ink/canvas pair. */
+.puzzle-artwork:not(.puzzle-stage *) {
+  background-color: var(--rb-canvas);
+  border-radius: var(--radius);
+}
+
 /* Generative Ink Pictogram tiles — scale SVG to the board slot */
 .puzzle-pictogram svg {
   width: 100%;
@@ -1615,6 +1680,26 @@
 
 .puzzle-board-profile-desktop {
   display: none;
+}
+
+/* Match getLargePlayerLayout while the player is reading the initial HTML.
+   The board's own width selects the tile size, including beside the desktop rail. */
+@container rb-puzzle-board (214px <= width < 768px) {
+  .daily-board[data-fresh] .puzzle-stack-preview {
+    height:var(--rb-stack-medium);
+    align-content:center;
+  }
+  .daily-board[data-fresh] .puzzle-stack-preview > [data-board-canvas] {
+    width:auto;
+    margin-inline:auto;
+    max-height:100%;
+  }
+}
+@container rb-puzzle-board (319.5px <= width < 768px) {
+  /* Padding on both edges grows from 16px to 24px between 375px and 768px. */
+  .daily-board[data-fresh] .puzzle-stack-preview {
+    height:calc(var(--rb-stack-large) + clamp(0px, (100cqi - 375px) * 16 / 393, 16px));
+  }
 }
 
 @container rb-puzzle-board (min-width: 768px) {
@@ -1689,3 +1774,514 @@
 }
 
 :root { --font-inter: "Inter Variable"; --font-geist-mono: "Geist Mono Variable"; --font-pixel: "Press Start 2P"; }
+
+
+/* The daily puzzle is one play surface, with the answer close to the clue. */
+.daily-board[data-fresh] {
+  justify-content: safe center;
+}
+/* The clue is already in the HTML. Don't gate the first paint on a staggered entrance. */
+.daily-board[data-fresh] .play-stage > *,
+.daily-board[data-fresh] .puzzle-stage .rb-enter {
+  animation:none;
+}
+.daily-board[data-fresh] .puzzle-area {
+  flex: 0 1 auto;
+}
+.daily-board[data-fresh] .play-stage {
+  flex: 0 1 auto;
+  padding-bottom: 0;
+}
+.daily-heading, .daily-turns {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  width:100%;
+  max-width:42rem;
+  gap:0.5rem;
+  flex-shrink:0;
+}
+.daily-heading {
+  margin-bottom:clamp(0.5rem,1.6vh,1rem);
+  flex-wrap:wrap;
+}
+.daily-title {
+  font-size:clamp(1.375rem,4vw,2rem);
+  letter-spacing:-0.05em;
+  line-height:1.15;
+  font-weight:750;
+  color:hsl(var(--foreground));
+  text-wrap:balance;
+}
+.daily-board .puzzle-stage-plate {
+  border-radius: 1.25rem;
+  border-color: hsl(var(--foreground) / 0.16);
+  box-shadow: 0 3px 0 hsl(var(--foreground) / 0.1);
+}
+.daily-board .puzzle-stage-plate:not(.puzzle-stage-plate--paper) {
+  background: #171717;
+  background-image: radial-gradient(circle, rgb(255 255 255 / 0.075) 0.8px, transparent 1px);
+  background-size: 18px 18px;
+}
+/* The day is over, so its answer and rewards get the room. */
+.daily-board[data-finished] .puzzle-stage[data-state="hero"]:not([data-expanded]) {
+  --stage-min:clamp(96px,16vh,150px);
+  --stage-pad:1rem;
+  --stage-scale:0.95;
+}
+.daily-board .puzzle-stage-glow { display:none; }
+.daily-board .puzzle-stage-caption {
+  margin-top:0.625rem;
+  font-size:0.875rem;
+  color:hsl(var(--muted-foreground));
+}
+.daily-board .play-dock {
+  background: hsl(var(--background));
+  padding-top:clamp(0.375rem,1.4vh,0.875rem);
+}
+.daily-turns {
+  margin:0 auto 0.875rem;
+  min-height:2.5rem;
+}
+.daily-mark {
+  display:inline-grid;
+  place-items:center;
+  width:2.375rem;
+  height:2.25rem;
+  border-radius:var(--radius);
+  border:1px solid hsl(var(--border-strong));
+  background:hsl(var(--card));
+  color:hsl(var(--muted-foreground));
+  font-size:0.9375rem;
+  font-weight:600;
+  font-variant-numeric:tabular-nums;
+}
+.daily-mark[data-state="open"]{
+  background:transparent;
+  border-style:dashed;
+  border-color:hsl(var(--border-strong));
+}
+.daily-mark[data-state="current"]{
+  color:hsl(var(--brand-foreground));
+  border-color:var(--play-edge);
+  background:var(--play-blue);
+  box-shadow:0 2px 0 var(--play-edge);
+}
+.daily-mark:is([data-state="close"],[data-state="warm"]){
+  color:hsl(var(--warning));
+  background:hsl(var(--warning) / 0.12);
+  border-color:hsl(var(--warning) / 0.45);
+}
+.daily-mark[data-state="correct"]{
+  color:hsl(var(--success));
+  background:hsl(var(--success) / 0.12);
+  border-color:hsl(var(--success) / 0.45);
+}
+.daily-board .answer-bar {
+  background:hsl(var(--card));
+  border:1.5px solid hsl(var(--foreground) / 0.48);
+  border-radius:.875rem;
+  box-shadow:0 2px 0 var(--play-shadow);
+  transform:none;
+}
+.daily-board .answer-bar:focus-within {
+  border-color:hsl(var(--ring));
+  box-shadow:0 0 0 1px var(--focus-edge), 0 0 0 4px var(--focus-halo);
+  outline:none;
+}
+.daily-board .answer-send {
+  background:var(--play-blue);
+  color:hsl(var(--brand-foreground));
+  border-radius:.625rem;
+  box-shadow:0 3px 0 var(--play-edge);
+  font-weight:700;
+}
+.daily-board .answer-send:disabled {
+  opacity:1;
+  transform:none;
+  color:hsl(var(--muted-foreground));
+  background:hsl(var(--inset));
+  box-shadow:0 2px 0 hsl(var(--border-strong));
+}
+.daily-board .answer-send:enabled:hover { background:var(--play-hover); }
+.daily-board .answer-send:enabled:active,
+.daily-card .daily-hints:active,
+.play-chrome .play-link[aria-current="page"]:active,
+.tab-bar .tab-bar-item[aria-current="page"]:active,
+.play-cta:active { box-shadow:none; }
+@media (prefers-reduced-motion:no-preference) {
+  .daily-mark[data-settle] { animation:daily-stamp 260ms cubic-bezier(.22,.8,.3,1) both; }
+  .daily-board .answer-send:enabled:active { transform:translateY(2px); box-shadow:none; }
+}
+@keyframes daily-stamp {
+  0% { transform:scale(0.88) rotate(-4deg); }
+  55% { transform:scale(1.09) rotate(1deg); }
+  100% { transform:scale(1) rotate(0); }
+}
+@media (max-width:420px) {
+  .daily-heading { gap:0.25rem; }
+  .daily-heading .daily-title { font-size:1.25rem; }
+  .daily-board .answer-send { padding-inline:0.75rem; }
+}
+@media (max-height:720px) {
+  .daily-board .puzzle-stage[data-state="hero"] { --stage-min:clamp(120px,23vh,168px); --stage-pad:1rem; }
+  .daily-board .puzzle-stage-caption { margin-top:0.625rem; }
+  .daily-turns { margin-bottom:0.625rem; }
+}
+@media (max-height:540px) {
+  .daily-board .daily-heading { margin-bottom:0.25rem; }
+  .daily-board .puzzle-stage[data-state="hero"] { --stage-min:90px; --stage-pad:0.5rem; }
+}
+
+/* Raised keys and card edges use Thorbis surface and brand colors. */
+.play-chrome .play-brand {
+  font-family: var(--font-sans);
+  font-size: clamp(1.125rem, 4vw, 1.25rem);
+  letter-spacing: -0.03em;
+  font-weight: 600;
+}
+.play-chrome .play-brand > span { font-size:inherit; }
+.play-chrome .bar-content > a, .play-chrome .play-link { min-height:44px; }
+:is(.play-chrome, .game-rail) .play-key {
+  position:relative;
+  isolation:isolate;
+  width:44px;
+  height:44px;
+  flex:none;
+  color:hsl(var(--foreground));
+  background:transparent;
+}
+:is(.play-chrome, .game-rail) .play-key::before {
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:3px 2px 4px;
+  border:1.5px solid var(--play-outline);
+  background:hsl(var(--card));
+  border-radius:12px;
+  box-shadow:0 2px 0 var(--play-outline);
+}
+:is(.play-chrome, .game-rail) .play-key:hover::before { background:var(--play-tint); }
+:is(.play-chrome, .game-rail) .play-key:active::before,
+.rail-item[aria-current="page"]:active { box-shadow:none; }
+.play-chrome .play-link[aria-current="page"], .tab-bar .tab-bar-item[aria-current="page"] {
+  background:var(--play-blue);
+  color:hsl(var(--brand-foreground));
+  box-shadow:0 3px 0 var(--play-edge);
+}
+.play-chrome .play-link { border-radius:0.75rem; font-weight:650; }
+.tab-bar { padding-top:0.4375rem; padding-bottom:calc(0.625rem + env(safe-area-inset-bottom)); }
+.tab-bar .tab-bar-item {
+  height:3.125rem;
+  font-size:clamp(.625rem,2.68vw,.75rem);
+  border-radius:0.8125rem;
+  color:hsl(var(--muted-foreground));
+  font-weight:600;
+}
+/* The pixel face is a full em wide. Keep captions readable, preserve
+   spatial clues on one line and keep 44px targets even at the 12px root. */
+html[data-skin="8bit"] .tab-bar .tab-bar-item {
+  height:50px;
+  font-size:clamp(7px,1.95vw,9px);
+}
+html[data-skin="8bit"] :is(.daily-date, .daily-controls, .daily-board textarea) {
+  font-family:var(--font-inter), system-ui, sans-serif;
+  letter-spacing:0;
+}
+html[data-skin="8bit"] .daily-date { font-size:11px; }
+html[data-skin="8bit"] .daily-board textarea { font-size:16px; }
+html[data-skin="8bit"] .daily-card .puzzle-stage[data-state="hero"] .puzzle-stage-plate {
+  padding-top:max(60px, var(--stage-pad));
+}
+html[data-skin="8bit"] .daily-board :is(.puzzle-visual-lg, .puzzle-visual-md) { font-size:clamp(20px, 9cqi, 42px); }
+html[data-skin="8bit"] :is(.puzzle-stage-tool, .answer-hide, .answer-send, .daily-hints, .play-cta) { min-height:44px; }
+html[data-skin="8bit"] :is(.puzzle-stage-tool, .answer-hide, .answer-send) { min-width:44px; }
+html[data-skin="8bit"] .daily-card :is(.daily-hints, .daily-difficulty > span:not(.text-background)) {
+  color:hsl(var(--foreground));
+}
+@media (max-width:430px) {
+  html[data-skin="8bit"] .play-chrome .play-brand { font-size:clamp(11px,3.6vw,14px); gap:6px; }
+  html[data-skin="8bit"] .play-chrome .bar-content { padding-inline:8px; gap:2px; }
+}
+@media (max-width:360px) {
+  html[data-skin="8bit"] .play-chrome .play-brand { font-size:10px; }
+}
+.play-action { box-shadow:0 3px 0 var(--play-edge); }
+.ink-action, .cta-pill { box-shadow:var(--shadow-commit); }
+:is(.play-action, .ink-action, .cta-pill) { touch-action:manipulation; }
+:is(.play-action, .ink-action, .cta-pill):is(:active, :disabled, [aria-disabled="true"]) { box-shadow:none; }
+/* Keep the focus indicator separate from the key's shadow, even while pressed. */
+:is(.tab-bar-item, .play-action, .ink-action, .cta-pill, .play-link, .rail-item, .daily-hints, .answer-send, .puzzle-stage-tool):focus-visible {
+  outline:2px solid hsl(var(--ring));
+  outline-offset:2px;
+}
+.daily-card {
+  width:100%;
+  border:2px solid var(--play-outline);
+  border-radius:1.25rem;
+  background:hsl(var(--card));
+  box-shadow:0 4px 0 var(--play-outline);
+  margin-bottom:4px;
+  overflow:clip;
+}
+.daily-card .daily-heading {
+  padding:0.75rem 1rem;
+  margin:0;
+  border-bottom:1px solid hsl(var(--border));
+}
+.daily-card .daily-title {
+  display:flex;
+  flex-direction:column;
+  gap:0.175rem;
+  font-size:clamp(1.375rem,4.8vw,1.75rem);
+  line-height:1.15;
+  letter-spacing:-.045em;
+  font-weight:750;
+  min-width:0;
+  /* Wrap the pair as one unit before a long type name runs into it. */
+  flex:1 1 min-content;
+}
+.daily-date {
+  font-size:0.75rem;
+  letter-spacing:0;
+  line-height:1.4;
+  font-weight:650;
+  color:var(--play-accent);
+}
+.daily-card .puzzle-stage .puzzle-stage-plate {
+  border:none;
+  box-shadow:none;
+  border-radius:0;
+}
+.daily-card .puzzle-stage[data-state="hero"] .puzzle-stage-plate {
+  /* Give the two utility keys their own space even with a tall or multiline clue. */
+  padding-block:max(3.65rem, var(--stage-pad)) max(1.5rem, calc(var(--stage-pad) - 1rem));
+}
+.daily-card .puzzle-stage .puzzle-stage-plate--paper {
+  background:hsl(var(--card));
+  color:hsl(var(--foreground));
+}
+.dark .daily-card .puzzle-stage .puzzle-stage-plate--paper:not(:has(.puzzle-pictogram, img)) {
+  background:hsl(var(--card));
+  color:hsl(var(--foreground));
+}
+.dark .daily-card .puzzle-stage .puzzle-stage-plate--paper:not(:has(.puzzle-pictogram, img)) .puzzle-visual-board {
+  --rb-ink:hsl(var(--foreground)) !important;
+  --rb-canvas:hsl(var(--card)) !important;
+  color:hsl(var(--foreground)) !important;
+}
+.dark .daily-card .puzzle-stage .puzzle-stage-plate--paper:has(.puzzle-pictogram, img) {
+  background:#f7f4ee;
+  color:#201b14;
+}
+.puzzle-stage-tool {
+  border-radius:.75rem;
+  box-shadow:0 2px 0 rgb(32 27 20 / .2);
+  color:#201b14;
+  background:rgb(32 27 20 / 0.05);
+  border:1px solid rgb(32 27 20 / 0.14);
+}
+.puzzle-stage-tool:hover {
+  background:rgb(32 27 20 / 0.1);
+}
+.puzzle-stage[data-surface="cinema"] ~ .puzzle-stage-tools .puzzle-stage-tool,
+.dark .daily-card .puzzle-stage:not(:has(.puzzle-pictogram, img)) ~ .puzzle-stage-tools .puzzle-stage-tool {
+  color:#f7f4ee;
+  background:rgb(247 244 238 / 0.07);
+  border-color:rgb(247 244 238 / 0.28);
+  box-shadow:0 2px 0 rgb(247 244 238 / .22);
+}
+.daily-card .puzzle-stage-tool:active { box-shadow:none; }
+.puzzle-stage[data-surface="cinema"] ~ .puzzle-stage-tools .puzzle-stage-tool:hover,
+.dark .daily-card .puzzle-stage:not(:has(.puzzle-pictogram, img)) ~ .puzzle-stage-tools .puzzle-stage-tool:hover {
+  background:rgb(247 244 238 / 0.13);
+}
+.daily-card .puzzle-stage-plate--toggleable:focus-visible {
+  outline:2px solid hsl(var(--ring));outline-offset:-3px;
+}
+.daily-card .daily-turns {
+  margin:0;
+  padding:0.75rem 1rem;
+  background:var(--play-tint);
+  border-top:1px solid hsl(var(--border));
+}
+.daily-card .puzzle-stage-toggle-hint { margin:0; padding:.375rem 0; }
+/* Reserve identical faces for difficulty and hints, including “Review hints”.
+   One track disappears when hints are off. Keep room for the date on phones. */
+.daily-controls {
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:clamp(84px, 50vw - 80px, 112px);
+  gap:6px;
+  flex:none;
+}
+.daily-controls :is(.daily-difficulty > span, .daily-hints) {
+  width:100%;
+  height:100%;
+  min-height:44px;
+  justify-content:center;
+  align-content:center;
+  gap:0 5px;
+  padding:4px 6px;
+  border-radius:12px;
+  font-size:12px;
+  line-height:1.25;
+  font-weight:650;
+  font-variant-numeric:tabular-nums;
+  white-space:normal;
+}
+.daily-controls .daily-difficulty > span {
+  flex-wrap:wrap;
+  border-color:color-mix(in srgb, currentColor 55%, transparent);
+  box-shadow:0 2px 0 color-mix(in srgb, currentColor 60%, transparent);
+}
+.daily-controls .daily-hints svg { margin:0; flex:none; }
+.daily-controls .daily-difficulty > .text-destructive {
+  color:color-mix(in srgb, hsl(var(--destructive)) 72%, hsl(var(--foreground)));
+}
+.daily-controls .daily-difficulty > .text-warning,
+.daily-card .daily-hints {
+  color:color-mix(in srgb, hsl(var(--warning)) 72%, hsl(var(--foreground)));
+}
+.daily-card .daily-hints {
+  background:color-mix(in srgb, hsl(var(--warning)) 13%, hsl(var(--card)));
+  border:1px solid hsl(var(--warning) / .66);
+  box-shadow:0 2px 0 hsl(var(--warning) / .7);
+}
+.daily-card .daily-hints:hover { background:color-mix(in srgb, hsl(var(--warning)) 20%, hsl(var(--card))); }
+.daily-board .solve-result-card, .play-card {
+  border:2px solid var(--play-outline);
+  border-radius:1.25rem;
+  background:hsl(var(--card));
+  box-shadow:0 4px 0 var(--play-outline);
+}
+
+/* Levels, ranks and medals. The full screen has a stylesheet of its own. */
+@layer components {
+  .play-cta {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    width:100%;
+    min-height:3.25rem;
+    padding:.5rem 1.25rem;
+    border-radius:.875rem;
+    background:var(--play-blue);
+    box-shadow:0 4px 0 var(--play-edge);
+    margin-bottom:4px;
+    color:hsl(var(--brand-foreground));
+    font-weight:700;
+    touch-action:manipulation;
+  }
+  .play-cta:hover { background:var(--play-hover); }
+  .play-cta:focus-visible { outline:3px solid hsl(var(--ring)); outline-offset:3px; }
+  .medal-art { display:block; flex:none; overflow:visible; stroke-linejoin:round; }
+  .medal-number {
+    font-family:var(--font-sans);
+    font-weight:700;
+    letter-spacing:-0.04em;
+  }
+  .play-display {
+    font-family:var(--font-sans);
+    font-weight:600;
+    letter-spacing:-.025em;
+  }
+  html[data-skin="8bit"] :is(.medal-number,.play-display) { font-family:var(--font-sans); font-weight:400; }
+  .level-bar {
+    height:.625rem;
+    overflow:hidden;
+    border-radius:99px;
+    background:var(--bar-track,hsl(var(--inset)));
+  }
+  .medal-details {
+    --bar-track:color-mix(in srgb,var(--play-bar) 18%,transparent);
+    background:hsl(var(--inset));
+  }
+  .level-bar > span {
+    display:block;
+    height:100%;
+    border-radius:inherit;
+    background:var(--play-bar);
+    transform:translateX(calc((var(--to) - 1) * 100%));
+  }
+  /* The nearly impossible medals hang in the dark void, whichever theme is on. */
+  .medal-vault {
+    --foreground:40 38% 95.1%;
+    --muted-foreground:0 0% 71.8%;
+    --border:40 1% 18.5%;
+    --inset:0 0% 3.1%;
+    --play-bar:hsl(var(--warning));
+    --medal-outline:hsl(40 2% 33.1%);
+    border:1px solid rgb(247 244 238 / 0.14);
+    border-radius:var(--radius-sheet);
+    background:#171717;
+    box-shadow:var(--shadow-sm);
+    color:hsl(var(--foreground));
+  }
+  .dark .medal-vault { border-color:hsl(var(--border-strong)); box-shadow:var(--shadow-sm); }
+  /* The gap round it, in the page's own colour, keeps it apart from the rows passing behind. */
+  .own-place {
+    background:hsl(var(--brand));
+    border:1px solid hsl(var(--brand) / 0.45);
+    box-shadow:var(--shadow-md), 0 0 0 4px hsl(var(--background));
+  }
+  /* Five lists have to fit side by side on the narrowest phone. */
+  .board-tab { font-size:clamp(.75rem,3.4vw,.875rem); }
+  html[data-skin="8bit"] .board-tab { font-size:clamp(6px,1.9vw,8px); }
+  html[data-skin="8bit"] .podium-name { font-size:10px; }
+}
+@keyframes level-fill { from { transform:translateX(calc((var(--from) - 1) * 100%)); } }
+@keyframes podium-rise { from { transform:translateY(100%); } }
+@media(max-width:480px) {
+  /* Keep the board and answer still when the player's streak arrives. */
+  .daily-board .puzzle-stage-caption {
+    min-height:2lh;
+    display:grid;
+    align-items:center;
+  }
+}
+@media(max-width:430px) {
+  .daily-card .daily-heading { padding:.625rem .75rem; }
+  .daily-card .daily-turns { padding:.625rem .75rem; }
+  .daily-card .daily-title { font-size:1.375rem; }
+  .daily-date { font-size:.6875rem; }
+}
+@media(max-width:370px) {
+  .play-chrome .play-brand { font-size:1.125rem; gap:.375rem; }
+  .play-chrome .play-brand svg { width:1.75rem;height:1.75rem; }
+  .play-chrome .bar-content { padding-inline:.5rem; gap:.125rem; }
+  .daily-card .daily-difficulty > span > span:last-child { display:none; }
+  .daily-controls :is(.daily-difficulty > span, .daily-hints) { padding-inline:3px; gap:0 4px; }
+}
+@media(max-height:675px) {
+  .daily-card .daily-heading,.daily-card .daily-turns { padding-block:.375rem; }
+  .daily-board .play-dock { padding-top:.5rem; }
+}
+@media(max-height:675px) and (max-width:600px) {
+  /* Leave room for the header, tools, turn marks, answer and tabs. The authored
+     aspect ratio scales the whole stack together. Longer stacks can scroll. */
+  .daily-board[data-fresh] .puzzle-stage-plate:has([data-board-canvas][data-layout-lock="stack"]) {
+    padding-block-end:.375rem;
+  }
+  .daily-board[data-fresh] .puzzle-stack-preview:not(:has([data-board-layer-index="3"])),
+  .daily-board[data-fresh] [data-board-canvas][data-layout-lock="stack"]:not(:has(> :nth-child(4))) {
+    width:auto;
+    margin-inline:auto;
+    max-height:max(10rem, calc(100dvh - 25.5rem));
+  }
+}
+@media(prefers-reduced-motion:no-preference) {
+  .play-chrome :is(.play-key, .play-link), .game-rail :is(.play-key, .rail-item), .tab-bar .tab-bar-item,
+  .daily-hints, .play-cta, .puzzle-stage-tool, .daily-board .answer-send {
+    transition:transform 100ms var(--ease), background-color 120ms ease, box-shadow 100ms ease;
+  }
+  .play-chrome :is(.play-key, .play-link):active, .game-rail :is(.play-key, .rail-item):active, .tab-bar .tab-bar-item:active,
+  .daily-card .daily-hints:active, .puzzle-stage-tool:active,
+  :is(.play-action, .ink-action, .cta-pill):active { transform:translateY(2px); }
+  .play-cta:active { transform:translateY(3px); }
+  .level-bar > [data-grow] { animation:level-fill 700ms var(--ease) 200ms backwards; }
+  /* Third place comes up first. */
+  .podium-block { animation:podium-rise 420ms var(--ease) calc((4 - var(--place)) * 80ms) backwards; }
+  .play-chrome .play-brand:hover svg { transform:rotate(4deg); }
+  .play-chrome .play-brand svg { transition:transform 160ms ease-out; }
+}
