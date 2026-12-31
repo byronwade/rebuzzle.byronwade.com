@@ -906,11 +906,27 @@ import StoreKitTest
                           "The card should begin within the visible scroll area")
     }
 
+    func testDailyResultRecognizesAccountPlusWithoutAnApplePurchase() {
+        launchFixture(extraArguments: ["--ui-member", "--ui-account-plus"])
+        submit("lighthouse")
+        let practice = app.buttons["resultPractice"]
+        reveal(practice)
+        XCTAssertTrue(practice.label.contains("Practice a past puzzle"), practice.label)
+        let journal = app.buttons["keepConnection"]
+        reveal(journal)
+        XCTAssertTrue(journal.label.contains("Add a thought to your journal"), journal.label)
+        XCTAssertTrue(store.allTransactions().isEmpty)
+    }
+
     func testPlusShowsMyCompletedPuzzleBeforePurchase() {
         launchFixture()
         submit("lighthouse")
+        let practice = app.buttons["resultPractice"]
+        reveal(practice)
+        XCTAssertTrue(practice.label.contains("Try a free practice puzzle"), practice.label)
         let journal = app.buttons["keepConnection"]
         for _ in 0..<10 where !journal.isHittable { app.swipeUp() }
+        XCTAssertTrue(journal.label.contains("Keep this connection"), journal.label)
         journal.tap()
         app.buttons["Explore Rebuzzle Plus"].tap()
         XCTAssertTrue(app.staticTexts["Study completed puzzles again, reveal available hints one at a time, then see the answer."].exists)

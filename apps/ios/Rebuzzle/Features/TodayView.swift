@@ -707,7 +707,7 @@ struct ResultView: View {
                 JourneyRewards(game: game)
                 NavigationLink(value: RebuzzleRoute.archive) {
                     HStack {
-                        Label(model.purchases.hasPlus ? "Practice a past puzzle" : "Try a free practice puzzle",
+                        Label(model.effectiveHasPlus ? "Practice a past puzzle" : "Try a free practice puzzle",
                               systemImage: "puzzlepiece")
                         Spacer(minLength: 6)
                         Image(systemName: "chevron.right").font(.caption)
@@ -761,7 +761,7 @@ struct ResultView: View {
                 }
                 if model.journal.entries.contains(where: { $0.id == game.puzzleId }) {
                     NavigationLink(value: RebuzzleRoute.journal) {
-                        Label(model.purchases.hasPlus ? "Add a thought to your journal" : "Keep this connection", systemImage: "book.closed")
+                        Label(model.effectiveHasPlus ? "Add a thought to your journal" : "Keep this connection", systemImage: "book.closed")
                     }.font(Theme.font(14)).frame(minHeight: 44).accessibilityIdentifier("keepConnection")
                 }
             }
