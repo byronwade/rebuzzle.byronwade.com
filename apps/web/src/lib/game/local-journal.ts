@@ -31,8 +31,9 @@ export interface PendingJournalNoteUpload {
 }
 
 const MAX_THOUGHT_LENGTH = 600;
+export const JOURNAL_CACHE_LIMIT = 365;
 
-function journalStorageKey(userId: string | null | undefined): string {
+export function journalStorageKey(userId: string | null | undefined): string {
   return `rebuzzle:journal:${userId || "guest"}`;
 }
 
@@ -62,12 +63,17 @@ export function removeLocalAccountData(userId: string): boolean {
 }
 
 export function readLocalJournal(userId: string | null | undefined): LocalJournalEntry[] {
-  if (typeof window === "undefined") return [];
+  return readJournalStorage(userId) ?? [];
+}
+
+/** Editors must distinguish an empty journal from one they cannot safely replace. */
+export function readJournalStorage(userId: string | null | undefined): LocalJournalEntry[] | null {
+  if (typeof window === "undefined") return null;
   try {
     const raw = window.localStorage.getItem(journalStorageKey(userId));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
+    if (!Array.isArray(parsed)) return null;
     return parsed.filter(
       (item): item is LocalJournalEntry =>
         Boolean(item) &&
@@ -76,7 +82,7 @@ export function readLocalJournal(userId: string | null | undefined): LocalJourna
         typeof item.answer === "string"
     );
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -90,7 +96,8 @@ export function recordLocalJournalEntry(
 ): void {
   if (typeof window === "undefined" || !entry.puzzleId || !entry.answer) return;
   try {
-    const current = readLocalJournal(userId);
+    const current = readJournalStorage(userId);
+    if (!current) return;
     const existing = current.find((item) => item.puzzleId === entry.puzzleId);
     const merged: LocalJournalEntry = {
       ...entry,
@@ -115,7 +122,7 @@ export function writeLocalJournal(
   entries: readonly LocalJournalEntry[]
 ): boolean {
   try {
-    const recent = entries.filter((entry, index) => index < 365 || entry.noteDirty);
+    const recent = entries.filter((entry, index) => index < JOURNAL_CACHE_LIMIT || entry.noteDirty);
     window.localStorage.setItem(journalStorageKey(userId), JSON.stringify(recent));
     return true;
   } catch {

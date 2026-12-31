@@ -1,6 +1,9 @@
 import {
+  JOURNAL_CACHE_LIMIT,
   type JournalNoteConflict,
+  journalStorageKey,
   type LocalJournalEntry,
+  readJournalStorage,
   readLocalJournal,
   reconcileJournalEntries,
   writeLocalJournal,
@@ -35,6 +38,9 @@ export function createJournalSync(
   const controller = new AbortController();
   const { signal } = controller;
   const pending = new Set<string>();
+  const unwritten = new Set<string>();
+  const storageKey = journalStorageKey(userId);
+  let readable = true;
   let loading = false;
   let saving = false;
   let state = { ...emptyJournal, entries: readLocalJournal(userId) };
@@ -45,9 +51,52 @@ export function createJournalSync(
     render(state);
   }
 
-  function publish(entries: LocalJournalEntry[], conflicts = state.conflicts) {
+  // A storage event can arrive after the next keystroke. Read again at each
+  // edit or network response, keeping drafts that did not fit on this device.
+  function refresh() {
+    const stored = readJournalStorage(userId);
+    readable = stored !== null;
+    if (!stored) return;
+    const byId = new Map(stored.map((entry) => [entry.puzzleId, entry]));
+    if (unwritten.size || state.storageFailed || state.entries.length > JOURNAL_CACHE_LIMIT) {
+      state.entries.forEach((entry, index) => {
+        const outsideCache =
+          index >= JOURNAL_CACHE_LIMIT && !entry.noteDirty && stored.length >= JOURNAL_CACHE_LIMIT;
+        if (
+          unwritten.has(entry.puzzleId) ||
+          ((state.storageFailed || outsideCache) && !byId.has(entry.puzzleId))
+        ) {
+          byId.set(entry.puzzleId, entry);
+        }
+      });
+    }
+    const conflicts = new Map(state.conflicts);
+    for (const [id, conflict] of conflicts) {
+      const entry = byId.get(id);
+      // Older accounts can have two different notes at revision zero.
+      if (
+        !entry?.noteDirty ||
+        (entry.noteRevision > 0 && entry.noteRevision >= conflict.accountRevision)
+      )
+        conflicts.delete(id);
+      else if (conflict.localNote !== entry.note)
+        conflicts.set(id, { ...conflict, localNote: entry.note });
+    }
+    state = { ...state, entries: [...byId.values()], conflicts };
+  }
+
+  function onStorage(event: StorageEvent) {
+    if (signal.aborted || (event.key !== null && event.key !== storageKey)) return;
+    refresh();
+    render(state);
+  }
+  window.addEventListener("storage", onStorage, { signal });
+
+  function publish(entries: LocalJournalEntry[], conflicts = state.conflicts, changedId?: string) {
     if (signal.aborted) return;
-    const storageFailed = !writeLocalJournal(userId, entries);
+    const storageFailed = !readable || !writeLocalJournal(userId, entries);
+    if (!storageFailed) unwritten.clear();
+    else if (changedId) unwritten.add(changedId);
     update({ entries, conflicts, storageFailed });
   }
 
@@ -65,12 +114,14 @@ export function createJournalSync(
     const entries = state.entries.map((item) =>
       item.puzzleId === id ? { ...item, note, noteRevision: revision, noteDirty: dirty } : item
     );
-    publish(entries, conflicts);
+    publish(entries, conflicts, id);
   }
 
   function edit(id: string, draft: string) {
+    if (signal.aborted) return;
+    refresh();
     const current = find(id);
-    if (!current || signal.aborted) return;
+    if (!current) return;
     setNote(id, draft.slice(0, 10_000), current.noteRevision, true);
   }
 
@@ -83,6 +134,7 @@ export function createJournalSync(
       while (pending.size && !signal.aborted) {
         const id = pending.values().next().value!;
         pending.delete(id);
+        refresh();
         const sent = find(id);
         if (!sent?.noteDirty || state.conflicts.has(id)) continue;
         update({ syncState: "syncing" });
@@ -99,8 +151,10 @@ export function createJournalSync(
         });
         if (!res.ok && res.status !== 409) throw new Error("Save failed");
         const data = await res.json();
+        if (signal.aborted) return;
+        refresh();
         const current = find(id);
-        if (signal.aborted || !current) return;
+        if (!current || current.noteRevision > sent.noteRevision) continue;
         const conflict = res.status === 409;
         const note = conflict ? data.currentNote : data.note;
         const revision = conflict ? data.currentRevision : data.revision;
@@ -139,9 +193,11 @@ export function createJournalSync(
   }
 
   function resolve(id: string, choice: "account" | "device" | "combine") {
+    if (signal.aborted) return;
+    refresh();
     const conflict = state.conflicts.get(id);
     const current = find(id);
-    if (signal.aborted || !conflict || !current) return;
+    if (!conflict || !current) return;
     const note =
       choice === "account"
         ? conflict.accountNote
@@ -194,8 +250,8 @@ export function createJournalSync(
       } while (cursor);
 
       // Editing stays available while Plus and all pages load. Re-read at the merge boundary.
-      const local = state.storageFailed ? state.entries : readLocalJournal(userId);
-      const { merged, conflicts, pendingUploads } = reconcileJournalEntries(local, cloud);
+      refresh();
+      const { merged, conflicts, pendingUploads } = reconcileJournalEntries(state.entries, cloud);
       publish(merged, new Map(conflicts.map((item) => [item.puzzleId, item])));
       for (const item of pendingUploads) pending.add(item.puzzleId);
     } catch {

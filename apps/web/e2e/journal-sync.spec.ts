@@ -52,6 +52,38 @@ test.beforeEach(async ({ page, context, baseURL }) => {
   );
 });
 
+test("free players can edit different puzzles in two open tabs", async ({ page, context }) => {
+  const second = await context.newPage();
+  try {
+    await page.addInitScript(
+      ({ key, entries }) => {
+        if (!localStorage.getItem(key)) localStorage.setItem(key, JSON.stringify(entries));
+      },
+      { key, entries: [entry, { ...entry, puzzleId: "journal-2", puzzleDate: "2026-12-28" }] }
+    );
+    for (const [index, tab] of [page, second].entries()) {
+      await tab.route("**/api/user/plus", (route) => route.fulfill({ json: { hasPlus: false } }));
+      await tab.goto("/journal");
+      await tab.getByTestId("journalEntry").nth(index).click();
+      await tab.getByTestId("revealJournalAnswer").click();
+      await expect(tab.getByTestId("journalNote")).toHaveValue("Before");
+    }
+    await page.getByTestId("journalNote").fill("First tab");
+    await second.getByTestId("journalNote").fill("Second tab");
+    await expect.poll(() => saved(page)).toMatchObject({ note: "First tab" });
+    await page.getByRole("button", { name: "Back to journal" }).click();
+    await page.getByTestId("journalEntry").nth(1).click();
+    await page.getByTestId("revealJournalAnswer").click();
+    await expect(page.getByTestId("journalNote")).toHaveValue("Second tab");
+    await second.reload();
+    await second.getByTestId("journalEntry").first().click();
+    await second.getByTestId("revealJournalAnswer").click();
+    await expect(second.getByTestId("journalNote")).toHaveValue("First tab");
+  } finally {
+    await second.close();
+  }
+});
+
 for (const choice of ["Keep this browser", "Combine both notes"]) {
   test(`${choice} includes edits made while a conflict is open`, async ({ page }) => {
     const writes: unknown[] = [];
