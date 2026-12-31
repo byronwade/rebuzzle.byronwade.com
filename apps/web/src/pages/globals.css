@@ -1682,6 +1682,26 @@ html[data-form-keyboard] [data-radix-popper-content-wrapper] [role="dialog"] {
   display: none;
 }
 
+/* Match getLargePlayerLayout while the player is reading the initial HTML.
+   The board's own width selects the tile size, including beside the desktop rail. */
+@container rb-puzzle-board (214px <= width < 768px) {
+  .daily-board[data-fresh] .puzzle-stack-preview {
+    height:var(--rb-stack-medium);
+    align-content:center;
+  }
+  .daily-board[data-fresh] .puzzle-stack-preview > [data-board-canvas] {
+    width:auto;
+    margin-inline:auto;
+    max-height:100%;
+  }
+}
+@container rb-puzzle-board (319.5px <= width < 768px) {
+  /* Padding on both edges grows from 16px to 24px between 375px and 768px. */
+  .daily-board[data-fresh] .puzzle-stack-preview {
+    height:calc(var(--rb-stack-large) + clamp(0px, (100cqi - 375px) * 16 / 393, 16px));
+  }
+}
+
 @container rb-puzzle-board (min-width: 768px) {
   .puzzle-visual-board[data-responsive-profile="large"] .puzzle-board-profile-mobile {
     display: none;
@@ -2243,6 +2263,7 @@ html[data-skin="8bit"] .daily-card :is(.daily-hints, .daily-difficulty > span:no
   .daily-board[data-fresh] .puzzle-stage-plate:has([data-board-canvas][data-layout-lock="stack"]) {
     padding-block-end:.375rem;
   }
+  .daily-board[data-fresh] .puzzle-stack-preview:not(:has([data-board-layer-index="3"])),
   .daily-board[data-fresh] [data-board-canvas][data-layout-lock="stack"]:not(:has(> :nth-child(4))) {
     width:auto;
     margin-inline:auto;

@@ -59,31 +59,51 @@ test.describe("Getting around", () => {
     expect(Math.max(...reloads)).toBe(1);
   });
 
-  test("the daily puzzle is in place before the script starts", async ({ browser }) => {
-    const places = async (javaScriptEnabled: boolean) => {
-      const context = await browser.newContext({
-        javaScriptEnabled,
-        reducedMotion: "reduce",
-        viewport: { width: 390, height: 664 },
-      });
-      const page = await context.newPage();
-      await page.goto("/?test=extended-daily");
-      if (javaScriptEnabled) {
-        await live(page);
-        await page.waitForTimeout(500); // The board measures itself after that.
-      }
-      const boxes = await Promise.all([
-        page.getByRole("textbox", { name: "Your answer" }).boundingBox(),
-        page.locator(".tab-bar").boundingBox(),
-      ]);
-      await context.close();
-      return boxes.map((box) => Math.round(box?.y ?? -1));
-    };
-    const [answer, tabs] = await places(false);
-    const [settledAnswer, settledTabs] = await places(true);
-    expect(tabs).toBe(settledTabs);
-    expect(Math.abs(answer! - settledAnswer!)).toBeLessThanOrEqual(2);
-  });
+  for (const { width, height, clue } of [
+    { width: 390, height: 664, clue: "" },
+    { width: 375, height: 812, clue: "stack" },
+    { width: 390, height: 844, clue: "stack" },
+  ]) {
+    test(`the daily puzzle is in place before the script starts at ${width}×${height}`, async ({
+      browser,
+    }) => {
+      const places = async (javaScriptEnabled: boolean) => {
+        const context = await browser.newContext({
+          javaScriptEnabled,
+          reducedMotion: "reduce",
+          viewport: { width, height },
+        });
+        const page = await context.newPage();
+        await page.goto(clue ? `/?test=extended-daily&clue=${clue}` : "/?test=extended-daily");
+        if (javaScriptEnabled) await live(page);
+        if (clue === "stack") {
+          const board = page.locator(".daily-board .puzzle-visual-board");
+          if (javaScriptEnabled) {
+            await expect(board).not.toHaveAttribute("data-responsive-profile", "large");
+          }
+          await expect(board.locator(".puzzle-text-layer:visible")).toHaveCount(3);
+        }
+        await page.evaluate(() => document.fonts.ready);
+        const boxes = await Promise.all([
+          page.getByRole("textbox", { name: "Your answer" }).boundingBox(),
+          page.locator(".tab-bar").boundingBox(),
+          page.locator(".daily-hints").boundingBox(),
+          page.locator(".daily-turns").boundingBox(),
+        ]);
+        await context.close();
+        return boxes.map((box) => {
+          expect(box).not.toBeNull();
+          return Math.round(box!.y);
+        });
+      };
+      const [answer, tabs, hint, marks] = await places(false);
+      const [settledAnswer, settledTabs, settledHint, settledMarks] = await places(true);
+      expect(tabs).toBe(settledTabs);
+      expect(Math.abs(answer! - settledAnswer!)).toBeLessThanOrEqual(2);
+      expect(Math.abs(hint! - settledHint!)).toBeLessThanOrEqual(2);
+      expect(Math.abs(marks! - settledMarks!)).toBeLessThanOrEqual(2);
+    });
+  }
 
   test("the command menu loads when it is first asked for", async ({ page }) => {
     const scripts: string[] = [];

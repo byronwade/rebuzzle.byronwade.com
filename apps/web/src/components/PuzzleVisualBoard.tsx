@@ -513,6 +513,9 @@ export function PuzzleVisualBoard({
         const plan = layoutPuzzleBoard(visual, profileId, dynamicLayoutOptions);
         const padding = dynamicLayoutOptions?.padding ?? profile.padding;
         const availableWidth = plan.width - padding * 2;
+        // Tile rows and gaps determine a stack's height. Reserve that space
+        // before ResizeObserver supplies the first width measurement.
+        const previewStack = unmeasured && visual.layout === "stack" && profileId === "mobile-375";
         const profileClass =
           profileIds.length === 1
             ? "puzzle-board-profile-single"
@@ -524,7 +527,7 @@ export function PuzzleVisualBoard({
 
         return (
           <div
-            className={profileClass}
+            className={cn(profileClass, previewStack && "puzzle-stack-preview")}
             data-board-profile={profileId}
             key={profileId}
             style={{
@@ -533,6 +536,10 @@ export function PuzzleVisualBoard({
               // for it here, or the clue changes size once the script starts.
               maxWidth: unmeasured ? `calc(${plan.width}px / var(--stage-scale, 1))` : plan.width,
               marginInline: "auto",
+              ...(previewStack && {
+                "--rb-stack-medium": `${layoutPuzzleBoard(visual, "mobile-375-medium").height}px`,
+                "--rb-stack-large": `${plan.height}px`,
+              }),
             }}
           >
             <div
