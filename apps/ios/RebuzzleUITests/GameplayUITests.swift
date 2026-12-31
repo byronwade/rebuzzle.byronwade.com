@@ -921,6 +921,26 @@ import StoreKitTest
         capture("Plus — personal journal preview")
     }
 
+    func testAccountPlusOpensBenefitsWithoutASecondPurchase() {
+        launchFixture(extraArguments: ["--ui-member", "--ui-account-plus"])
+        selectTab("You")
+        let plus = app.buttons["Rebuzzle Plus"]
+        reveal(plus)
+        plus.tap()
+
+        XCTAssertTrue(app.navigationBars["Rebuzzle Plus"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["You have Rebuzzle Plus"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["openPlusJournal"].isHittable)
+        XCTAssertTrue(app.buttons["openPuzzleArchive"].isHittable)
+        XCTAssertFalse(app.buttons["openFreeArchiveSample"].exists)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Unlock Plus")).firstMatch.exists)
+        XCTAssertFalse(app.buttons["Check store availability"].exists)
+        XCTAssertTrue(store.allTransactions().isEmpty)
+        let restore = app.buttons["Restore purchases"]
+        reveal(restore)
+        XCTAssertTrue(restore.isHittable)
+    }
+
     func testFreeArchiveSampleIsAvailableWhileTheFullArchiveStaysLocked() {
         launchFixture()
         selectTab("You")

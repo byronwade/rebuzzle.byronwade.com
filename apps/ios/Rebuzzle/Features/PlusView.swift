@@ -9,11 +9,13 @@ struct PlusView: View {
 
     var body: some View {
         Page {
-            if !model.purchases.hasPlus { offer }
+            if !model.effectiveHasPlus { offer }
             purchase
             VStack(alignment: .leading, spacing: 8) {
                 Text("Yours to keep. Yours to export.").font(Theme.font(15, weight: .medium))
-                Text("Plus applies to your Apple Account. With Plus, your private journal notes sync with your signed-in Rebuzzle account and remain available on this device when you’re offline.")
+                Text(model.accountHasPlus
+                     ? "Plus is linked to your Rebuzzle account. Your private journal notes sync when you’re online and stay on this device for offline use."
+                     : "Plus applies to your Apple Account. With Plus, your private journal notes sync with your signed-in Rebuzzle account and remain available on this device when you’re offline.")
                     .font(Theme.font(13)).foregroundStyle(Theme.secondary)
             }
             HStack(spacing: 24) {
@@ -21,15 +23,14 @@ struct PlusView: View {
                 Link("Terms", destination: URL(string: "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/")!).frame(minHeight: 44)
             }.font(Theme.font(13))
         }
-        // A purchase removes the offer. Start at the confirmation instead of retaining
-        // a scroll offset that can put it several screens above the player.
-        .id(model.purchases.hasPlus)
+        // A purchase or account refresh can remove the offer. Keep the confirmation in view.
+        .id(model.effectiveHasPlus)
         .navigationTitle("Rebuzzle Plus")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             await model.purchases.load()
             await model.retryJournalSyncIfNeeded()
-            if !model.purchases.hasPlus { model.recordGrowthEvent(.plusOfferViewed(source)) }
+            if !model.effectiveHasPlus { model.recordGrowthEvent(.plusOfferViewed(source)) }
         }
     }
 
@@ -118,7 +119,7 @@ struct PlusView: View {
 
     private var purchase: some View {
         VStack(alignment: .leading, spacing: 12) {
-            if model.purchases.hasPlus {
+            if model.effectiveHasPlus {
                 Label("You have Rebuzzle Plus", systemImage: "checkmark.seal.fill")
                     .font(Theme.font(18, weight: .medium)).foregroundStyle(Theme.success)
                 Text("Your journal and deeper insights are unlocked.")
@@ -134,7 +135,12 @@ struct PlusView: View {
                     Text(product.displayPrice).font(Theme.font(32, weight: .medium, relativeTo: .largeTitle)).monospacedDigit()
                     Text("One-time purchase. No subscription.").font(Theme.font(14)).foregroundStyle(Theme.secondary)
                 }
-                Button { Task { await model.purchases.purchase(source: source) } } label: {
+                Button {
+                    Task {
+                        guard !model.effectiveHasPlus else { return }
+                        await model.purchases.purchase(source: source)
+                    }
+                } label: {
                     HStack(spacing: 12) {
                         Text("Unlock Plus · \(product.displayPrice)")
                         if model.purchases.busy { ProgressView().tint(Theme.canvas) }
@@ -150,7 +156,7 @@ struct PlusView: View {
                     }.padding(.horizontal, 16).padding(.vertical, 8)
                 }.buttonStyle(CommitStyle()).disabled(model.purchases.busy)
             }
-            if !model.purchases.hasPlus {
+            if !model.effectiveHasPlus {
                 Text("Daily puzzles, hints, and sharing stay free.").font(Theme.font(13)).foregroundStyle(Theme.secondary)
             }
             if let message = model.purchases.message { Notice(message: message) }
