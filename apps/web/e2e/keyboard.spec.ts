@@ -194,6 +194,28 @@ test("the clue and the raised keys fit on small phones, with or without a keyboa
   }
 });
 
+test("a tall daily clue keeps Hard and Hint clear of the header on a short phone", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await startDaily(page, { stack: true });
+  await expect(page.locator(".puzzle-text-layer")).toHaveCount(3);
+  await page.evaluate(() => document.fonts.ready);
+  await settle(page);
+  const top = (await box(page.locator("header.play-chrome"))).bottom;
+  const hint = page.locator(".daily-hints");
+  for (const control of [page.locator(".daily-difficulty > span"), hint]) {
+    expect((await box(control)).top).toBeGreaterThanOrEqual(top);
+  }
+  const lastRow = page.locator(".puzzle-text-layer").last();
+  expect((await box(lastRow)).height).toBeGreaterThanOrEqual(16);
+  expect((await box(page.locator(".daily-turns"))).bottom).toBeLessThanOrEqual(
+    (await box(page.locator(".input-area"))).top
+  );
+  await hint.tap();
+  await expect(page.getByRole("button", { name: /^Reveal hint 1/ })).toBeVisible();
+});
+
 test("difficulty and hints stay matched as the hint count changes", async ({ page }) => {
   await startDaily(page, { letters: true });
   const hint = page.locator(".daily-hints");

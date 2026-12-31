@@ -10,16 +10,28 @@ export async function homeData({ search }: PageInput) {
     search.test === "extended-daily"
   ) {
     const riddle = search.clue === "riddle";
+    const stack = search.clue === "stack" ? ["TIME", "TIME", "TI(LUCKY)ME"] : null;
     return {
       attemptStatus: { hasAttempt: false, wasSuccessful: false } as AttemptStatus,
       gameData: {
         id: "e2e-extended-daily",
-        puzzle: riddle
-          ? "I have a face that never smiles. I have two hands but no arms. I stand still while my hands move all day. A tiny wheel at my back lets you turn back time. What am I?"
-          : search.clue === "letters"
-            ? "WHI(1CE)LE"
-            : "🐝 + 4",
+        puzzle: stack
+          ? stack.join("\n")
+          : riddle
+            ? "I have a face that never smiles. I have two hands but no arms. I stand still while my hands move all day. A tiny wheel at my back lets you turn back time. What am I?"
+            : search.clue === "letters"
+              ? "WHI(1CE)LE"
+              : "🐝 + 4",
         puzzleType: riddle ? "riddle" : "rebus",
+        visual: stack
+          ? {
+              styleId: "ink-pictogram-v1",
+              mode: "composed",
+              layout: "stack",
+              unicodeFallback: stack.join("\n"),
+              layers: stack.map((content) => ({ kind: "text", content, emphasis: "normal" })),
+            }
+          : undefined,
         explanation: "",
         difficulty: 5,
         leaderboard: [],

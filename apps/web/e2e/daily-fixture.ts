@@ -2,7 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 export async function startDaily(
   page: Page,
-  options: { anonymous?: boolean; riddle?: boolean; letters?: boolean } = {}
+  options: { anonymous?: boolean; riddle?: boolean; letters?: boolean; stack?: boolean } = {}
 ) {
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -47,6 +47,7 @@ export async function startDaily(
   if (options.anonymous) search.set("player", "guest");
   if (options.riddle) search.set("clue", "riddle");
   if (options.letters) search.set("clue", "letters");
+  if (options.stack) search.set("clue", "stack");
   await page.goto("/?" + search);
   await waitForDaily(page);
 }

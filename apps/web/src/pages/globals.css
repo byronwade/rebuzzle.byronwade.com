@@ -2237,6 +2237,18 @@ html[data-skin="8bit"] .daily-card :is(.daily-hints, .daily-difficulty > span:no
   .daily-card .daily-heading,.daily-card .daily-turns { padding-block:.375rem; }
   .daily-board .play-dock { padding-top:.5rem; }
 }
+@media(max-height:675px) and (max-width:600px) {
+  /* Leave room for the header, tools, turn marks, answer and tabs. The authored
+     aspect ratio scales the whole stack together. Longer stacks can scroll. */
+  .daily-board[data-fresh] .puzzle-stage-plate:has([data-board-canvas][data-layout-lock="stack"]) {
+    padding-block-end:.375rem;
+  }
+  .daily-board[data-fresh] [data-board-canvas][data-layout-lock="stack"]:not(:has(> :nth-child(4))) {
+    width:auto;
+    margin-inline:auto;
+    max-height:max(10rem, calc(100dvh - 25.5rem));
+  }
+}
 @media(prefers-reduced-motion:no-preference) {
   .play-chrome :is(.play-key, .play-link), .game-rail :is(.play-key, .rail-item), .tab-bar .tab-bar-item,
   .daily-hints, .play-cta, .puzzle-stage-tool, .daily-board .answer-send {

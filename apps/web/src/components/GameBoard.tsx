@@ -1748,7 +1748,7 @@ export default function GameBoard({ gameData }: GameBoardProps) {
                     !(stageScrollable || keyboardOpen) &&
                       (hasThread && isNarrowViewport && !stageExpanded
                         ? "justify-start py-[clamp(0.5rem,2vh,1rem)]"
-                        : "justify-center justify-[safe_center] py-[clamp(0.5rem,2vh,1rem)]"),
+                        : "justify-center-safe py-[clamp(0.5rem,2vh,1rem)]"),
                     keyboardOpen && !stageScrollable && "gap-1 pt-2 pb-0"
                   )}
                 >
