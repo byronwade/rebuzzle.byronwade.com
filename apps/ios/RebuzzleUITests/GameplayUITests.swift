@@ -738,7 +738,7 @@ import StoreKitTest
         let noteDone = app.buttons["dismissJournalNoteKeyboard"]
         XCTAssertTrue(noteDone.waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
-        XCTAssertEqual(note.value as? String, expectedNote, "Typing must keep the last keystroke.")
+        assertTypedNote(expectedNote, in: note)
         XCTAssertGreaterThanOrEqual(note.frame.minY, app.navigationBars["Study puzzle"].frame.maxY)
         XCTAssertLessThanOrEqual(note.frame.maxY, noteDone.frame.minY)
         XCTAssertLessThanOrEqual(noteDone.frame.maxY, app.keyboards.firstMatch.frame.minY)
@@ -787,6 +787,13 @@ import StoreKitTest
         capture("Plus — restored ownership")
     }
 
+    private func assertTypedNote(_ expected: String, in note: XCUIElement) {
+        // A multiline edit can still be reaching accessibility when the keyboard
+        // is already visible. Require the entire edit before tapping Done.
+        let complete = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", expected), object: note)
+        XCTAssertEqual(XCTWaiter.wait(for: [complete], timeout: 5), .completed, "Typing must keep the last keystroke.")
+    }
+
     private func assertStudyAnswerVisible(above note: XCUIElement) {
         let answer = app.staticTexts["journalStudyAnswer"]
         XCTAssertTrue(answer.waitForExistence(timeout: 5))
@@ -822,6 +829,7 @@ import StoreKitTest
         let done = app.buttons["dismissJournalNoteKeyboard"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5))
+        assertTypedNote(thought, in: note)
         XCTAssertGreaterThanOrEqual(note.frame.minY, app.navigationBars["Study puzzle"].frame.maxY)
         XCTAssertLessThanOrEqual(note.frame.maxY, done.frame.minY)
         XCTAssertLessThanOrEqual(done.frame.maxY, app.keyboards.firstMatch.frame.minY)
