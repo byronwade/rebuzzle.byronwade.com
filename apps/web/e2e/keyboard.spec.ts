@@ -475,6 +475,40 @@ test("retyping the submitted text starts a fresh draft while the reply is pendin
   await expect(field).toBeFocused();
 });
 
+test("closing a thought returns focus unless the player has already moved to the answer", async ({
+  page,
+}) => {
+  await startDaily(page, { anonymous: true });
+  const open = page.getByRole("button", { name: "Save a thought" });
+  const editor = page.getByRole("textbox", { name: "Private puzzle thought" });
+  const done = page.getByRole("button", { name: "Done", exact: true });
+  const answer = page.getByRole("textbox", { name: "Your answer" });
+
+  await open.click();
+  await editor.fill("Try reading it twice.");
+  await done.click();
+  await expect(open).toBeFocused();
+
+  await open.click();
+  // Move to the field at the first opportunity, before the dialog's deferred focus return.
+  await editor.evaluate((thought) => {
+    const field = document.querySelector<HTMLTextAreaElement>(".answer-bar textarea");
+    if (!field) throw new Error("Missing answer field");
+    const observer = new MutationObserver(() => {
+      if (thought.isConnected) return;
+      observer.disconnect();
+      field.focus({ preventScroll: true });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+  });
+  await done.click();
+  await expect(editor).toBeHidden();
+  await settle(page);
+  await expect(answer).toBeFocused();
+  await page.keyboard.type("first");
+  await expect(answer).toHaveValue("first");
+});
+
 for (const isNewGuest of [true, false]) {
   test(`an anonymous thought ${isNewGuest ? "follows the first guess" : "stays out of another session"}`, async ({
     page,
